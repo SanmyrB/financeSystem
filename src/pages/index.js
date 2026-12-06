@@ -8,8 +8,10 @@ import Transactions from "./transactions";
 import Budget from "./budget";
 import Investments from "./investments";
 import SettingsPage from "./Settings";
+import PrimeiroAcesso from "./primeiroAcesso";
 
 export {
+  PrimeiroAcesso,
   HomePage,
   AuthPage,
   ResetPassword,

@@ -10,17 +10,35 @@ import {
   Budget,
   Investments,
   SettingsPage,
+  PrimeiroAcesso,
 } from "./pages";
 import { Routes, Route, Navigate } from "react-router-dom";
 import { supabase } from "./services/connectionLogin";
+import { buscarConfiguracao } from "./services/primeiroAcesso";
 
-function RotaPrivada({ session, children }) {
-  return session ? children : <Navigate to="/" replace />;
+// configurado: null = ainda verificando | false = falta a configuração inicial
+function RotaPrivada({ session, configurado, children }) {
+  if (!session) return <Navigate to="/" replace />;
+  if (configurado == null) return <p>Carregando...</p>;
+  if (!configurado) return <Navigate to="/primeiro-acesso" replace />;
+  return children;
+}
+
+// A configuração inicial só abre para quem entrou e ainda não configurou
+function RotaPrimeiroAcesso({ session, configurado, children }) {
+  if (!session) return <Navigate to="/" replace />;
+  if (configurado == null) return <p>Carregando...</p>;
+  if (configurado) return <Navigate to="/home" replace />;
+  return children;
 }
 
 const App = () => {
   const [session, setSession] = useState(null);
   const [carregando, setCarregando] = useState(true);
+  // Resposta de "já configurou?" de cada usuário (troca de conta = nova consulta)
+  const [config, setConfig] = useState({ usuario: null, configurado: null });
+  const usuarioId = session?.user?.id ?? null;
+  const configurado = config.usuario === usuarioId ? config.configurado : null;
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
@@ -35,6 +53,21 @@ const App = () => {
     return () => data.subscription.unsubscribe();
   }, []);
 
+  useEffect(() => {
+    if (!usuarioId) return;
+    let ativo = true;
+    buscarConfiguracao()
+      .then((ok) => ativo && setConfig({ usuario: usuarioId, configurado: ok }))
+      .catch((err) => {
+        // Sem resposta do banco: não trava quem já usa o app
+        console.error(err);
+        if (ativo) setConfig({ usuario: usuarioId, configurado: true });
+      });
+    return () => {
+      ativo = false;
+    };
+  }, [usuarioId]);
+
   if (carregando) return <p>Carregando...</p>;
 
   return (
@@ -48,9 +81,23 @@ const App = () => {
         <Route path="/new-password" element={<NewPassword />} />
 
         <Route
+          path="/primeiro-acesso"
+          element={
+            <RotaPrimeiroAcesso session={session} configurado={configurado}>
+              <PrimeiroAcesso
+                session={session}
+                onConcluido={() =>
+                  setConfig({ usuario: usuarioId, configurado: true })
+                }
+              />
+            </RotaPrimeiroAcesso>
+          }
+        />
+
+        <Route
           path="/home"
           element={
-            <RotaPrivada session={session}>
+            <RotaPrivada session={session} configurado={configurado}>
               <HomePage session={session} />
             </RotaPrivada>
           }
