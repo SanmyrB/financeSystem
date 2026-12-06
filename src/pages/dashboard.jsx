@@ -56,10 +56,10 @@ const COR_BARRA = {
 };
 
 const COR_CASCATA = {
-  ok: "#C65A55",
-  meta_ok: "#C65A55",
-  atencao: "#F59E0B",
-  estourou: "#7F1D1D",
+  ok: "rgb(var(--cor-grafico-gasto))",
+  meta_ok: "rgb(var(--cor-grafico-gasto))",
+  atencao: "rgb(var(--cor-grafico-alerta))",
+  estourou: "rgb(var(--cor-grafico-estouro))",
 };
 
 const marcaOrcado = ({ cx, cy }) =>
@@ -69,7 +69,7 @@ const marcaOrcado = ({ cx, cy }) =>
       x2={cx + 22}
       y1={cy}
       y2={cy}
-      stroke="#2B3138"
+      stroke="rgb(var(--cor-grafite))"
       strokeWidth={2}
       strokeDasharray="4 2"
     />
@@ -90,7 +90,7 @@ const eixo = (v) =>
 function Card({ titulo, children, className = "" }) {
   return (
     <section
-      className={`min-w-0 rounded-2xl bg-white p-6 shadow-sm ${className}`}
+      className={`min-w-0 rounded-2xl bg-cartao p-6 shadow-sm ${className}`}
     >
       {titulo && (
         <h2 className="mb-4 text-sm font-semibold text-grafite">{titulo}</h2>
@@ -107,7 +107,7 @@ function Carregando({ altura = "h-52" }) {
 function Vazio({ altura = "h-52", texto = "Sem lançamentos neste mês" }) {
   return (
     <div
-      className={`flex ${altura} items-center justify-center rounded-xl bg-gray-50 text-sm text-gray-400`}
+      className={`flex ${altura} items-center justify-center rounded-xl bg-superficie text-sm text-muda`}
     >
       {texto}
     </div>
@@ -246,7 +246,7 @@ export default function DashboardPage({ session }) {
               type="button"
               onClick={alternar}
               aria-label={oculto ? "Mostrar valores" : "Ocultar valores"}
-              className="rounded-full p-2 text-gray-400 transition hover:bg-gray-100 hover:text-ardosia"
+              className="rounded-full p-2 text-muda transition hover:bg-nevoa hover:text-ardosia"
             >
               {oculto ? <EyeOff size={20} /> : <Eye size={20} />}
             </button>
@@ -258,36 +258,36 @@ export default function DashboardPage({ session }) {
               mostrar(saldo.total)
             )}
           </p>
-          <p className="mt-2 text-sm text-gray-500">
+          <p className="mt-2 text-sm text-muda">
             Sobra de {nomeMes}:{" "}
             {esperando ? (
               <Esqueleto className="h-4 w-24" />
             ) : (
               <span
-                className={`font-semibold ${r.sobra < 0 ? "text-red-500" : "text-green-600"}`}
+                className={`font-semibold ${r.sobra < 0 ? "text-red-500 dark:text-red-400" : "text-green-600 dark:text-green-400"}`}
               >
                 {mostrar(r.sobra)}
               </span>
             )}
           </p>
           {!esperando && r.investiu > 0 && (
-            <p className="text-xs text-gray-400">
+            <p className="text-xs text-muda">
               depois dos aportes:{" "}
               <strong
-                className={r.sobraDepois < 0 ? "text-red-400" : "text-gray-500"}
+                className={r.sobraDepois < 0 ? "text-red-400" : "text-muda"}
               >
                 {mostrar(r.sobraDepois)}
               </strong>
             </p>
           )}
-          <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-400">
+          <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muda">
             {esperando ? (
               <Esqueleto className="h-3 w-64" />
             ) : (
               Object.entries(saldo.porCarteira).map(([carteira, valor]) => (
                 <span key={carteira}>
                   {carteira}:{" "}
-                  <strong className="text-gray-500">{mostrar(valor)}</strong>
+                  <strong className="text-muda">{mostrar(valor)}</strong>
                 </span>
               ))
             )}
@@ -295,7 +295,7 @@ export default function DashboardPage({ session }) {
         </Card>
 
         <Card titulo="Entradas do mês">
-          <p className="flex items-center gap-2 text-2xl font-bold text-green-600 lg:text-3xl">
+          <p className="flex items-center gap-2 text-2xl font-bold text-green-600 dark:text-green-400 lg:text-3xl">
             <TrendingUp className="size-5 shrink-0 lg:size-6" />
             {esperando ? (
               <Esqueleto className="h-8 w-40" />
@@ -308,7 +308,7 @@ export default function DashboardPage({ session }) {
         </Card>
 
         <Card titulo="Saídas do mês">
-          <p className="flex items-center gap-2 text-2xl font-bold text-red-500 lg:text-3xl">
+          <p className="flex items-center gap-2 text-2xl font-bold text-red-500 dark:text-red-400 lg:text-3xl">
             <TrendingDown className="size-5 shrink-0 lg:size-6" />
             {esperando ? (
               <Esqueleto className="h-8 w-40" />
@@ -319,7 +319,7 @@ export default function DashboardPage({ session }) {
             )}
           </p>
           {!esperando && r.investiu > 0 && (
-            <p className="mt-2 text-xs text-gray-400">
+            <p className="mt-2 text-xs text-muda">
               + {mostrar(r.investiu)} investidos (não é gasto)
             </p>
           )}
@@ -333,7 +333,7 @@ export default function DashboardPage({ session }) {
               Da renda até a sobra
             </h2>
             {orcGrupo && (
-              <span className="flex items-center gap-1.5 text-xs text-gray-400">
+              <span className="flex items-center gap-1.5 text-xs text-muda">
                 <span className="inline-block w-4 border-t-2 border-dashed border-grafite" />
                 orçado
               </span>
@@ -368,7 +368,7 @@ export default function DashboardPage({ session }) {
                         const d = active && payload?.[0]?.payload;
                         if (!d) return null;
                         return (
-                          <div className="rounded-lg bg-white px-3 py-2 text-xs shadow-md ring-1 ring-gray-100">
+                          <div className="rounded-lg bg-cartao px-3 py-2 text-xs shadow-md ring-1 ring-borda/50">
                             <p className="font-semibold text-grafite">
                               {d.nome}
                             </p>
@@ -377,16 +377,16 @@ export default function DashboardPage({ session }) {
                               <strong>{mostrar(d.valor)}</strong>
                             </p>
                             {d.nome === "Sobra" && (
-                              <p className="text-gray-500">antes de investir</p>
+                              <p className="text-muda">antes de investir</p>
                             )}
                             {d.tipo === "aporte" && (
-                              <p className="text-gray-500">
+                              <p className="text-muda">
                                 Sobra depois dos aportes: {mostrar(d.depois)}
                               </p>
                             )}
                             {d.orcado != null && (
                               <>
-                                <p className="text-gray-500">
+                                <p className="text-muda">
                                   Orçado: {mostrar(d.orcado)} (
                                   {Math.round((d.valor / d.orcado) * 100)}%)
                                 </p>
@@ -396,8 +396,8 @@ export default function DashboardPage({ session }) {
                                       d.situacao === "estourou"
                                         ? "font-semibold text-erro"
                                         : d.situacao === "atencao"
-                                          ? "text-amber-700"
-                                          : "text-gray-500"
+                                          ? "text-amber-700 dark:text-amber-300"
+                                          : "text-muda"
                                     }
                                   >
                                     {d.valor > d.orcado
@@ -423,9 +423,9 @@ export default function DashboardPage({ session }) {
                           key={d.nome}
                           fill={
                             d.tipo === "total"
-                              ? "#4B5563"
+                              ? "rgb(var(--cor-grafico-total))"
                               : d.tipo === "aporte"
-                                ? "#5B7690"
+                                ? "rgb(var(--cor-ardosia))"
                                 : COR_CASCATA[d.situacao]
                           }
                         />
@@ -451,7 +451,7 @@ export default function DashboardPage({ session }) {
               Gastos por categoria
             </h2>
             {qtdAlerta > 0 && (
-              <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-medium text-amber-800">
+              <span className="rounded-full bg-amber-100 dark:bg-amber-900/40 px-2.5 py-0.5 text-xs font-medium text-amber-800 dark:text-amber-200">
                 {qtdAlerta} perto ou acima do orçado
               </span>
             )}
@@ -477,7 +477,7 @@ export default function DashboardPage({ session }) {
                     {c.alerta && (
                       <span
                         role="tooltip"
-                        className="pointer-events-none absolute -top-8 left-0 z-10 hidden whitespace-nowrap rounded-lg bg-grafite px-2.5 py-1 text-xs text-white shadow-md group-hover:block group-focus:block"
+                        className="pointer-events-none absolute -top-8 left-0 z-10 hidden whitespace-nowrap rounded-lg bg-grafite px-2.5 py-1 text-xs text-cartao shadow-md group-hover:block group-focus:block"
                       >
                         {Math.round(c.pct * 100)}% do orçado ·{" "}
                         {c.restante < 0
@@ -501,18 +501,18 @@ export default function DashboardPage({ session }) {
                         )}
                       </span>
                       <span className="shrink-0 text-right">
-                        <span className="font-semibold text-red-500">
+                        <span className="font-semibold text-red-500 dark:text-red-400">
                           {mostrar(c.gasto)}
                         </span>
                         {c.orcado ? (
-                          <span className="text-gray-400">
+                          <span className="text-muda">
                             {" "}
                             de {mostrar(c.orcado)}
                           </span>
                         ) : null}
                       </span>
                     </div>
-                    <div className="h-1.5 rounded-full bg-gray-100">
+                    <div className="h-1.5 rounded-full bg-nevoa">
                       <div
                         className={`h-1.5 rounded-full ${
                           c.orcado ? COR_BARRA[c.situacao] : "bg-ardosia/40"
@@ -531,17 +531,17 @@ export default function DashboardPage({ session }) {
       <Card>
         <h2 className="text-sm font-semibold text-grafite">Ritmo de gastos</h2>
         {!esperando && !semDados && ritmo.diferenca != null && (
-          <p className="mb-4 mt-1 text-sm text-gray-500">
+          <p className="mb-4 mt-1 text-sm text-muda">
             <strong
               className={
-                ritmo.diferenca > 0 ? "text-red-500" : "text-green-600"
+                ritmo.diferenca > 0 ? "text-red-500 dark:text-red-400" : "text-green-600 dark:text-green-400"
               }
             >
               {mostrar(Math.abs(ritmo.diferenca))}
             </strong>{" "}
             {ritmo.diferenca > 0 ? "acima" : "abaixo"} do normal no dia{" "}
             {ritmo.diaRef}
-            <span className="text-xs text-gray-400">
+            <span className="text-xs text-muda">
               {" "}
               · normal = mediana de {ritmo.qtdMeses}{" "}
               {ritmo.qtdMeses === 1 ? "mês anterior" : "meses anteriores"}
@@ -549,7 +549,7 @@ export default function DashboardPage({ session }) {
           </p>
         )}
         {!esperando && !semDados && ritmo.diferenca == null && (
-          <p className="mb-4 mt-1 text-xs text-gray-400">
+          <p className="mb-4 mt-1 text-xs text-muda">
             Ainda não há meses anteriores para comparar.
           </p>
         )}
@@ -573,7 +573,7 @@ export default function DashboardPage({ session }) {
                     position: "insideBottom",
                     offset: -10,
                     fontSize: 11,
-                    fill: "#9CA3AF",
+                    fill: "rgb(var(--cor-grafico-eixo))",
                   }}
                 />
                 <YAxis
@@ -586,7 +586,7 @@ export default function DashboardPage({ session }) {
                     position: "insideLeft",
                     style: { textAnchor: "middle" },
                     fontSize: 11,
-                    fill: "#9CA3AF",
+                    fill: "rgb(var(--cor-grafico-eixo))",
                   }}
                 />
                 <Tooltip
@@ -599,14 +599,14 @@ export default function DashboardPage({ session }) {
                   iconType="square"
                   wrapperStyle={{ fontSize: 12, paddingBottom: 8 }}
                   formatter={(nome) => (
-                    <span className="text-gray-500">{nome}</span>
+                    <span className="text-muda">{nome}</span>
                   )}
                 />
                 <Line
                   type="monotone"
                   dataKey="tipico"
                   name="Mês típico"
-                  stroke="#CBD5E1"
+                  stroke="rgb(var(--cor-grafico-apoio))"
                   strokeWidth={2}
                   dot={false}
                   connectNulls
@@ -615,7 +615,7 @@ export default function DashboardPage({ session }) {
                   type="monotone"
                   dataKey="gasto"
                   name="Mês selecionado"
-                  stroke="#3B6E9E"
+                  stroke="rgb(var(--cor-grafico-linha))"
                   strokeWidth={2.5}
                   dot={false}
                 />
@@ -625,8 +625,8 @@ export default function DashboardPage({ session }) {
                     x={diaHoje}
                     y={pontoHoje.tipico}
                     r={4}
-                    fill="#CBD5E1"
-                    stroke="#fff"
+                    fill="rgb(var(--cor-grafico-apoio))"
+                    stroke="rgb(var(--cor-cartao))"
                   />
                 )}
               </LineChart>

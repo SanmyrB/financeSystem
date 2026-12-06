@@ -35,7 +35,7 @@ const ResetPassword = () => {
 
   return (
     <div className="flex min-h-screen items-center justify-center p-4">
-      <div className="relative min-h-[416px] w-full max-w-3xl overflow-hidden rounded-2xl bg-white shadow-lg">
+      <div className="relative min-h-[416px] w-full max-w-3xl overflow-hidden rounded-2xl bg-cartao shadow-lg">
         <form
           onSubmit={handleResetPassword}
           className="flex flex-col gap-4 p-10"

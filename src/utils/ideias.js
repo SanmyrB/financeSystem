@@ -63,11 +63,11 @@ function FaixaRegra({ regra, metas, onSalvarMetas }) {
     p.situacao === "estourou"
       ? "text-erro font-semibold"
       : p.situacao === "meta_ok"
-        ? "text-green-600 font-semibold"
+        ? "text-green-600 dark:text-green-400 font-semibold"
         : "text-muda";
 
   return (
-    <section className="rounded-2xl bg-white px-4 py-4 shadow-sm md:px-6">
+    <section className="rounded-2xl bg-cartao px-4 py-4 shadow-sm md:px-6">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-sm">
         <p>
           <span className="font-semibold text-grafite">
@@ -143,7 +143,7 @@ function FaixaRegra({ regra, metas, onSalvarMetas }) {
             {parteFoco && (
               <div
                 role="tooltip"
-                className="pointer-events-none absolute bottom-6 z-10 w-max max-w-[18rem] -translate-x-1/2 rounded-lg bg-grafite px-3 py-2 text-xs text-white shadow-md"
+                className="pointer-events-none absolute bottom-6 z-10 w-max max-w-[18rem] -translate-x-1/2 rounded-lg bg-grafite px-3 py-2 text-xs text-cartao shadow-md"
                 style={{
                   left: `${Math.min(
                     Math.max(parteFoco.inicioMeta + parteFoco.meta / 2, 15),
@@ -168,7 +168,7 @@ function FaixaRegra({ regra, metas, onSalvarMetas }) {
                 </p>
               </div>
             )}
-            <div className="flex h-3 overflow-hidden rounded-full bg-gray-100">
+            <div className="flex h-3 overflow-hidden rounded-full bg-nevoa">
               {partes.map((p) => (
                 <div
                   key={p.chave}

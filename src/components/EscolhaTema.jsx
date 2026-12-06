@@ -26,7 +26,7 @@ export default function EscolhaTema() {
   return (
     <fieldset>
       <legend className="sr-only">Tema</legend>
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-3 xl:grid-cols-1">
         {TEMAS.map((t) => {
           const marcado = tema === t.valor;
           return (

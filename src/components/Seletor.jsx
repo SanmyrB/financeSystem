@@ -6,7 +6,7 @@ export default function Seletor({ className = "", children, ...props }) {
     <div className={`relative min-w-0 ${className}`}>
       <select
         {...props}
-        className="h-11 w-full cursor-pointer appearance-none truncate rounded-lg border border-gray-200 bg-superficie pl-3.5 pr-9 text-grafite transition hover:border-ardosia focus:outline-none focus:ring-4 focus:ring-celeste/60 disabled:cursor-not-allowed disabled:opacity-50"
+        className="h-11 w-full cursor-pointer appearance-none truncate rounded-lg border border-borda bg-superficie pl-3.5 pr-9 text-grafite transition hover:border-ardosia focus:outline-none focus:ring-4 focus:ring-celeste/60 disabled:cursor-not-allowed disabled:opacity-50"
       >
         {children}
       </select>

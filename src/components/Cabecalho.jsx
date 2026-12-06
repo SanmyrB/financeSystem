@@ -21,7 +21,7 @@ export default function Cabecalho({
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-ardosia">{titulo}</h1>
-          <p className="text-sm text-gray-400">
+          <p className="text-sm text-muda">
             {subtitulo ?? `Olá, ${nome}. Bem-vindo de volta.`}
           </p>
         </div>
@@ -37,7 +37,7 @@ export default function Cabecalho({
               {rotuloAcao}
             </Button>
           )}
-          <div className="flex size-11 shrink-0 items-center justify-center rounded-full bg-white font-semibold uppercase text-ardosia ring-4 ring-ardosia">
+          <div className="flex size-11 shrink-0 items-center justify-center rounded-full bg-cartao font-semibold uppercase text-ardosia ring-4 ring-ardosia">
             {nome[0]}
           </div>
         </div>
@@ -50,7 +50,7 @@ export default function Cabecalho({
             type="button"
             onClick={() => setAberto(true)}
             aria-label={rotuloAcao}
-            className="fixed bottom-6 right-6 z-30 flex size-14 items-center justify-center rounded-full bg-ardosia text-white shadow-lg sm:hidden"
+            className="fixed bottom-6 right-6 z-30 flex size-14 items-center justify-center rounded-full bg-ardosia text-cartao shadow-lg sm:hidden"
           >
             <Plus size={24} />
           </button>

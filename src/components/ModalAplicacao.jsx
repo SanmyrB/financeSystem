@@ -13,7 +13,7 @@ import {
 } from "../utils/investimentos";
 
 const CAMPO =
-  "h-11 w-full appearance-auto rounded-lg border border-gray-200 bg-superficie px-3.5 text-grafite focus:outline-none focus:ring-4 focus:ring-celeste/60";
+  "h-11 w-full appearance-auto rounded-lg border border-borda bg-superficie px-3.5 text-grafite focus:outline-none focus:ring-4 focus:ring-celeste/60";
 
 function Campo({ label, dica, children }) {
   return (
@@ -127,7 +127,7 @@ export default function ModalAplicacao({
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
-        className="max-h-[95vh] w-full max-w-lg overflow-y-auto overflow-x-hidden rounded-t-2xl bg-white p-6 shadow-xl sm:rounded-2xl"
+        className="max-h-[95vh] w-full max-w-lg overflow-y-auto overflow-x-hidden rounded-t-2xl bg-cartao p-6 shadow-xl sm:rounded-2xl"
       >
         <div className="mb-5 flex items-center justify-between">
           <h2 className="text-xl font-bold text-ardosia">
@@ -137,7 +137,7 @@ export default function ModalAplicacao({
             type="button"
             onClick={onFechar}
             aria-label="Fechar"
-            className="rounded-full p-1 text-gray-400 hover:bg-gray-100"
+            className="rounded-full p-1 text-muda hover:bg-nevoa"
           >
             <X size={20} />
           </button>
@@ -157,8 +157,8 @@ export default function ModalAplicacao({
                   onClick={() => setForm((p) => ({ ...p, classe: c }))}
                   className={`rounded-lg border px-2 py-2 text-sm transition disabled:cursor-not-allowed ${
                     form.classe === c
-                      ? "border-ardosia bg-ardosia font-semibold text-white"
-                      : "border-gray-200 text-grafite hover:border-ardosia disabled:opacity-40"
+                      ? "border-ardosia bg-ardosia font-semibold text-cartao"
+                      : "border-borda text-grafite hover:border-ardosia disabled:opacity-40"
                   }`}
                 >
                   {CLASSES[c].rotulo}
@@ -255,7 +255,7 @@ export default function ModalAplicacao({
             </p>
           )}
 
-          {erro && <p className="text-sm text-red-500">{erro}</p>}
+          {erro && <p className="text-sm text-red-500 dark:text-red-400">{erro}</p>}
 
           {confirmar && (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-erro-fundo px-3 py-2 text-sm text-erro">

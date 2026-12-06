@@ -22,7 +22,7 @@ import {
 
 // Mesmo visual do ModalCarteira
 const CAMPO =
-  "h-11 w-full appearance-auto rounded-lg border border-gray-200 bg-superficie px-3.5 text-grafite focus:outline-none focus:ring-4 focus:ring-celeste/60 disabled:opacity-50";
+  "h-11 w-full appearance-auto rounded-lg border border-borda bg-superficie px-3.5 text-grafite focus:outline-none focus:ring-4 focus:ring-celeste/60 disabled:opacity-50";
 
 function Campo({ label, dica, children, className = "" }) {
   return (
@@ -181,7 +181,7 @@ export default function ModalMovimento({
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
-        className="max-h-[95vh] w-full max-w-lg overflow-y-auto overflow-x-hidden rounded-t-2xl bg-white p-6 shadow-xl sm:rounded-2xl"
+        className="max-h-[95vh] w-full max-w-lg overflow-y-auto overflow-x-hidden rounded-t-2xl bg-cartao p-6 shadow-xl sm:rounded-2xl"
       >
         <div className="mb-5 flex items-center justify-between">
           <h2 className="text-xl font-bold text-ardosia">Novo aporte</h2>
@@ -189,7 +189,7 @@ export default function ModalMovimento({
             type="button"
             onClick={onFechar}
             aria-label="Fechar"
-            className="rounded-full p-1 text-gray-400 hover:bg-gray-100"
+            className="rounded-full p-1 text-muda hover:bg-nevoa"
           >
             <X size={20} />
           </button>
@@ -215,7 +215,7 @@ export default function ModalMovimento({
               </Seletor>
             </Campo>
 
-            <div className="flex gap-1 rounded-xl bg-gray-50 p-1">
+            <div className="flex gap-1 rounded-xl bg-superficie p-1">
               {abas.map((a) => (
                 <button
                   key={a.valor}
@@ -223,8 +223,8 @@ export default function ModalMovimento({
                   onClick={() => set({ aba: a.valor })}
                   className={`flex-1 rounded-lg px-2 py-2 text-sm font-medium transition ${
                     aba === a.valor
-                      ? "bg-ardosia text-white"
-                      : "text-gray-500 hover:text-ardosia"
+                      ? "bg-ardosia text-cartao"
+                      : "text-muda hover:text-ardosia"
                   }`}
                 >
                   {a.rotulo}
@@ -411,7 +411,7 @@ export default function ModalMovimento({
               </>
             )}
 
-            {erro && <p className="text-sm text-red-500">{erro}</p>}
+            {erro && <p className="text-sm text-red-500 dark:text-red-400">{erro}</p>}
 
             <div className="mt-2 flex gap-3">
               <Button type="button" variante="secundario" onClick={onFechar}>

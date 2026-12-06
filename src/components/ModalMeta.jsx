@@ -21,7 +21,7 @@ const MESES = [
 ];
 
 const CAMPO =
-  "h-11 w-full appearance-auto rounded-lg border border-gray-200 bg-superficie px-3.5 text-grafite focus:outline-none focus:ring-4 focus:ring-celeste/60";
+  "h-11 w-full appearance-auto rounded-lg border border-borda bg-superficie px-3.5 text-grafite focus:outline-none focus:ring-4 focus:ring-celeste/60";
 
 const ICONES = ["🛟", "✈️", "🚗", "🏠", "🎓", "💍", "🎁", "💻", "🩺", "🌴"];
 
@@ -148,7 +148,7 @@ export default function ModalMeta({
 
   const alternador = (ativo) =>
     `rounded-lg px-2 py-2 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-40 ${
-      ativo ? "bg-ardosia text-white" : "text-gray-500 hover:text-ardosia"
+      ativo ? "bg-ardosia text-cartao" : "text-muda hover:text-ardosia"
     }`;
 
   return (
@@ -160,7 +160,7 @@ export default function ModalMeta({
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
-        className="max-h-[95vh] w-full max-w-lg overflow-y-auto overflow-x-hidden rounded-t-2xl bg-white p-6 shadow-xl sm:rounded-2xl"
+        className="max-h-[95vh] w-full max-w-lg overflow-y-auto overflow-x-hidden rounded-t-2xl bg-cartao p-6 shadow-xl sm:rounded-2xl"
       >
         <div className="mb-5 flex items-center justify-between">
           <h2 className="text-xl font-bold text-ardosia">
@@ -170,7 +170,7 @@ export default function ModalMeta({
             type="button"
             onClick={onFechar}
             aria-label="Fechar"
-            className="rounded-full p-1 text-gray-400 hover:bg-gray-100"
+            className="rounded-full p-1 text-muda hover:bg-nevoa"
           >
             <X size={20} />
           </button>
@@ -187,7 +187,7 @@ export default function ModalMeta({
             </p>
           ) : (
             <div className="flex flex-col gap-1.5">
-              <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-gray-50 p-1">
+              <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-superficie p-1">
                 <button
                   type="button"
                   className={alternador(!reserva)}
@@ -243,7 +243,7 @@ export default function ModalMeta({
                   className={`flex h-10 w-10 items-center justify-center rounded-lg border text-lg transition ${
                     form.icone === i
                       ? "border-ardosia bg-celeste/40"
-                      : "border-gray-200 hover:border-ardosia"
+                      : "border-borda hover:border-ardosia"
                   }`}
                 >
                   {i}
@@ -373,7 +373,7 @@ export default function ModalMeta({
             </span>
           </div>
 
-          {erro && <p className="text-sm text-red-500">{erro}</p>}
+          {erro && <p className="text-sm text-red-500 dark:text-red-400">{erro}</p>}
 
           {confirmar && (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-erro-fundo px-3 py-2 text-sm text-erro">

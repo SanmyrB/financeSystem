@@ -49,7 +49,7 @@ import { buscarMetasCalculadas } from "../services/investimentos";
 import { linhasInvestimentoOrcamento } from "../utils/investimentos";
 
 const CAMPO =
-  "h-10 w-full rounded-lg border border-gray-200 bg-superficie px-3 text-sm text-grafite focus:outline-none focus:ring-4 focus:ring-celeste/60 disabled:opacity-50";
+  "h-10 w-full rounded-lg border border-borda bg-superficie px-3 text-sm text-grafite focus:outline-none focus:ring-4 focus:ring-celeste/60 disabled:opacity-50";
 
 const GRADE =
   "lg:grid lg:grid-cols-[minmax(0,1fr)_10rem_9rem_minmax(0,1.4fr)_2.25rem] lg:items-center lg:gap-x-4";
@@ -142,14 +142,14 @@ function Andamento({ item, modo }) {
             situacao === "estourou"
               ? "font-semibold text-erro"
               : situacao === "meta_ok"
-                ? "font-semibold text-green-600"
+                ? "font-semibold text-green-600 dark:text-green-400"
                 : "text-muda"
           }`}
         >
           {direita}
         </span>
       </div>
-      <div className="h-2 overflow-hidden rounded-full bg-gray-100">
+      <div className="h-2 overflow-hidden rounded-full bg-nevoa">
         <div
           className={`h-full rounded-full transition-all ${COR_BARRA[situacao]}`}
           style={{ width: largura }}
@@ -171,7 +171,7 @@ function Indicador({
 }) {
   return (
     <div
-      className={`rounded-2xl bg-white px-4 py-3 shadow-sm md:p-5 ${className}`}
+      className={`rounded-2xl bg-cartao px-4 py-3 shadow-sm md:p-5 ${className}`}
     >
       <p className="text-sm text-muda">{titulo}</p>
       {esperando ? (
@@ -229,14 +229,14 @@ function CardBeneficio({ b, categorias, onCredito, onLigar, onTrocarEntrada }) {
     planoCor = "font-semibold text-erro";
   } else if (b.sobraOrcada > 0) {
     planoTexto = `Sobra ${brl(b.sobraOrcada)} no benefício`;
-    planoCor = "font-semibold text-green-600";
+    planoCor = "font-semibold text-green-600 dark:text-green-400";
   } else {
     planoTexto = "Cabe no crédito";
     planoCor = "text-muda";
   }
 
   return (
-    <div className="flex flex-col gap-3 rounded-xl border border-gray-100 p-4">
+    <div className="flex flex-col gap-3 rounded-xl border border-borda/50 p-4">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="truncate font-semibold text-grafite">{b.nome}</p>
@@ -270,7 +270,7 @@ function CardBeneficio({ b, categorias, onCredito, onLigar, onTrocarEntrada }) {
             {resta >= 0 ? `Resta ${brl(resta)}` : `Passou ${brl(-resta)}`}
           </span>
         </div>
-        <div className="h-2 overflow-hidden rounded-full bg-gray-100">
+        <div className="h-2 overflow-hidden rounded-full bg-nevoa">
           <div
             className={`h-full rounded-full transition-all ${COR_BARRA[situacao]}`}
             style={{ width: `${Math.min(pct ?? 0, 1) * 100}%` }}
@@ -278,7 +278,7 @@ function CardBeneficio({ b, categorias, onCredito, onLigar, onTrocarEntrada }) {
         </div>
       </div>
 
-      <div className="flex flex-col gap-1.5 border-t border-gray-100 pt-2 text-xs">
+      <div className="flex flex-col gap-1.5 border-t border-borda/50 pt-2 text-xs">
         <div className="flex items-baseline justify-between gap-2">
           <span className="text-muda">
             {b.compartilhadas.length > 0
@@ -685,7 +685,7 @@ const Budget = ({ session }) => {
     return (
       <section
         key={s.chave}
-        className={`rounded-2xl bg-white p-4 shadow-sm md:p-6 ${
+        className={`rounded-2xl bg-cartao p-4 shadow-sm md:p-6 ${
           aClassificar ? "ring-2 ring-latte" : ""
         }`}
       >
@@ -711,7 +711,7 @@ const Budget = ({ session }) => {
           </p>
         )}
         <div
-          className={`hidden border-b border-gray-100 pb-2 text-xs text-muda ${GRADE}`}
+          className={`hidden border-b border-borda/50 pb-2 text-xs text-muda ${GRADE}`}
         >
           <span>Categoria</span>
           <span>Classificação</span>
@@ -719,7 +719,7 @@ const Budget = ({ session }) => {
           <span>Realizado</span>
           <span />
         </div>
-        <div className="divide-y divide-gray-100">
+        <div className="divide-y divide-borda/40">
           {s.itens.map((item) => linha(item, s.modo))}
         </div>
       </section>
@@ -769,7 +769,7 @@ const Budget = ({ session }) => {
           titulo="Entradas"
           orcado={resumo.entradas.orcado}
           realizado={resumo.entradas.realizado}
-          corRealizado="text-green-600"
+          corRealizado="text-green-600 dark:text-green-400"
           esperando={esperando}
           nota={
             resumo.temBeneficios
@@ -807,10 +807,10 @@ const Budget = ({ session }) => {
           realizado={resumo.sobra.realizado}
           esperando={esperando}
           corRealizado={
-            resumo.sobra.realizado < 0 ? "text-erro" : "text-green-600"
+            resumo.sobra.realizado < 0 ? "text-erro" : "text-green-600 dark:text-green-400"
           }
         >
-          <p className="mt-1 border-t border-gray-100 pt-1 text-xs text-muda">
+          <p className="mt-1 border-t border-borda/50 pt-1 text-xs text-muda">
             Depois dos aportes:{" "}
             <span
               className={`font-semibold tabular-nums ${
@@ -849,7 +849,7 @@ const Budget = ({ session }) => {
       )}
 
       {beneficios.lista.length > 0 && (
-        <section className="rounded-2xl bg-white p-4 shadow-sm md:p-6">
+        <section className="rounded-2xl bg-cartao p-4 shadow-sm md:p-6">
           <h2 className="mb-3 flex items-center gap-2 text-lg font-semibold">
             Benefícios
             <span
@@ -912,7 +912,7 @@ const Budget = ({ session }) => {
           ))}
         </div>
       ) : secoes.length === 0 ? (
-        <p className="rounded-2xl bg-white p-6 text-sm text-muda shadow-sm">
+        <p className="rounded-2xl bg-cartao p-6 text-sm text-muda shadow-sm">
           Nenhuma categoria ainda. Crie a primeira em "Nova categoria".
         </p>
       ) : (

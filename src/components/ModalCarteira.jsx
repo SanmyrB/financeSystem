@@ -9,7 +9,7 @@ import {
 
 // Mesmo visual do ModalCartao
 const CAMPO =
-  "h-11 w-full appearance-auto rounded-lg border border-gray-200 bg-superficie px-3.5 text-grafite focus:outline-none focus:ring-4 focus:ring-celeste/60";
+  "h-11 w-full appearance-auto rounded-lg border border-borda bg-superficie px-3.5 text-grafite focus:outline-none focus:ring-4 focus:ring-celeste/60";
 
 // Tipos aceitos pelo banco (carteiras.tipo)
 const TIPOS_CARTEIRA = [
@@ -151,7 +151,7 @@ export default function ModalCarteira({ aberto, onFechar, onSalvo, carteira }) {
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
-        className="max-h-[95vh] w-full max-w-lg overflow-y-auto rounded-t-2xl bg-white p-6 shadow-xl sm:rounded-2xl"
+        className="max-h-[95vh] w-full max-w-lg overflow-y-auto rounded-t-2xl bg-cartao p-6 shadow-xl sm:rounded-2xl"
       >
         <div className="mb-5 flex items-center justify-between">
           <h2 className="text-xl font-bold text-ardosia">
@@ -161,7 +161,7 @@ export default function ModalCarteira({ aberto, onFechar, onSalvo, carteira }) {
             type="button"
             onClick={onFechar}
             aria-label="Fechar"
-            className="rounded-full p-1 text-gray-400 hover:bg-gray-100"
+            className="rounded-full p-1 text-muda hover:bg-nevoa"
           >
             <X size={20} />
           </button>
@@ -209,7 +209,7 @@ export default function ModalCarteira({ aberto, onFechar, onSalvo, carteira }) {
             />
           </Campo>
 
-          {erro && <p className="text-sm text-red-500">{erro}</p>}
+          {erro && <p className="text-sm text-red-500 dark:text-red-400">{erro}</p>}
 
           {editando &&
             (confirmarDesativar ? (

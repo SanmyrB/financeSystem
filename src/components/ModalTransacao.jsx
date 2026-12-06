@@ -9,7 +9,7 @@ import {
 import { buscarCarteiras, buscarCartoes } from "../services/searchCards";
 
 const CAMPO =
-  "h-11 w-full appearance-auto rounded-lg border border-gray-200 bg-superficie px-3.5 text-grafite focus:outline-none focus:ring-4 focus:ring-celeste/60";
+  "h-11 w-full appearance-auto rounded-lg border border-borda bg-superficie px-3.5 text-grafite focus:outline-none focus:ring-4 focus:ring-celeste/60";
 
 function Campo({ label, children, className = "" }) {
   return (
@@ -139,7 +139,7 @@ export default function ModalTransacao({ aberto, onFechar, onSalvo }) {
 
   const alternador = (ativo, cor = "bg-ardosia") =>
     `flex-1 rounded-lg py-2 text-sm font-semibold transition ${
-      ativo ? `${cor} text-white` : "text-gray-500 hover:bg-gray-100"
+      ativo ? `${cor} text-white` : "text-muda hover:bg-nevoa"
     }`;
 
   return (
@@ -151,7 +151,7 @@ export default function ModalTransacao({ aberto, onFechar, onSalvo }) {
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
-        className="max-h-[95vh] w-full max-w-lg overflow-y-auto rounded-t-2xl bg-white p-6 shadow-xl sm:rounded-2xl"
+        className="max-h-[95vh] w-full max-w-lg overflow-y-auto rounded-t-2xl bg-cartao p-6 shadow-xl sm:rounded-2xl"
       >
         <div className="mb-5 flex items-center justify-between">
           <h2 className="text-xl font-bold text-ardosia">Nova transação</h2>
@@ -159,7 +159,7 @@ export default function ModalTransacao({ aberto, onFechar, onSalvo }) {
             type="button"
             onClick={onFechar}
             aria-label="Fechar"
-            className="rounded-full p-1 text-gray-400 hover:bg-gray-100"
+            className="rounded-full p-1 text-muda hover:bg-nevoa"
           >
             <X size={20} />
           </button>
@@ -167,7 +167,7 @@ export default function ModalTransacao({ aberto, onFechar, onSalvo }) {
 
         <form onSubmit={salvar} className="flex flex-col gap-4">
           {/* Entrada / Saída (trocar o tipo limpa a categoria) */}
-          <div className="flex gap-2 rounded-xl bg-gray-50 p-1">
+          <div className="flex gap-2 rounded-xl bg-superficie p-1">
             <button
               type="button"
               className={alternador(form.tipo === "entrada", "bg-green-600")}
@@ -247,7 +247,7 @@ export default function ModalTransacao({ aberto, onFechar, onSalvo }) {
           {form.tipo === "saida" && (
             <div className="flex flex-col gap-1 text-sm">
               Forma de pagamento
-              <div className="flex gap-2 rounded-xl bg-gray-50 p-1">
+              <div className="flex gap-2 rounded-xl bg-superficie p-1">
                 <button
                   type="button"
                   className={alternador(!credito)}
@@ -300,7 +300,7 @@ export default function ModalTransacao({ aberto, onFechar, onSalvo }) {
                   />
                 </Campo>
                 {valorNum > 0 && qtdParcelas >= 2 && (
-                  <p className="shrink-0 pb-3 text-sm text-gray-500">
+                  <p className="shrink-0 pb-3 text-sm text-muda">
                     {qtdParcelas}x de{" "}
                     <strong>{brl(valorNum / qtdParcelas)}</strong>
                   </p>
@@ -327,7 +327,7 @@ export default function ModalTransacao({ aberto, onFechar, onSalvo }) {
             </Campo>
           )}
 
-          {erro && <p className="text-sm text-red-500">{erro}</p>}
+          {erro && <p className="text-sm text-red-500 dark:text-red-400">{erro}</p>}
 
           <div className="mt-2 flex gap-3">
             <Button type="button" variante="secundario" onClick={onFechar}>

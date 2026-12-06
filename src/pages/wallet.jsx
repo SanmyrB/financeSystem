@@ -109,7 +109,7 @@ function ItensDaFatura({ itens }) {
 }
 
 const CAMPO =
-  "h-11 w-full rounded-lg border border-gray-200 bg-superficie px-3.5 text-grafite focus:outline-none focus:ring-4 focus:ring-celeste/60";
+  "h-11 w-full rounded-lg border border-borda bg-superficie px-3.5 text-grafite focus:outline-none focus:ring-4 focus:ring-celeste/60";
 
 function PagarFatura({ fatura, cartao, carteiras, onFechar, onPago }) {
   const [valor, setValor] = useState(fatura.valor.toFixed(2).replace(".", ","));
@@ -160,7 +160,7 @@ function PagarFatura({ fatura, cartao, carteiras, onFechar, onPago }) {
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
-        className="w-full max-w-md rounded-t-2xl bg-white p-6 shadow-xl sm:rounded-2xl"
+        className="w-full max-w-md rounded-t-2xl bg-cartao p-6 shadow-xl sm:rounded-2xl"
       >
         <div className="mb-5 flex items-center justify-between">
           <h2 className="text-xl font-bold text-ardosia">Pagar fatura</h2>
@@ -168,7 +168,7 @@ function PagarFatura({ fatura, cartao, carteiras, onFechar, onPago }) {
             type="button"
             onClick={onFechar}
             aria-label="Fechar"
-            className="rounded-full p-1 text-gray-400 hover:bg-gray-100"
+            className="rounded-full p-1 text-muda hover:bg-nevoa"
           >
             <X size={20} />
           </button>
@@ -376,14 +376,14 @@ const Wallet = ({ session }) => {
       {carregando && <p className="text-sm text-muda">Carregando cartões…</p>}
       {erro && <p className="text-sm text-erro">{erro}</p>}
       {!carregando && !erro && cartoes.length === 0 && (
-        <p className="rounded-2xl bg-white p-6 text-sm text-muda shadow-sm">
+        <p className="rounded-2xl bg-cartao p-6 text-sm text-muda shadow-sm">
           Você ainda não tem cartões cadastrados.
         </p>
       )}
 
       {cartao && (
         <div className="grid gap-6 lg:grid-cols-[3fr_2fr]">
-          <section className="rounded-2xl bg-white p-6 shadow-sm">
+          <section className="rounded-2xl bg-cartao p-6 shadow-sm">
             <h2 className="mb-5 text-base font-semibold">Meus cartões</h2>
             <CarrosselCartoes
               cartoes={cartoes}
@@ -393,7 +393,7 @@ const Wallet = ({ session }) => {
             />
           </section>
 
-          <section className="flex flex-col rounded-2xl bg-white p-6 shadow-sm">
+          <section className="flex flex-col rounded-2xl bg-cartao p-6 shadow-sm">
             <h2 className="text-center text-base font-semibold">
               Limite disponível ·{" "}
               <span className="text-muda">{cartao.nome}</span>
@@ -434,7 +434,7 @@ const Wallet = ({ session }) => {
             )}
 
             <div className="mt-5 grid grid-cols-2 gap-3 rounded-xl bg-nevoa p-3">
-              <div className="rounded-lg bg-white p-3">
+              <div className="rounded-lg bg-cartao p-3">
                 <p className="text-xs text-muda">
                   Próxima fatura
                   {resumo.proximaFatura &&
@@ -444,7 +444,7 @@ const Wallet = ({ session }) => {
                   {brl(resumo.proximaFatura?.valor ?? 0)}
                 </p>
               </div>
-              <div className="rounded-lg bg-white p-3">
+              <div className="rounded-lg bg-cartao p-3">
                 <p className="text-xs text-muda">
                   Parcelas das faturas seguintes
                 </p>
@@ -463,7 +463,7 @@ const Wallet = ({ session }) => {
           <button
             type="button"
             onClick={() => abrirCarteira(null)}
-            className="flex h-9 items-center gap-1.5 rounded-lg bg-white px-3 text-sm font-medium text-ardosia shadow-sm transition hover:bg-nevoa"
+            className="flex h-9 items-center gap-1.5 rounded-lg bg-cartao px-3 text-sm font-medium text-ardosia shadow-sm transition hover:bg-nevoa"
           >
             <Plus size={16} />
             Nova carteira
@@ -471,18 +471,22 @@ const Wallet = ({ session }) => {
         </div>
       )}
       {!carregando && !erro && saldos.carteiras.length === 0 && (
-        <p className="rounded-2xl bg-white p-6 text-sm text-muda shadow-sm">
+        <p className="rounded-2xl bg-cartao p-6 text-sm text-muda shadow-sm">
           Você ainda não tem carteiras cadastradas.
         </p>
       )}
       {!carregando && saldos.carteiras.length > 0 && (
         <div className="-mt-2 flex flex-wrap gap-4">
-          <section className={`${CARD_SALDO} bg-ardosia text-white`}>
-            <p className="text-sm text-white/80">Total disponível</p>
+          <section
+            className={`${CARD_SALDO} bg-ardosia text-cartao dark:bg-celeste dark:text-grafite`}
+          >
+            <p className="text-sm text-cartao/80 dark:text-grafite/80">
+              Total disponível
+            </p>
             <p className="mt-1 text-2xl font-bold tabular-nums">
               {brl(saldos.total)}
             </p>
-            <p className="mt-2 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-white/80">
+            <p className="mt-2 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-cartao/80 dark:text-grafite/80">
               {saldos.grupos.map((g) => (
                 <span key={g.chave}>
                   {g.rotulo}: {brl(g.valor)}
@@ -492,7 +496,7 @@ const Wallet = ({ session }) => {
           </section>
 
           {saldos.carteiras.map((c) => (
-            <section key={c.id} className={`${CARD_SALDO} relative bg-white`}>
+            <section key={c.id} className={`${CARD_SALDO} relative bg-cartao`}>
               <p className="truncate pr-8 text-sm text-muda">{c.nome}</p>
               <button
                 type="button"
@@ -512,7 +516,7 @@ const Wallet = ({ session }) => {
               <p className="mt-2 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muda">
                 <span>
                   Entradas no mês:{" "}
-                  <span className="text-green-600">{brl(c.entradasMes)}</span>
+                  <span className="text-green-600 dark:text-green-400">{brl(c.entradasMes)}</span>
                 </span>
                 <span>
                   Saídas no mês:{" "}
@@ -525,14 +529,14 @@ const Wallet = ({ session }) => {
       )}
 
       {cartao && (
-        <section className="rounded-2xl bg-white p-6 shadow-sm">
+        <section className="rounded-2xl bg-cartao p-6 shadow-sm">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-base font-semibold">Próximas faturas</h2>
             <select
               aria-label="Filtrar faturas por cartão"
               value={filtroCartao}
               onChange={(e) => setFiltroCartao(e.target.value)}
-              className="h-11 w-full rounded-lg border border-gray-200 bg-superficie px-3.5 text-sm text-grafite focus:outline-none focus:ring-4 focus:ring-celeste/60 sm:w-56"
+              className="h-11 w-full rounded-lg border border-borda bg-superficie px-3.5 text-sm text-grafite focus:outline-none focus:ring-4 focus:ring-celeste/60 sm:w-56"
             >
               <option value="">Todos os cartões</option>
               {cartoes.map((c) => (
@@ -621,7 +625,7 @@ const Wallet = ({ session }) => {
                               e.stopPropagation();
                               setPagando(f);
                             }}
-                            className="rounded-lg bg-ardosia px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-grafite"
+                            className="rounded-lg bg-ardosia px-3 py-1.5 text-xs font-semibold text-cartao transition hover:bg-ardosia-forte"
                           >
                             Pagar
                           </button>
@@ -684,7 +688,7 @@ const Wallet = ({ session }) => {
                             e.stopPropagation();
                             setPagando(f);
                           }}
-                          className="mt-1 rounded-lg bg-ardosia px-3 py-1.5 text-xs font-semibold text-white"
+                          className="mt-1 rounded-lg bg-ardosia px-3 py-1.5 text-xs font-semibold text-cartao"
                         >
                           Pagar
                         </button>
@@ -743,7 +747,7 @@ const Wallet = ({ session }) => {
                         </p>
                       </div>
                       <div className="flex items-center gap-3">
-                        <span className="rounded-full bg-green-50 px-2 py-0.5 text-xs font-medium text-green-700">
+                        <span className="rounded-full bg-green-50 dark:bg-green-950/40 px-2 py-0.5 text-xs font-medium text-green-700 dark:text-green-400">
                           Paga
                         </span>
                         <span className="font-semibold tabular-nums text-grafite">

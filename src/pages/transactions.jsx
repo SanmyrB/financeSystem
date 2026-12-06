@@ -55,11 +55,11 @@ import {
 } from "../utils/transacoes";
 
 const CAMPO =
-  "h-11 rounded-lg border border-gray-200 bg-superficie px-3.5 text-sm text-grafite focus:outline-none focus:ring-4 focus:ring-celeste/60";
+  "h-11 rounded-lg border border-borda bg-superficie px-3.5 text-sm text-grafite focus:outline-none focus:ring-4 focus:ring-celeste/60";
 
 // Campos do lançamento aberto
 const CAMPO_EDICAO =
-  "h-10 w-full rounded-lg border border-borda bg-white px-3 text-sm text-grafite focus:outline-none focus:ring-4 focus:ring-celeste/60";
+  "h-10 w-full rounded-lg border border-borda bg-cartao px-3 text-sm text-grafite focus:outline-none focus:ring-4 focus:ring-celeste/60";
 
 // Colunas: seleção | data | descrição | categoria (xl) | conta (lg) | valor | seta
 const GRADE =
@@ -78,7 +78,7 @@ const FILTROS_VAZIOS = {
 const ORDEM_INICIAL = { campo: "data", dir: "desc" };
 
 const corDoValor = (l) =>
-  sinal(l) > 0 ? "text-green-600" : sinal(l) < 0 ? "text-red-500" : "text-muda";
+  sinal(l) > 0 ? "text-green-600 dark:text-green-400" : sinal(l) < 0 ? "text-red-500 dark:text-red-400" : "text-muda";
 
 const valorComSinal = (l) =>
   `${sinal(l) > 0 ? "+ " : sinal(l) < 0 ? "− " : ""}${brl(l.valor)}`;
@@ -311,8 +311,8 @@ const Transactions = ({ session }) => {
       onClick={() => mudarFiltro({ tipo: valor })}
       className={`rounded-lg px-3 py-1.5 text-sm font-semibold transition ${
         filtros.tipo === valor
-          ? "bg-ardosia text-white"
-          : "text-muda hover:bg-gray-100"
+          ? "bg-ardosia text-cartao"
+          : "text-muda hover:bg-nevoa"
       }`}
     >
       {rotulo}
@@ -321,7 +321,7 @@ const Transactions = ({ session }) => {
 
   const alternador = (ativo, cor) =>
     `flex-1 rounded-md py-1.5 text-sm font-semibold transition ${
-      ativo ? `${cor} text-white` : "text-muda hover:bg-gray-100"
+      ativo ? `${cor} text-white` : "text-muda hover:bg-nevoa"
     }`;
 
   function linha(l) {
@@ -340,7 +340,7 @@ const Transactions = ({ session }) => {
           }
         }}
         aria-expanded={aberto}
-        className={`${GRADE} w-full cursor-pointer border-b border-gray-50 py-3 text-left text-sm transition focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-celeste ${
+        className={`${GRADE} w-full cursor-pointer border-b border-borda/30 py-3 text-left text-sm transition focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-celeste ${
           aberto
             ? "bg-celeste/20"
             : marcado
@@ -466,7 +466,7 @@ const Transactions = ({ session }) => {
                 Saída · parcela {textoParcela(l)}
               </span>
             ) : (
-              <div className="flex h-10 gap-1 rounded-lg bg-white p-1 ring-1 ring-borda">
+              <div className="flex h-10 gap-1 rounded-lg bg-cartao p-1 ring-1 ring-borda">
                 <button
                   type="button"
                   onClick={() => mudar({ tipo: "entrada" })}
@@ -563,7 +563,7 @@ const Transactions = ({ session }) => {
               type="button"
               onClick={() => excluir(l, false)}
               disabled={salvando}
-              className="rounded-md bg-erro px-3 py-1 font-semibold text-white hover:bg-erro/90 disabled:opacity-50"
+              className="rounded-md bg-erro px-3 py-1 font-semibold text-cartao hover:bg-erro/90 disabled:opacity-50"
             >
               {parcela ? "Só esta parcela" : "Excluir"}
             </button>
@@ -572,7 +572,7 @@ const Transactions = ({ session }) => {
                 type="button"
                 onClick={() => excluir(l, true)}
                 disabled={salvando}
-                className="rounded-md bg-erro px-3 py-1 font-semibold text-white hover:bg-erro/90 disabled:opacity-50"
+                className="rounded-md bg-erro px-3 py-1 font-semibold text-cartao hover:bg-erro/90 disabled:opacity-50"
               >
                 Compra inteira
               </button>
@@ -580,7 +580,7 @@ const Transactions = ({ session }) => {
             <button
               type="button"
               onClick={() => setConfirmarExclusao(false)}
-              className="rounded-md px-3 py-1 font-semibold text-grafite hover:bg-white/60"
+              className="rounded-md px-3 py-1 font-semibold text-grafite hover:bg-cartao/60"
             >
               Voltar
             </button>
@@ -638,19 +638,19 @@ const Transactions = ({ session }) => {
       </Cabecalho>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 md:gap-4">
-        <div className="rounded-2xl bg-white px-4 py-3 shadow-sm max-sm:flex max-sm:items-center max-sm:justify-between md:p-5">
+        <div className="rounded-2xl bg-cartao px-4 py-3 shadow-sm max-sm:flex max-sm:items-center max-sm:justify-between md:p-5">
           <p className="text-sm text-muda">
             Entradas{temFiltro ? " (filtradas)" : ""}
           </p>
           {esperando ? (
             <Esqueleto className="h-6 w-28 sm:mt-1 md:h-7" />
           ) : (
-            <p className="truncate font-semibold sm:mt-1 text-green-600 md:text-xl">
+            <p className="truncate font-semibold sm:mt-1 text-green-600 dark:text-green-400 md:text-xl">
               {brl(t.entradas)}
             </p>
           )}
         </div>
-        <div className="rounded-2xl bg-white px-4 py-3 shadow-sm max-sm:flex max-sm:items-center max-sm:justify-between md:p-5">
+        <div className="rounded-2xl bg-cartao px-4 py-3 shadow-sm max-sm:flex max-sm:items-center max-sm:justify-between md:p-5">
           <div>
             <p className="text-sm text-muda">
               Saídas{temFiltro ? " (filtradas)" : ""}
@@ -664,7 +664,7 @@ const Transactions = ({ session }) => {
           {esperando ? (
             <Esqueleto className="h-6 w-28 sm:mt-1 md:h-7" />
           ) : (
-            <p className="truncate font-semibold sm:mt-1 text-red-500 md:text-xl">
+            <p className="truncate font-semibold sm:mt-1 text-red-500 dark:text-red-400 md:text-xl">
               {brl(t.gastos)}
             </p>
           )}
@@ -674,7 +674,7 @@ const Transactions = ({ session }) => {
             </p>
           )}
         </div>
-        <div className="rounded-2xl bg-white px-4 py-3 shadow-sm max-sm:flex max-sm:items-center max-sm:justify-between md:p-5">
+        <div className="rounded-2xl bg-cartao px-4 py-3 shadow-sm max-sm:flex max-sm:items-center max-sm:justify-between md:p-5">
           <div>
             <p className="text-sm text-muda">Sobra do mês</p>
             {!esperando && mes.aportes > 0 && (
@@ -688,7 +688,7 @@ const Transactions = ({ session }) => {
           ) : (
             <p
               className={`truncate font-semibold sm:mt-1 md:text-xl ${
-                mes.antes < 0 ? "text-red-500" : "text-green-600"
+                mes.antes < 0 ? "text-red-500 dark:text-red-400" : "text-green-600 dark:text-green-400"
               }`}
             >
               {brl(mes.antes)}
@@ -699,7 +699,7 @@ const Transactions = ({ session }) => {
               depois dos aportes:{" "}
               <span
                 className={`font-semibold ${
-                  mes.depois < 0 ? "text-red-500" : "text-grafite"
+                  mes.depois < 0 ? "text-red-500 dark:text-red-400" : "text-grafite"
                 }`}
               >
                 {brl(mes.depois)}
@@ -709,7 +709,7 @@ const Transactions = ({ session }) => {
         </div>
       </div>
 
-      <section className="flex min-w-0 flex-col rounded-2xl bg-white p-4 shadow-sm md:p-6">
+      <section className="flex min-w-0 flex-col rounded-2xl bg-cartao p-4 shadow-sm md:p-6">
         <div className="mb-3 flex gap-3">
           <label className="relative flex-1">
             <Search
@@ -730,7 +730,7 @@ const Transactions = ({ session }) => {
             disabled={visiveis.length === 0}
             icon={<Download size={16} />}
             title="Baixa em CSV o que está na tabela (com os filtros)"
-            className="!w-auto shrink-0 ring-1 ring-gray-200"
+            className="!w-auto shrink-0 ring-1 ring-borda"
           >
             <span className="hidden sm:inline">Exportar CSV</span>
           </Button>
@@ -738,7 +738,7 @@ const Transactions = ({ session }) => {
 
         {/* Filtros */}
         <div className="mb-4 flex flex-wrap items-center gap-3">
-          <div className="flex gap-1 rounded-xl bg-gray-50 p-1">
+          <div className="flex gap-1 rounded-xl bg-superficie p-1">
             {botaoTipo("todos", "Todas")}
             {botaoTipo("entrada", "Entradas")}
             {botaoTipo("saida", "Saídas")}
@@ -794,7 +794,7 @@ const Transactions = ({ session }) => {
           )}
         </div>
         {selecionados.length > 0 && (
-          <div className="mb-3 flex flex-wrap items-center gap-3 rounded-xl bg-ardosia px-4 py-3 text-sm text-white">
+          <div className="mb-3 flex flex-wrap items-center gap-3 rounded-xl bg-ardosia px-4 py-3 text-sm text-cartao">
             <span className="font-semibold">
               {selecionados.length}{" "}
               {selecionados.length === 1 ? "selecionado" : "selecionados"}
@@ -818,7 +818,7 @@ const Transactions = ({ session }) => {
                 <button
                   type="button"
                   onClick={() => setConfirmarLote(false)}
-                  className="rounded-md px-3 py-1.5 font-semibold hover:bg-white/10"
+                  className="rounded-md px-3 py-1.5 font-semibold hover:bg-cartao/10"
                 >
                   Voltar
                 </button>
@@ -830,7 +830,7 @@ const Transactions = ({ session }) => {
                     <select
                       value={categoriaLote}
                       onChange={(e) => setCategoriaLote(e.target.value)}
-                      className="h-9 rounded-md border-0 bg-white px-2 text-sm text-grafite focus:outline-none focus:ring-2 focus:ring-celeste"
+                      className="h-9 rounded-md border-0 bg-cartao px-2 text-sm text-grafite focus:outline-none focus:ring-2 focus:ring-celeste"
                     >
                       <option value="">Mudar categoria para…</option>
                       {categoriasLote.map((c) => (
@@ -843,20 +843,20 @@ const Transactions = ({ session }) => {
                       type="button"
                       onClick={() => aplicarLote("categoria")}
                       disabled={!categoriaLote || salvando}
-                      className="rounded-md bg-white px-3 py-1.5 font-semibold text-ardosia hover:bg-celeste disabled:opacity-50"
+                      className="rounded-md bg-cartao px-3 py-1.5 font-semibold text-ardosia hover:bg-celeste disabled:opacity-50"
                     >
                       Aplicar
                     </button>
                   </div>
                 ) : (
-                  <span className="text-white/80">
+                  <span className="text-cartao/80">
                     Para mudar a categoria, selecione só entradas ou só saídas
                   </span>
                 )}
                 <button
                   type="button"
                   onClick={() => setConfirmarLote(true)}
-                  className="flex items-center gap-1.5 rounded-md px-3 py-1.5 font-semibold hover:bg-white/10"
+                  className="flex items-center gap-1.5 rounded-md px-3 py-1.5 font-semibold hover:bg-cartao/10"
                 >
                   <Trash2 size={15} /> Excluir
                 </button>
@@ -868,7 +868,7 @@ const Transactions = ({ session }) => {
               onClick={limparSelecao}
               aria-label="Limpar seleção"
               title="Limpar seleção"
-              className="ml-auto rounded-md p-1.5 hover:bg-white/10"
+              className="ml-auto rounded-md p-1.5 hover:bg-cartao/10"
             >
               <X size={16} />
             </button>
@@ -885,7 +885,7 @@ const Transactions = ({ session }) => {
             ))}
           </div>
         ) : visiveis.length === 0 ? (
-          <div className="flex h-40 items-center justify-center rounded-xl bg-gray-50 text-sm text-gray-400">
+          <div className="flex h-40 items-center justify-center rounded-xl bg-superficie text-sm text-muda">
             {temFiltro
               ? "Nenhum lançamento com esses filtros"
               : "Sem lançamentos neste mês"}
@@ -893,12 +893,12 @@ const Transactions = ({ session }) => {
         ) : (
           <>
             <div
-              className={`overflow-hidden rounded-xl border border-gray-100 md:max-h-[calc(100vh-24rem)] md:min-h-64 md:overflow-y-auto ${
+              className={`overflow-hidden rounded-xl border border-borda/50 md:max-h-[calc(100vh-24rem)] md:min-h-64 md:overflow-y-auto ${
                 carregando ? "opacity-60" : ""
               }`}
             >
               <div
-                className={`${GRADE} sticky top-0 z-10 border-b border-gray-100 bg-superficie py-3 text-xs font-semibold uppercase tracking-wide text-muda`}
+                className={`${GRADE} sticky top-0 z-10 border-b border-borda/50 bg-superficie py-3 text-xs font-semibold uppercase tracking-wide text-muda`}
               >
                 <input
                   type="checkbox"
@@ -925,7 +925,7 @@ const Transactions = ({ session }) => {
                 <div key={l.id}>
                   {linha(l)}
                   {abertoId === l.id && (
-                    <div className="border-b border-gray-100 bg-celeste/10 px-3 pb-4 pt-3">
+                    <div className="border-b border-borda/50 bg-celeste/10 px-3 pb-4 pt-3">
                       {rascunho ? detalheEdicao(l) : detalheBloqueado(l)}
                     </div>
                   )}

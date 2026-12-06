@@ -37,7 +37,7 @@ function Item({ to, label, icon: Icon, onNavegar }) {
         ${
           isActive
             ? "bg-celeste/25 font-semibold text-ardosia"
-            : "text-gray-500 hover:bg-gray-100 hover:text-ardosia"
+            : "text-muda hover:bg-nevoa hover:text-ardosia"
         }`
       }
     >
@@ -50,7 +50,7 @@ function Item({ to, label, icon: Icon, onNavegar }) {
 function Secao({ titulo, itens, onNavegar }) {
   return (
     <div className="mb-6">
-      <p className="mb-2 px-4 text-xs text-gray-400">{titulo}</p>
+      <p className="mb-2 px-4 text-xs text-muda">{titulo}</p>
       <nav className="flex flex-col gap-1">
         {itens.map((item) => (
           <Item key={item.to} {...item} onNavegar={onNavegar} />
@@ -92,7 +92,7 @@ export default function Sidebar() {
         aria-label="Abrir menu"
         aria-expanded={aberto}
         className={`fixed bottom-4 left-4 z-30 flex size-12 items-center justify-center rounded-full
-          bg-ardosia text-white shadow-lg transition hover:bg-grafite lg:hidden
+          bg-ardosia text-cartao shadow-lg transition hover:bg-ardosia-forte lg:hidden
           ${aberto ? "pointer-events-none opacity-0" : "opacity-100"}`}
       >
         <Menu size={22} />
@@ -106,14 +106,14 @@ export default function Sidebar() {
       />
 
       <aside
-        className={`fixed inset-y-0 left-0 z-50 flex h-screen w-64 shrink-0 flex-col bg-white p-6 shadow-md
+        className={`fixed inset-y-0 left-0 z-50 flex h-screen w-64 shrink-0 flex-col bg-cartao p-6 shadow-md
           transition-transform duration-200
           ${aberto ? "translate-x-0" : "-translate-x-full"}
           lg:sticky lg:top-0 lg:w-56 lg:translate-x-0 xl:w-64`}
       >
         <div className="mb-8 flex items-center justify-between gap-2 px-2">
           <div className="flex items-center gap-2">
-            <span className="flex size-8 items-center justify-center rounded-full bg-ardosia font-bold text-white">
+            <span className="flex size-8 items-center justify-center rounded-full bg-ardosia font-bold text-cartao">
               F
             </span>
             <span className="text-lg font-bold text-ardosia">Finanças</span>
@@ -122,7 +122,7 @@ export default function Sidebar() {
             type="button"
             onClick={onFechar}
             aria-label="Fechar menu"
-            className="rounded-full p-1.5 text-gray-500 transition hover:bg-gray-100 lg:hidden"
+            className="rounded-full p-1.5 text-muda transition hover:bg-nevoa lg:hidden"
           >
             <X size={20} />
           </button>
@@ -145,7 +145,7 @@ export default function Sidebar() {
           >
             Sair
           </Button>
-          <p className="mt-4 px-2 text-xs text-gray-400">
+          <p className="mt-4 px-2 text-xs text-muda">
             © Sistema Financeiro 2026
           </p>
         </div>

@@ -20,10 +20,10 @@ export default function SeletorMes({ ano, mes, onChange, min, max }) {
   });
   const nome = `${nomeMes.charAt(0).toUpperCase()}${nomeMes.slice(1)} de ${ano}`;
   const seta =
-    "rounded-full p-2 text-ardosia transition hover:bg-gray-100 disabled:opacity-30 disabled:hover:bg-transparent";
+    "rounded-full p-2 text-ardosia transition hover:bg-nevoa disabled:opacity-30 disabled:hover:bg-transparent";
 
   return (
-    <div className="flex items-center gap-1 rounded-xl bg-white px-2 py-1 shadow-sm">
+    <div className="flex items-center gap-1 rounded-xl bg-cartao px-2 py-1 shadow-sm">
       <button
         type="button"
         onClick={() => mover(-1)}

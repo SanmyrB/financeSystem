@@ -14,29 +14,30 @@ import { brl } from "./orcamento";
 export { brl };
 
 // ---------- Classes ----------
+// cor: variável do tema (src/theme/tailwind.css), muda no modo escuro
 // modo "saldo": você aporta e informa quanto vale | "cotas": quantidade × preço
 export const CLASSES = {
   renda_fixa: {
     rotulo: "Renda fixa",
     modo: "saldo",
     provento: null,
-    cor: "#5B7690",
+    cor: "rgb(var(--cor-ardosia))",
   },
-  fundo: { rotulo: "Fundo", modo: "saldo", provento: null, cor: "#A9C8E0" },
+  fundo: { rotulo: "Fundo", modo: "saldo", provento: null, cor: "rgb(var(--cor-celeste))" },
   fii: {
     rotulo: "FII",
     modo: "cotas",
     provento: "Rendimentos",
-    cor: "#E7D9C7",
+    cor: "rgb(var(--cor-latte))",
   },
   acao: {
     rotulo: "Ação / BDR",
     modo: "cotas",
     provento: "Dividendos/JCP",
-    cor: "#C7D5C1",
+    cor: "rgb(var(--cor-salvia))",
   },
-  etf: { rotulo: "ETF", modo: "cotas", provento: null, cor: "#9AA5B1" },
-  cripto: { rotulo: "Cripto", modo: "cotas", provento: null, cor: "#2B3138" },
+  etf: { rotulo: "ETF", modo: "cotas", provento: null, cor: "rgb(var(--cor-classe-etf))" },
+  cripto: { rotulo: "Cripto", modo: "cotas", provento: null, cor: "rgb(var(--cor-grafite))" },
 };
 export const ORDEM_CLASSES = Object.keys(CLASSES);
 

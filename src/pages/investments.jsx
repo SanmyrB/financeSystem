@@ -60,7 +60,7 @@ function Aviso({ rotulo, children, lado = "right" }) {
       </span>
       <span
         role="tooltip"
-        className={`pointer-events-none invisible absolute bottom-full z-20 mb-2 w-72 max-w-[80vw] rounded-xl bg-grafite p-3 text-left text-xs font-normal text-white opacity-0 shadow-lg transition group-hover:visible group-hover:opacity-100 group-focus:visible group-focus:opacity-100 ${
+        className={`pointer-events-none invisible absolute bottom-full z-20 mb-2 w-72 max-w-[80vw] rounded-xl bg-grafite p-3 text-left text-xs font-normal text-cartao opacity-0 shadow-lg transition group-hover:visible group-hover:opacity-100 group-focus:visible group-focus:opacity-100 ${
           lado === "right" ? "right-0" : "left-0"
         }`}
       >
@@ -82,7 +82,7 @@ function ComSinal({ v, className = "" }) {
   const neg = v < -0.004;
   return (
     <span
-      className={`tabular-nums ${neg ? "text-erro" : "text-green-700"} ${className}`}
+      className={`tabular-nums ${neg ? "text-erro" : "text-green-700 dark:text-green-400"} ${className}`}
     >
       {neg ? "− " : "+ "}
       {brl(Math.abs(v))}
@@ -178,7 +178,7 @@ const Investments = ({ session }) => {
     return (
       <article
         key={m.id}
-        className="flex flex-col gap-3 rounded-2xl bg-white p-5 shadow-sm"
+        className="flex flex-col gap-3 rounded-2xl bg-cartao p-5 shadow-sm"
       >
         <div className="flex items-start justify-between gap-2">
           <h3 className="min-w-0 text-lg font-semibold leading-snug">
@@ -235,7 +235,7 @@ const Investments = ({ session }) => {
           </p>
         )}
 
-        <div className="relative h-2 overflow-hidden rounded-full bg-gray-100">
+        <div className="relative h-2 overflow-hidden rounded-full bg-nevoa">
           <div
             className={`h-2 rounded-full ${cor}`}
             style={{ width: largura }}
@@ -243,7 +243,7 @@ const Investments = ({ session }) => {
           {reserva && (
             <div className="absolute inset-0 flex justify-between">
               {Array.from({ length: m.meses_reserva + 1 }, (_, i) => (
-                <span key={i} className="h-2 w-0.5 bg-white" />
+                <span key={i} className="h-2 w-0.5 bg-cartao" />
               ))}
             </div>
           )}
@@ -270,16 +270,16 @@ const Investments = ({ session }) => {
                 <Linha key={o.id} rotulo={o.nome} valor={brl(o.valor)} />
               ))
             ) : (
-              <p className="text-white/70">
+              <p className="text-cartao/70">
                 Nenhum aporte ligado a esta meta ainda.
               </p>
             )}
-            <div className="mt-2 border-t border-white/20 pt-2">
+            <div className="mt-2 border-t border-cartao/20 pt-2">
               <Linha rotulo="Aportado" valor={brl(m.aportado)} />
               <Linha rotulo="Rendimento" valor={brl(m.rendimento)} />
             </div>
             {reserva && pagina.gasto.media != null && (
-              <div className="mt-2 border-t border-white/20 pt-2">
+              <div className="mt-2 border-t border-cartao/20 pt-2">
                 <p className="mb-1 font-semibold">Gasto dos meses fechados</p>
                 <div className="grid grid-cols-3 gap-x-3">
                   {pagina.gasto.meses.map((g) => (
@@ -298,7 +298,7 @@ const Investments = ({ session }) => {
                 />
                 {m.alvoAnterior != null &&
                   Math.abs(m.alvo - m.alvoAnterior) >= 1 && (
-                    <p className="mt-1 text-white/70">
+                    <p className="mt-1 text-cartao/70">
                       Alvo {m.alvo > m.alvoAnterior ? "subiu" : "desceu"}{" "}
                       {brl(Math.abs(m.alvo - m.alvoAnterior))} desde o mês
                       passado.
@@ -307,7 +307,7 @@ const Investments = ({ session }) => {
               </div>
             )}
             {m.sugerido != null && !m.concluida && (
-              <p className="mt-2 border-t border-white/20 pt-2 text-white/70">
+              <p className="mt-2 border-t border-cartao/20 pt-2 text-cartao/70">
                 {m.prazoPassou
                   ? `O prazo (${mesAno(m.prazo)}) já passou: faltam ${brl(m.falta)}.`
                   : `${brl(m.sugerido)} por mês nos próximos ${m.mesesRestantes} ${m.mesesRestantes === 1 ? "mês" : "meses"} para chegar em ${mesAno(m.prazo)}.`}
@@ -511,7 +511,7 @@ const Investments = ({ session }) => {
     return (
       <article
         key={a.id}
-        className="flex flex-col gap-3 rounded-2xl bg-white p-5 shadow-sm"
+        className="flex flex-col gap-3 rounded-2xl bg-cartao p-5 shadow-sm"
       >
         {cabecaCard(
           a,
@@ -556,7 +556,7 @@ const Investments = ({ session }) => {
     return (
       <article
         key={a.id}
-        className="flex flex-col gap-3 rounded-2xl bg-white p-5 shadow-sm"
+        className="flex flex-col gap-3 rounded-2xl bg-cartao p-5 shadow-sm"
       >
         {cabecaCard(a, a.codigo || a.nome, sub)}
         <div>
@@ -582,7 +582,7 @@ const Investments = ({ session }) => {
               <Linha
                 rotulo="Total"
                 valor={brl(a.rendimento)}
-                className="mt-1 border-t border-white/20 pt-1 font-semibold"
+                className="mt-1 border-t border-cartao/20 pt-1 font-semibold"
               />
             </Aviso>
           </div>
@@ -621,7 +621,7 @@ const Investments = ({ session }) => {
     const vazio = inv.saldo.length + inv.cotas.length === 0;
     return (
       <div className="flex flex-col gap-8">
-        <section className="grid grid-cols-1 items-center gap-6 rounded-2xl bg-white p-5 shadow-sm md:p-6 lg:grid-cols-[1fr_2fr_1fr]">
+        <section className="grid grid-cols-1 items-center gap-6 rounded-2xl bg-cartao p-5 shadow-sm md:p-6 lg:grid-cols-[1fr_2fr_1fr]">
           <div>
             <p className="text-xs text-muda">Patrimônio investido</p>
             <p className="text-3xl font-semibold tabular-nums">
@@ -654,7 +654,7 @@ const Investments = ({ session }) => {
                 ))}
               </Aviso>
             ) : (
-              <div className="h-3 rounded-full bg-gray-100" />
+              <div className="h-3 rounded-full bg-nevoa" />
             )}
             <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-xs">
               {r.porClasse.map((c) => (
@@ -681,7 +681,7 @@ const Investments = ({ session }) => {
         </section>
 
         {vazio && (
-          <p className="rounded-2xl bg-white p-6 text-sm text-muda shadow-sm">
+          <p className="rounded-2xl bg-cartao p-6 text-sm text-muda shadow-sm">
             Nenhuma aplicação ainda. Comece cadastrando a sua (ex.: CDB
             Santander) em “Nova aplicação”, depois registre os aportes.
           </p>
@@ -716,11 +716,11 @@ const Investments = ({ session }) => {
         )}
 
         {inv.desativadas.length > 0 && (
-          <details className="rounded-2xl bg-white p-5 text-sm shadow-sm">
+          <details className="rounded-2xl bg-cartao p-5 text-sm shadow-sm">
             <summary className="cursor-pointer text-muda">
               Aplicações desativadas ({inv.desativadas.length})
             </summary>
-            <ul className="mt-3 divide-y divide-gray-100">
+            <ul className="mt-3 divide-y divide-borda/40">
               {inv.desativadas.map((a) => (
                 <li
                   key={a.id}
@@ -749,7 +749,7 @@ const Investments = ({ session }) => {
   }
 
   const botaoSec =
-    "inline-flex items-center gap-1.5 rounded-lg border border-borda bg-white px-3 py-2.5 text-sm font-medium text-grafite transition hover:border-ardosia hover:text-ardosia";
+    "inline-flex items-center gap-1.5 rounded-lg border border-borda bg-cartao px-3 py-2.5 text-sm font-medium text-grafite transition hover:border-ardosia hover:text-ardosia";
 
   return (
     <div className="mx-auto flex w-full max-w-screen-2xl flex-col gap-6 p-4 md:p-6 lg:p-8 2xl:p-12">
@@ -785,7 +785,7 @@ const Investments = ({ session }) => {
         </div>
       </Cabecalho>
 
-      <div className="flex w-fit gap-1 rounded-xl bg-white p-1 text-sm shadow-sm">
+      <div className="flex w-fit gap-1 rounded-xl bg-cartao p-1 text-sm shadow-sm">
         {[
           ["metas", "Metas"],
           ["investimentos", "Investimentos"],

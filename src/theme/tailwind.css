@@ -23,6 +23,16 @@
     --cor-muda: 107 117 127; /* #6B757F */
     --cor-erro: 181 71 63; /* #B5473F */
     --cor-erro-fundo: 246 227 225; /* #F6E3E1 */
+
+    /* Gráficos (usadas no código como rgb(var(--cor-...))) */
+    --cor-grafico-linha: 59 110 158; /* #3B6E9E */
+    --cor-grafico-apoio: 203 213 225; /* #CBD5E1 */
+    --cor-grafico-eixo: 156 163 175; /* #9CA3AF */
+    --cor-grafico-total: 75 85 99; /* #4B5563 */
+    --cor-grafico-gasto: 198 90 85; /* #C65A55 */
+    --cor-grafico-alerta: 245 158 11; /* #F59E0B */
+    --cor-grafico-estouro: 127 29 29; /* #7F1D1D */
+    --cor-classe-etf: 154 165 177; /* #9AA5B1 */
   }
 
   .dark {
@@ -41,6 +51,15 @@
     --cor-muda: 152 163 174; /* #98A3AE */
     --cor-erro: 232 133 123; /* #E8857B */
     --cor-erro-fundo: 61 36 33; /* #3D2421 */
+
+    --cor-grafico-linha: 120 165 210; /* #78A5D2 */
+    --cor-grafico-apoio: 84 97 112; /* #546170 */
+    --cor-grafico-eixo: 128 138 150; /* #808A96 */
+    --cor-grafico-total: 154 165 177; /* #9AA5B1 */
+    --cor-grafico-gasto: 224 122 114; /* #E07A72 */
+    --cor-grafico-alerta: 245 176 65; /* #F5B041 */
+    --cor-grafico-estouro: 255 82 82; /* #FF5252 */
+    --cor-classe-etf: 110 121 133; /* #6E7985 */
   }
 
   body {
@@ -51,4 +70,28 @@
   h3 {
     @apply font-titulo text-ardosia;
   }
+}
+
+/* Peças padrão dos gráficos (recharts) no tema escuro. Regra de CSS vale
+   mais que o atributo do SVG, então cobre também as cores fixas. */
+.dark .recharts-default-tooltip {
+  background-color: rgb(var(--cor-cartao)) !important;
+  border-color: rgb(var(--cor-borda)) !important;
+}
+.dark .recharts-tooltip-label {
+  color: rgb(var(--cor-grafite));
+}
+.dark .recharts-cartesian-grid line {
+  stroke: rgb(var(--cor-borda));
+}
+.dark .recharts-cartesian-axis-line,
+.dark .recharts-cartesian-axis-tick-line {
+  stroke: rgb(var(--cor-borda));
+}
+.dark .recharts-cartesian-axis-tick-value,
+.dark .recharts-label {
+  fill: rgb(var(--cor-muda));
+}
+.dark .recharts-tooltip-cursor {
+  fill: rgb(var(--cor-borda) / 0.3);
 }

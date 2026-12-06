@@ -5,6 +5,7 @@ import Esqueleto from "../components/Esqueleto";
 import Input from "../components/input";
 import Button from "../components/button";
 import ModalCategoria from "../components/ModalCategoria";
+import EscolhaTema from "../components/EscolhaTema";
 import {
   buscarPerfil,
   salvarNome,
@@ -180,13 +181,14 @@ const SettingsPage = ({ session }) => {
     <div className="mx-auto flex w-full max-w-screen-2xl flex-col gap-6 p-4 md:p-6 lg:p-8 2xl:p-12">
       <Cabecalho
         titulo="Configurações"
-        subtitulo="Seu perfil e as categorias do sistema."
+        subtitulo="Seu perfil, a aparência e as categorias do sistema."
         session={session}
       />
 
       <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
+        <div className="flex min-w-0 flex-col gap-6">
         {/* ---------------- Perfil ---------------- */}
-        <section className="flex flex-col gap-5 rounded-2xl bg-white p-4 shadow-sm md:p-6">
+        <section className="flex flex-col gap-5 rounded-2xl bg-cartao p-4 shadow-sm md:p-6">
           <h2 className="text-lg font-semibold">Perfil</h2>
           <Aviso aviso={avisoPerfil} onFechar={() => setAvisoPerfil(null)} />
 
@@ -248,7 +250,7 @@ const SettingsPage = ({ session }) => {
 
               <form
                 onSubmit={gravarSenha}
-                className="flex flex-col gap-1 border-t border-gray-100 pt-4"
+                className="flex flex-col gap-1 border-t border-borda/50 pt-4"
               >
                 <h3 className="text-base font-semibold">Trocar senha</h3>
                 <Input
@@ -297,8 +299,18 @@ const SettingsPage = ({ session }) => {
           )}
         </section>
 
+        {/* ---------------- Aparência ---------------- */}
+        <section className="flex flex-col gap-4 rounded-2xl bg-cartao p-4 shadow-sm md:p-6">
+          <div>
+            <h2 className="text-lg font-semibold">Aparência</h2>
+            <p className="text-sm text-muda">Tema claro ou escuro.</p>
+          </div>
+          <EscolhaTema />
+        </section>
+        </div>
+
         {/* ---------------- Categorias ---------------- */}
-        <section className="flex min-w-0 flex-col gap-4 rounded-2xl bg-white p-4 shadow-sm md:p-6">
+        <section className="flex min-w-0 flex-col gap-4 rounded-2xl bg-cartao p-4 shadow-sm md:p-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-lg font-semibold">
               Categorias{" "}
@@ -344,7 +356,7 @@ const SettingsPage = ({ session }) => {
               ))}
             </div>
           ) : grupos.length === 0 ? (
-            <p className="rounded-xl bg-gray-50 p-6 text-center text-sm text-muda">
+            <p className="rounded-xl bg-superficie p-6 text-center text-sm text-muda">
               Nenhuma categoria ainda. Crie a primeira em "Nova".
             </p>
           ) : (
@@ -355,7 +367,7 @@ const SettingsPage = ({ session }) => {
                     {g.rotulo === "Supérfluo" ? "Supérfluos" : g.rotulo}{" "}
                     <span className="font-normal">({g.itens.length})</span>
                   </h3>
-                  <ul className="divide-y divide-gray-100">
+                  <ul className="divide-y divide-borda/40">
                     {g.itens.map((c) => (
                       <li
                         key={c.id}
@@ -366,7 +378,7 @@ const SettingsPage = ({ session }) => {
                         <span className="min-w-0 flex-1 truncate text-sm text-grafite">
                           {c.nome}
                           {!c.ativa && (
-                            <span className="ml-2 rounded-full bg-gray-100 px-2 py-0.5 text-xs text-muda">
+                            <span className="ml-2 rounded-full bg-nevoa px-2 py-0.5 text-xs text-muda">
                               desativada
                             </span>
                           )}
@@ -388,7 +400,7 @@ const SettingsPage = ({ session }) => {
                           className={`flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium transition ${
                             c.privada
                               ? "bg-latte text-grafite"
-                              : "text-muda hover:bg-gray-100"
+                              : "text-muda hover:bg-nevoa"
                           }`}
                         >
                           {c.privada ? (

@@ -10,7 +10,7 @@ export default function AuthPage({ inicioCadastro = false }) {
 
   return (
     <div className="flex min-h-screen items-center justify-center p-4">
-      <div className="relative min-h-[520px] w-full max-w-3xl overflow-hidden rounded-2xl bg-white shadow-lg">
+      <div className="relative min-h-[520px] w-full max-w-3xl overflow-hidden rounded-2xl bg-cartao shadow-lg">
         <div
           inert={modoCadastro}
           className={`absolute inset-y-0 left-0 z-20 w-1/2 ${ANIMACAO}
@@ -28,14 +28,14 @@ export default function AuthPage({ inicioCadastro = false }) {
         </div>
 
         <div
-          className={`absolute inset-y-0 left-1/2 z-40 w-1/2 bg-ardosia text-white ${ANIMACAO}
+          className={`absolute inset-y-0 left-1/2 z-40 w-1/2 bg-ardosia text-cartao ${ANIMACAO}
             ${modoCadastro ? "-translate-x-full rounded-r-[90px]" : "rounded-l-[90px]"}`}
         >
           <div
             className={`absolute inset-0 flex flex-col items-center justify-center gap-4 px-10 text-center ${ANIMACAO}
               ${modoCadastro ? "pointer-events-none opacity-0" : "opacity-100"}`}
           >
-            <h2 className="text-3xl text-white">Olá!</h2>
+            <h2 className="text-3xl text-cartao">Olá!</h2>
             <p>
               Ainda não tem conta? Cadastre-se e comece a organizar as finanças
               a dois.
@@ -49,7 +49,7 @@ export default function AuthPage({ inicioCadastro = false }) {
             className={`absolute inset-0 flex flex-col items-center justify-center gap-4 px-10 text-center ${ANIMACAO}
               ${modoCadastro ? "opacity-100" : "pointer-events-none opacity-0"}`}
           >
-            <h2 className="text-3xl text-white">Bem-vindo de volta</h2>
+            <h2 className="text-3xl text-cartao">Bem-vindo de volta</h2>
             <p>Já tem conta? Entre para controlar visualizar suas finanças.</p>
             <Button variante="contorno" onClick={() => setModoCadastro(false)}>
               Entrar

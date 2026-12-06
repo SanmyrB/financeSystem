@@ -5,6 +5,22 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Controle Financeiro</title>
+    <script>
+      // Aplica o tema antes de a página aparecer (sem piscar branco).
+      // Mesma regra de src/utils/tema.js: "claro" | "escuro" | "sistema".
+      (function () {
+        try {
+          var tema = localStorage.getItem("tema");
+          var escuro =
+            tema === "escuro" ||
+            (tema !== "claro" &&
+              window.matchMedia("(prefers-color-scheme: dark)").matches);
+          if (escuro) document.documentElement.classList.add("dark");
+        } catch (e) {
+          /* sem armazenamento: fica no claro */
+        }
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

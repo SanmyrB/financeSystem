@@ -1,10 +1,11 @@
 import { ChevronLeft, ChevronRight, Nfc, Pencil } from "lucide-react";
 
-// Cada cartão ganha uma cor, na ordem
+// Cada cartão ganha uma cor, na ordem. Cores fixas (não seguem o tema
+// claro/escuro): o desenho imita o cartão de plástico.
 const CORES = [
-  "from-ardosia to-grafite",
-  "from-[#7FA3C0] to-ardosia",
-  "from-grafite to-[#46525E]",
+  "from-[#5B7690] to-[#2B3138]",
+  "from-[#7FA3C0] to-[#5B7690]",
+  "from-[#2B3138] to-[#46525E]",
   "from-[#9C8B76] to-[#6E604F]",
 ];
 
@@ -22,7 +23,7 @@ function CartaoVisual({ cartao, cor, onEditar }) {
       </div>
 
       <div className="relative flex items-center gap-3">
-        <span className="h-8 w-11 rounded-md bg-gradient-to-br from-latte to-[#C9B79F]" />
+        <span className="h-8 w-11 rounded-md bg-gradient-to-br from-[#E7D9C7] to-[#C9B79F]" />
         <Nfc size={22} className="text-white/80" />
       </div>
 
