@@ -1,0 +1,831 @@
+import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
+import { ChevronDown, Pencil, Plus, X } from "lucide-react";
+import Button from "../components/button";
+import CarrosselCartoes from "../components/carrosselCartoes";
+import Cabecalho from "../components/Cabecalho";
+import ModalCartao from "../components/modalCartao";
+import ModalCarteira from "../components/ModalCarteira";
+import {
+  buscarCarteiras,
+  buscarMovimentosDasCarteiras,
+  buscarCartoes,
+  buscarComprasNoCredito,
+  buscarFaturasPagas,
+  desfazerPagamentoFatura,
+  pagarFatura,
+} from "../services/searchCards";
+import {
+  hojeISO,
+  inicioDaBusca,
+  limiteDoCartao,
+  proximasFaturas,
+} from "../utils/cartao";
+import { saldosDasCarteiras } from "../utils/carteira";
+
+const brl = (v) =>
+  (Number(v) || 0).toLocaleString("pt-BR", {
+    style: "currency",
+    currency: "BRL",
+  });
+
+const dataCurta = (iso) =>
+  new Date(iso + "T12:00").toLocaleDateString("pt-BR", {
+    day: "2-digit",
+    month: "short",
+  });
+
+const dataBR = (iso) =>
+  new Date(iso + "T12:00").toLocaleDateString("pt-BR", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  });
+
+const mesBR = (anoMes) =>
+  new Date(anoMes + "-01T12:00")
+    .toLocaleDateString("pt-BR", { month: "short", year: "numeric" })
+    .replace(". de ", "/")
+    .replace(" de ", "/");
+
+const ESTILO_STATUS = {
+  aberta: { rotulo: "Aberta", classe: "bg-celeste/30 text-ardosia" },
+  fechada: { rotulo: "Fechada", classe: "bg-latte text-grafite" },
+  atrasada: { rotulo: "Atrasada", classe: "bg-erro-fundo text-erro" },
+};
+
+function Status({ fatura }) {
+  const { rotulo, classe } = ESTILO_STATUS[fatura.status];
+  return (
+    <span
+      className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${classe}`}
+    >
+      {rotulo}
+    </span>
+  );
+}
+
+function Prazo({ dias }) {
+  if (dias < 0)
+    return (
+      <span className="text-xs font-semibold text-erro">
+        venceu há {-dias} dia(s)
+      </span>
+    );
+  if (dias === 0)
+    return <span className="text-xs font-semibold text-erro">vence hoje</span>;
+  if (dias <= 5)
+    return (
+      <span className="text-xs font-semibold text-erro">em {dias} dia(s)</span>
+    );
+  return <span className="text-xs text-muda">em {dias} dias</span>;
+}
+
+function ItensDaFatura({ itens }) {
+  return (
+    <ul className="flex flex-col gap-2 rounded-xl bg-nevoa p-3">
+      {itens.map((i) => (
+        <li
+          key={i.id}
+          className="flex items-start justify-between gap-3 text-sm"
+        >
+          <div className="min-w-0">
+            <p className="truncate font-medium text-grafite">
+              {i.descricao || "Sem descrição"}
+            </p>
+            <p className="text-xs text-muda">
+              {dataBR(i.data)}
+              {i.categoria && ` · ${i.categoria}`}
+              {i.parcela &&
+                ` · Parcela ${i.parcela}${i.totalParcelas ? `/${i.totalParcelas}` : ""}`}
+            </p>
+          </div>
+          <span className="shrink-0 font-semibold tabular-nums text-grafite">
+            {brl(i.valor)}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+const CAMPO =
+  "h-11 w-full rounded-lg border border-gray-200 bg-superficie px-3.5 text-grafite focus:outline-none focus:ring-4 focus:ring-celeste/60";
+
+function PagarFatura({ fatura, cartao, carteiras, onFechar, onPago }) {
+  const [valor, setValor] = useState(fatura.valor.toFixed(2).replace(".", ","));
+  const [data, setData] = useState(hojeISO());
+  const [carteiraId, setCarteiraId] = useState(
+    String(cartao?.carteira_pagamento_id ?? carteiras[0]?.id ?? ""),
+  );
+  const [gerarSaida, setGerarSaida] = useState(true);
+  const [salvando, setSalvando] = useState(false);
+  const [erro, setErro] = useState("");
+
+  async function confirmar(e) {
+    e.preventDefault();
+    const numero = Number(valor.replace(/\./g, "").replace(",", "."));
+    if (!(numero >= 0)) return setErro("Valor inválido.");
+    if (gerarSaida && !carteiraId)
+      return setErro("Escolha a carteira de onde saiu o dinheiro.");
+
+    setSalvando(true);
+    setErro("");
+    try {
+      await pagarFatura({
+        cartaoId: fatura.cartaoId,
+        vencimento: fatura.vencimento,
+        valor: numero,
+        carteiraId: gerarSaida ? Number(carteiraId) : null,
+        data,
+      });
+      onPago();
+    } catch (falha) {
+      console.error(falha);
+      setErro(
+        falha?.code === "23505"
+          ? "Essa fatura já está marcada como paga."
+          : "Não foi possível registrar o pagamento.",
+      );
+    } finally {
+      setSalvando(false);
+    }
+  }
+
+  return (
+    <div
+      onClick={onFechar}
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 backdrop-blur-sm sm:items-center sm:p-4"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+        className="w-full max-w-md rounded-t-2xl bg-white p-6 shadow-xl sm:rounded-2xl"
+      >
+        <div className="mb-5 flex items-center justify-between">
+          <h2 className="text-xl font-bold text-ardosia">Pagar fatura</h2>
+          <button
+            type="button"
+            onClick={onFechar}
+            aria-label="Fechar"
+            className="rounded-full p-1 text-gray-400 hover:bg-gray-100"
+          >
+            <X size={20} />
+          </button>
+        </div>
+
+        <p className="mb-4 text-sm text-muda">
+          {fatura.cartao} · vence {dataBR(fatura.vencimento)} · {fatura.compras}{" "}
+          lançamento(s)
+        </p>
+
+        <form onSubmit={confirmar} className="flex flex-col gap-4">
+          <div className="grid grid-cols-2 gap-3">
+            <label className="flex flex-col gap-1.5 text-sm font-medium text-grafite">
+              Valor pago (R$)
+              <input
+                inputMode="decimal"
+                value={valor}
+                onChange={(e) => setValor(e.target.value)}
+                className={CAMPO}
+              />
+            </label>
+            <label className="flex flex-col gap-1.5 text-sm font-medium text-grafite">
+              Pago em
+              <input
+                type="date"
+                value={data}
+                onChange={(e) => setData(e.target.value)}
+                required
+                className={CAMPO}
+              />
+            </label>
+          </div>
+
+          <label className="flex cursor-pointer items-center gap-2 text-sm text-grafite">
+            <input
+              type="checkbox"
+              checked={gerarSaida}
+              onChange={(e) => setGerarSaida(e.target.checked)}
+              className="size-4 accent-ardosia"
+            />
+            Tirar o valor de uma carteira
+          </label>
+
+          {gerarSaida ? (
+            <label className="flex flex-col gap-1.5 text-sm font-medium text-grafite">
+              Pago com
+              <select
+                value={carteiraId}
+                onChange={(e) => setCarteiraId(e.target.value)}
+                className={CAMPO}
+              >
+                <option value="" disabled>
+                  Selecione
+                </option>
+                {carteiras.map((c) => (
+                  <option key={c.id} value={String(c.id)}>
+                    {c.nome}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : (
+            <p className="-mt-2 text-xs text-muda">
+              Só marca como paga. Use para faturas que você pagou antes de
+              registrar no app.
+            </p>
+          )}
+
+          {erro && <p className="text-sm text-erro">{erro}</p>}
+
+          <div className="mt-2 flex gap-3">
+            <Button type="button" variante="secundario" onClick={onFechar}>
+              Cancelar
+            </Button>
+            <Button type="submit" carregando={salvando}>
+              Confirmar pagamento
+            </Button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+const CARD_SALDO =
+  "min-w-0 flex-1 basis-full rounded-2xl p-5 shadow-sm sm:basis-[calc(50%-0.5rem)] lg:basis-[calc(20%-0.8rem)]";
+
+const Wallet = ({ session }) => {
+  const [cartoes, setCartoes] = useState([]);
+  const [compras, setCompras] = useState([]);
+  const [selecionado, setSelecionado] = useState(0);
+  const [carregando, setCarregando] = useState(true);
+  const [erro, setErro] = useState("");
+  const [versao, setVersao] = useState(0);
+  const [filtroCartao, setFiltroCartao] = useState("");
+  const [pagas, setPagas] = useState([]);
+  const [carteiras, setCarteiras] = useState([]);
+  const [pagando, setPagando] = useState(null);
+  const [detalhe, setDetalhe] = useState(null);
+  const [editando, setEditando] = useState(null);
+  const alternarDetalhe = (chave) =>
+    setDetalhe((atual) => (atual === chave ? null : chave));
+  const fecharEdicao = useCallback(() => setEditando(null), []);
+  const [movimentos, setMovimentos] = useState([]);
+  const [verPagas, setVerPagas] = useState(false);
+  const [desfazendo, setDesfazendo] = useState(null);
+  const [erroDesfazer, setErroDesfazer] = useState("");
+  const [modalCarteira, setModalCarteira] = useState(false);
+  const [carteiraEditada, setCarteiraEditada] = useState(null);
+  const abrirCarteira = (c) => {
+    setCarteiraEditada(c);
+    setModalCarteira(true);
+  };
+  const fecharCarteira = useCallback(() => setModalCarteira(false), []);
+
+  useEffect(() => {
+    const desde = inicioDaBusca();
+    Promise.all([
+      buscarCartoes(),
+      buscarComprasNoCredito(desde),
+      buscarFaturasPagas(desde),
+      buscarCarteiras(),
+      buscarMovimentosDasCarteiras(hojeISO()),
+    ])
+      .then(([cs, ls, ps, ws, ms]) => {
+        setCartoes(cs);
+        setCompras(ls);
+        setPagas(ps);
+        setCarteiras(ws);
+        setMovimentos(ms);
+      })
+      .catch((e) => setErro(e.message))
+      .finally(() => setCarregando(false));
+  }, [versao]);
+
+  const saldos = useMemo(
+    () => saldosDasCarteiras(carteiras, movimentos, hojeISO().slice(0, 7)),
+    [carteiras, movimentos],
+  );
+
+  const indice = Math.min(selecionado, Math.max(cartoes.length - 1, 0));
+  const cartao = cartoes[indice];
+  const resumo = useMemo(
+    () => (cartao ? limiteDoCartao(cartao, compras, pagas) : null),
+    [cartao, compras, pagas],
+  );
+
+  const faturas = useMemo(
+    () =>
+      proximasFaturas(
+        filtroCartao
+          ? cartoes.filter((c) => String(c.id) === filtroCartao)
+          : cartoes,
+        compras,
+        pagas,
+      ),
+    [filtroCartao, cartoes, compras, pagas],
+  );
+
+  const faturasPagas = useMemo(
+    () =>
+      pagas
+        .filter((p) => !filtroCartao || String(p.cartao_id) === filtroCartao)
+        .map((p) => ({
+          ...p,
+          cartao: cartoes.find((c) => c.id === p.cartao_id)?.nome ?? "Cartão",
+          carteira: p.carteira_id
+            ? (carteiras.find((w) => w.id === p.carteira_id)?.nome ??
+              "Carteira desativada")
+            : null,
+        }))
+        .sort((a, b) => b.vencimento.localeCompare(a.vencimento)),
+    [pagas, filtroCartao, cartoes, carteiras],
+  );
+
+  async function desfazer(id) {
+    setErroDesfazer("");
+    try {
+      await desfazerPagamentoFatura(id);
+      setDesfazendo(null);
+      setVersao((v) => v + 1);
+    } catch (e) {
+      console.error(e);
+      setErroDesfazer("Não foi possível desfazer. Tente novamente.");
+    }
+  }
+
+  const totalFaturas = faturas.reduce((s, f) => s + f.valor, 0);
+  const mostrarCartao = !filtroCartao;
+
+  const semLimite = resumo?.limite == null;
+  const estourou = !semLimite && resumo.disponivel < 0;
+
+  return (
+    <div className="mx-auto flex w-full max-w-screen-2xl flex-col gap-6 p-4 md:p-6 lg:p-8 2xl:p-12">
+      <Cabecalho
+        titulo="Carteira"
+        subtitulo="Seus cartões, limites e carteiras."
+        session={session}
+        rotuloAcao="Novo cartão"
+        Modal={ModalCartao}
+        onSalvo={() => setVersao((v) => v + 1)}
+      />
+
+      {carregando && <p className="text-sm text-muda">Carregando cartões…</p>}
+      {erro && <p className="text-sm text-erro">{erro}</p>}
+      {!carregando && !erro && cartoes.length === 0 && (
+        <p className="rounded-2xl bg-white p-6 text-sm text-muda shadow-sm">
+          Você ainda não tem cartões cadastrados.
+        </p>
+      )}
+
+      {cartao && (
+        <div className="grid gap-6 lg:grid-cols-[3fr_2fr]">
+          <section className="rounded-2xl bg-white p-6 shadow-sm">
+            <h2 className="mb-5 text-base font-semibold">Meus cartões</h2>
+            <CarrosselCartoes
+              cartoes={cartoes}
+              selecionado={indice}
+              onChange={setSelecionado}
+              onEditar={setEditando}
+            />
+          </section>
+
+          <section className="flex flex-col rounded-2xl bg-white p-6 shadow-sm">
+            <h2 className="text-center text-base font-semibold">
+              Limite disponível ·{" "}
+              <span className="text-muda">{cartao.nome}</span>
+            </h2>
+
+            <p
+              className={`mt-3 text-center text-4xl font-bold tabular-nums
+                ${estourou ? "text-erro" : "text-ardosia"}`}
+            >
+              {semLimite ? "—" : brl(resumo.disponivel)}
+            </p>
+            <p className="mt-1 text-center text-sm text-muda">
+              {semLimite
+                ? "Cadastre o limite do cartão para ver o disponível"
+                : `de ${brl(resumo.limite)}`}
+            </p>
+
+            {!semLimite && (
+              <div className="mt-5">
+                <div
+                  className="h-3 overflow-hidden rounded-full bg-nevoa"
+                  role="progressbar"
+                  aria-valuenow={Math.round(resumo.percentual)}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-label="Limite comprometido"
+                >
+                  <div
+                    className={`h-full rounded-full transition-all ${estourou ? "bg-erro" : "bg-ardosia"}`}
+                    style={{ width: `${resumo.percentual}%` }}
+                  />
+                </div>
+                <div className="mt-2 flex justify-between text-xs text-muda">
+                  <span>Usado {brl(resumo.usado)}</span>
+                  <span>{Math.round(resumo.percentual)}%</span>
+                </div>
+              </div>
+            )}
+
+            <div className="mt-5 grid grid-cols-2 gap-3 rounded-xl bg-nevoa p-3">
+              <div className="rounded-lg bg-white p-3">
+                <p className="text-xs text-muda">
+                  Próxima fatura
+                  {resumo.proximaFatura &&
+                    ` · vence ${dataCurta(resumo.proximaFatura.vencimento)}`}
+                </p>
+                <p className="mt-1 font-semibold tabular-nums">
+                  {brl(resumo.proximaFatura?.valor ?? 0)}
+                </p>
+              </div>
+              <div className="rounded-lg bg-white p-3">
+                <p className="text-xs text-muda">
+                  Parcelas das faturas seguintes
+                </p>
+                <p className="mt-1 font-semibold tabular-nums">
+                  {brl(resumo.futuras)}
+                </p>
+              </div>
+            </div>
+          </section>
+        </div>
+      )}
+
+      {!carregando && !erro && (
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-base font-semibold">Minhas carteiras</h2>
+          <button
+            type="button"
+            onClick={() => abrirCarteira(null)}
+            className="flex h-9 items-center gap-1.5 rounded-lg bg-white px-3 text-sm font-medium text-ardosia shadow-sm transition hover:bg-nevoa"
+          >
+            <Plus size={16} />
+            Nova carteira
+          </button>
+        </div>
+      )}
+      {!carregando && !erro && saldos.carteiras.length === 0 && (
+        <p className="rounded-2xl bg-white p-6 text-sm text-muda shadow-sm">
+          Você ainda não tem carteiras cadastradas.
+        </p>
+      )}
+      {!carregando && saldos.carteiras.length > 0 && (
+        <div className="-mt-2 flex flex-wrap gap-4">
+          <section className={`${CARD_SALDO} bg-ardosia text-white`}>
+            <p className="text-sm text-white/80">Total disponível</p>
+            <p className="mt-1 text-2xl font-bold tabular-nums">
+              {brl(saldos.total)}
+            </p>
+            <p className="mt-2 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-white/80">
+              {saldos.grupos.map((g) => (
+                <span key={g.chave}>
+                  {g.rotulo}: {brl(g.valor)}
+                </span>
+              ))}
+            </p>
+          </section>
+
+          {saldos.carteiras.map((c) => (
+            <section key={c.id} className={`${CARD_SALDO} relative bg-white`}>
+              <p className="truncate pr-8 text-sm text-muda">{c.nome}</p>
+              <button
+                type="button"
+                onClick={() => abrirCarteira(c)}
+                aria-label={`Editar ${c.nome}`}
+                className="absolute right-3 top-3 flex size-8 items-center justify-center rounded-full text-muda transition hover:bg-nevoa hover:text-ardosia"
+              >
+                <Pencil size={15} />
+              </button>
+              <p
+                className={`mt-1 text-2xl font-bold tabular-nums ${
+                  c.saldo < 0 ? "text-erro" : "text-grafite"
+                }`}
+              >
+                {brl(c.saldo)}
+              </p>
+              <p className="mt-2 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muda">
+                <span>
+                  Entradas no mês:{" "}
+                  <span className="text-green-600">{brl(c.entradasMes)}</span>
+                </span>
+                <span>
+                  Saídas no mês:{" "}
+                  <span className="text-erro">{brl(c.saidasMes)}</span>
+                </span>
+              </p>
+            </section>
+          ))}
+        </div>
+      )}
+
+      {cartao && (
+        <section className="rounded-2xl bg-white p-6 shadow-sm">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-base font-semibold">Próximas faturas</h2>
+            <select
+              aria-label="Filtrar faturas por cartão"
+              value={filtroCartao}
+              onChange={(e) => setFiltroCartao(e.target.value)}
+              className="h-11 w-full rounded-lg border border-gray-200 bg-superficie px-3.5 text-sm text-grafite focus:outline-none focus:ring-4 focus:ring-celeste/60 sm:w-56"
+            >
+              <option value="">Todos os cartões</option>
+              {cartoes.map((c) => (
+                <option key={c.id} value={String(c.id)}>
+                  {c.nome}
+                </option>
+              ))}
+            </select>
+          </div>
+          {faturas.length === 0 ? (
+            <p className="rounded-xl bg-nevoa p-4 text-sm text-muda">
+              Nenhuma fatura a pagar.
+            </p>
+          ) : (
+            <>
+              <table className="hidden w-full text-sm sm:table">
+                <thead>
+                  <tr className="border-b border-borda/50 text-left text-xs text-muda">
+                    {mostrarCartao && (
+                      <th className="pb-2 font-medium">Cartão</th>
+                    )}
+                    <th className="pb-2 font-medium">Referência</th>
+                    <th className="pb-2 font-medium">Fecha em</th>
+                    <th className="pb-2 font-medium">Vencimento</th>
+                    <th className="pb-2 font-medium">Status</th>
+                    <th className="pb-2 text-right font-medium">Valor</th>
+                    <th className="pb-2" />
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-borda/30">
+                  {faturas.map((f) => (
+                    <Fragment key={f.chave}>
+                      <tr
+                        onClick={() => alternarDetalhe(f.chave)}
+                        className="cursor-pointer transition hover:bg-nevoa/60"
+                        aria-expanded={detalhe === f.chave}
+                      >
+                        {mostrarCartao && (
+                          <td className="py-3 font-medium text-grafite">
+                            <span className="flex items-center gap-2">
+                              <ChevronDown
+                                size={16}
+                                className={`shrink-0 text-muda transition ${detalhe === f.chave ? "rotate-180" : ""}`}
+                              />
+                              {f.cartao}
+                            </span>
+                          </td>
+                        )}
+                        <td className="py-3 capitalize text-grafite">
+                          <span className="flex items-center gap-2">
+                            {!mostrarCartao && (
+                              <ChevronDown
+                                size={16}
+                                className={`shrink-0 text-muda transition ${detalhe === f.chave ? "rotate-180" : ""}`}
+                              />
+                            )}
+                            {mesBR(f.mesReferencia)}
+                          </span>
+                        </td>
+                        <td className="py-3 text-muda">
+                          {dataBR(f.fechamento)}
+                        </td>
+                        <td className="py-3">
+                          <div className="flex flex-col">
+                            <span className="text-grafite">
+                              {dataBR(f.vencimento)}
+                            </span>
+                            <Prazo dias={f.diasParaVencer} />
+                          </div>
+                        </td>
+                        <td className="py-3">
+                          <Status fatura={f} />
+                        </td>
+                        <td className="py-3 text-right">
+                          <span className="font-semibold tabular-nums text-grafite">
+                            {brl(f.valor)}
+                          </span>
+                          <span className="block text-xs text-muda">
+                            {f.compras} lançamento(s)
+                          </span>
+                        </td>
+                        <td className="py-3 pl-4 text-right">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setPagando(f);
+                            }}
+                            className="rounded-lg bg-ardosia px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-grafite"
+                          >
+                            Pagar
+                          </button>
+                        </td>
+                      </tr>
+                      {detalhe === f.chave && (
+                        <tr>
+                          <td colSpan={mostrarCartao ? 7 : 6} className="pb-4">
+                            <ItensDaFatura itens={f.itens} />
+                          </td>
+                        </tr>
+                      )}
+                    </Fragment>
+                  ))}
+                </tbody>
+                <tfoot>
+                  <tr className="border-t border-borda/50">
+                    <td
+                      colSpan={mostrarCartao ? 5 : 4}
+                      className="pt-3 text-sm font-semibold text-grafite"
+                    >
+                      Total a pagar
+                    </td>
+                    <td className="pt-3 text-right font-bold tabular-nums text-ardosia">
+                      {brl(totalFaturas)}
+                    </td>
+                    <td />
+                  </tr>
+                </tfoot>
+              </table>
+
+              <ul className="flex flex-col divide-y divide-borda/30 sm:hidden">
+                {faturas.map((f) => (
+                  <li key={f.chave} className="py-3">
+                    <div
+                      className="flex cursor-pointer items-start justify-between gap-3"
+                      onClick={() => alternarDetalhe(f.chave)}
+                      aria-expanded={detalhe === f.chave}
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate font-medium text-grafite">
+                          {mostrarCartao ? `${f.cartao} · ` : ""}
+                          <span className="capitalize">
+                            {mesBR(f.mesReferencia)}
+                          </span>
+                        </p>
+                        <p className="text-xs text-muda">
+                          Vence {dataBR(f.vencimento)}
+                        </p>
+                        <Prazo dias={f.diasParaVencer} />
+                      </div>
+                      <div className="flex shrink-0 flex-col items-end gap-1">
+                        <span className="font-semibold tabular-nums text-grafite">
+                          {brl(f.valor)}
+                        </span>
+                        <Status fatura={f} />
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setPagando(f);
+                          }}
+                          className="mt-1 rounded-lg bg-ardosia px-3 py-1.5 text-xs font-semibold text-white"
+                        >
+                          Pagar
+                        </button>
+                      </div>
+                    </div>
+                    {detalhe === f.chave && (
+                      <div className="mt-3">
+                        <ItensDaFatura itens={f.itens} />
+                      </div>
+                    )}
+                  </li>
+                ))}
+                <li className="flex justify-between pt-3 font-semibold">
+                  <span className="text-grafite">Total a pagar</span>
+                  <span className="tabular-nums text-ardosia">
+                    {brl(totalFaturas)}
+                  </span>
+                </li>
+              </ul>
+            </>
+          )}
+
+          {faturasPagas.length > 0 && (
+            <div className="mt-5 border-t border-borda/50 pt-4">
+              <button
+                type="button"
+                onClick={() => setVerPagas((v) => !v)}
+                aria-expanded={verPagas}
+                className="flex items-center gap-2 text-sm font-medium text-ardosia hover:underline"
+              >
+                <ChevronDown
+                  size={16}
+                  className={`transition ${verPagas ? "rotate-180" : ""}`}
+                />
+                {verPagas ? "Esconder" : "Ver"} faturas pagas (
+                {faturasPagas.length})
+              </button>
+
+              {verPagas && (
+                <ul className="mt-3 flex flex-col divide-y divide-borda/30">
+                  {faturasPagas.map((p) => (
+                    <li
+                      key={p.id}
+                      className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3 text-sm"
+                    >
+                      <div className="min-w-0">
+                        <p className="font-medium text-grafite">
+                          {mostrarCartao ? `${p.cartao} · ` : ""}
+                          Vence {dataBR(p.vencimento)}
+                        </p>
+                        <p className="text-xs text-muda">
+                          Paga em {dataBR(p.pago_em)} ·{" "}
+                          {p.carteira
+                            ? `saiu de ${p.carteira}`
+                            : "só marcada como paga"}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-3">
+                        <span className="rounded-full bg-green-50 px-2 py-0.5 text-xs font-medium text-green-700">
+                          Paga
+                        </span>
+                        <span className="font-semibold tabular-nums text-grafite">
+                          {brl(p.valor)}
+                        </span>
+                        {desfazendo === p.id ? (
+                          <span className="flex items-center gap-3 rounded-lg bg-erro-fundo px-3 py-1.5 text-xs text-erro">
+                            Desfazer?
+                            <button
+                              type="button"
+                              onClick={() => setDesfazendo(null)}
+                              className="font-medium text-grafite"
+                            >
+                              Não
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => desfazer(p.id)}
+                              className="font-semibold"
+                            >
+                              Sim
+                            </button>
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setErroDesfazer("");
+                              setDesfazendo(p.id);
+                            }}
+                            className="rounded-lg border border-borda px-3 py-1.5 text-xs font-semibold text-grafite transition hover:bg-nevoa"
+                          >
+                            Desfazer
+                          </button>
+                        )}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {erroDesfazer && (
+                <p className="mt-2 text-sm text-erro">{erroDesfazer}</p>
+              )}
+              {verPagas && (
+                <p className="mt-2 text-xs text-muda">
+                  Desfazer apaga o pagamento: a fatura volta para a lista, o
+                  valor volta para a carteira e o limite volta a ser usado.
+                </p>
+              )}
+            </div>
+          )}
+        </section>
+      )}
+
+      <ModalCartao
+        aberto={!!editando}
+        cartao={editando}
+        onFechar={fecharEdicao}
+        onSalvo={() => setVersao((v) => v + 1)}
+      />
+
+      <ModalCarteira
+        aberto={modalCarteira}
+        carteira={carteiraEditada}
+        onFechar={fecharCarteira}
+        onSalvo={() => setVersao((v) => v + 1)}
+      />
+
+      {pagando && (
+        <PagarFatura
+          fatura={pagando}
+          cartao={cartoes.find((c) => c.id === pagando.cartaoId)}
+          carteiras={carteiras}
+          onFechar={() => setPagando(null)}
+          onPago={() => {
+            setPagando(null);
+            setVersao((v) => v + 1);
+          }}
+        />
+      )}
+    </div>
+  );
+};
+
+export default Wallet;

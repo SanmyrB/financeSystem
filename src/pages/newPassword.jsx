@@ -1,0 +1,83 @@
+import { useState } from "react";
+import { supabase } from "../services/connectionLogin";
+import Input from "../components/input";
+import Button from "../components/button";
+import { avaliarSenha } from "../utils/passwordStrenght";
+import { useNavigate } from "react-router-dom";
+
+const NewPassword = () => {
+  const [formData, setFormData] = useState({
+    password: "",
+    confirmPassword: "",
+  });
+  const [enviando, setEnviando] = useState(false);
+
+  const senha = avaliarSenha(formData.password);
+
+  let navigate = useNavigate();
+
+  function handleChange(e) {
+    setFormData((prev) => ({ ...prev, [e.target.name]: e.target.value }));
+  }
+  async function handleNewPassword(e) {
+    e.preventDefault();
+    if (!senha.forte || formData.password !== formData.confirmPassword) return;
+    setEnviando(true);
+    const { error } = await supabase.auth.updateUser({
+      password: formData.password,
+    });
+    setEnviando(false);
+    if (error) {
+      alert("Não foi possível alterar a senha. O link pode ter expirado.");
+      return;
+    }
+    alert("Senha alterada!");
+    await supabase.auth.signOut();
+    navigate("/");
+  }
+
+  return (
+    <div className="flex min-h-screen items-center justify-center p-4">
+      <div className="relative min-h-[416px] w-full max-w-3xl overflow-hidden rounded-2xl bg-white shadow-lg">
+        <form className="flex flex-col gap-4 p-10" onSubmit={handleNewPassword}>
+          <h1 className="mb-7 text-center text-3xl">Redefinição de Senha</h1>
+          <Input
+            label="Senha"
+            type="password"
+            name="password"
+            value={formData.password}
+            onChange={handleChange}
+            required
+            erro={
+              formData.password && !senha.forte
+                ? "Use 12+ caracteres, maiúscula, minúscula, número e símbolo"
+                : ""
+            }
+          />
+          <Input
+            label="Confirmar Senha"
+            type="password"
+            name="confirmPassword"
+            value={formData.confirmPassword}
+            onChange={handleChange}
+            required
+            erro={
+              formData.confirmPassword &&
+              formData.confirmPassword !== formData.password
+                ? "As senhas não coincidem"
+                : ""
+            }
+          />
+          <Button type="submit" carregando={enviando}>
+            Redefinir Senha
+          </Button>
+          <a href="/" className="my-2 text-sm text-ardosia hover:underline">
+            Voltar para o login
+          </a>
+        </form>
+      </div>
+    </div>
+  );
+};
+
+export default NewPassword;

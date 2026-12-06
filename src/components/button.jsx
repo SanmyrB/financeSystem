@@ -1,0 +1,36 @@
+const variantes = {
+  primario: "bg-ardosia text-white hover:bg-grafite",
+  secundario: "bg-latte text-grafite hover:bg-[#DCCAB3]",
+  fantasma: "bg-transparent text-ardosia hover:bg-celeste/25",
+};
+
+export default function Button({
+  variante = "primario",
+  carregando = false,
+  disabled,
+  icon,
+  children,
+  className = "",
+  ...props
+}) {
+  return (
+    <button
+      disabled={disabled || carregando}
+      className={`inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5
+        font-semibold transition
+        focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-celeste/60
+        disabled:cursor-not-allowed disabled:opacity-50 w-full
+        ${variantes[variante]} ${className}`}
+      {...props}
+    >
+      {carregando ? (
+        "Aguarde…"
+      ) : (
+        <>
+          {icon}
+          {children}
+        </>
+      )}
+    </button>
+  );
+}

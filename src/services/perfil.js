@@ -1,0 +1,60 @@
+import { supabase } from "./connectionLogin";
+
+// ---------- Perfil (página Configurações) ----------
+
+// { id, email, nome, emailNovo } do usuário logado.
+// emailNovo: troca de e-mail pedida e ainda não confirmada.
+export async function buscarPerfil() {
+  const { data, error } = await supabase.auth.getUser();
+  if (error) throw error;
+  const user = data.user;
+
+  const { data: perfil, error: erroPerfil } = await supabase
+    .from("perfis")
+    .select("nome")
+    .eq("id", user.id)
+    .maybeSingle();
+  if (erroPerfil) throw erroPerfil;
+
+  return {
+    id: user.id,
+    email: user.email,
+    emailNovo: user.new_email ?? null,
+    nome: perfil?.nome ?? user.user_metadata?.Complete_Name ?? "",
+  };
+}
+
+// O nome fica em dois lugares: na tabela perfis (banco) e no cadastro do
+// login (Complete_Name, que o cabeçalho usa para o "Olá, ...")
+export async function salvarNome(id, nome) {
+  const { error } = await supabase.from("perfis").update({ nome }).eq("id", id);
+  if (error) throw error;
+  const { error: erroAuth } = await supabase.auth.updateUser({
+    data: { Complete_Name: nome },
+  });
+  if (erroAuth) throw erroAuth;
+}
+
+// O Supabase manda um link de confirmação; a troca só vale depois do clique
+export async function trocarEmail(email) {
+  const { error } = await supabase.auth.updateUser(
+    { email },
+    { emailRedirectTo: `${window.location.origin}/home/configuracoes` },
+  );
+  if (error) throw error;
+}
+
+// Confere a senha atual (entrando de novo) antes de trocar
+export async function trocarSenha(email, senhaAtual, senhaNova) {
+  const { error: erroAtual } = await supabase.auth.signInWithPassword({
+    email,
+    password: senhaAtual,
+  });
+  if (erroAtual) {
+    const e = new Error("senha_atual_errada");
+    e.code = "senha_atual_errada";
+    throw e;
+  }
+  const { error } = await supabase.auth.updateUser({ password: senhaNova });
+  if (error) throw error;
+}

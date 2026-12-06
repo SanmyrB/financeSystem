@@ -1,0 +1,75 @@
+# Projeto de Sistema Financeiro
+
+A ideia deste projeto é desenvolver um sistema de gestão financeira pessoal, que traga transparência e organização.
+
+No momento, o sistema possui seis abas: Dashboard, Transações, Carteira, Orçamento, Economia e Investimentos, e Configurações.
+
+## Acesso
+
+Para usar o sistema, é preciso criar uma conta com nome, e-mail e senha. A senha deve ter pelo menos 12 caracteres, com letra maiúscula, letra minúscula, número e símbolo. Depois do cadastro, o sistema envia um link de confirmação para o e-mail informado.
+
+Quem esquecer a senha pode pedir a redefinição na tela de login. O sistema envia um link para o e-mail, que leva a uma tela onde a nova senha é cadastrada.
+
+## Dashboard
+
+A aba Dashboard tem como objetivo apresentar as principais informações ao usuário, como o saldo, o total de entradas e o total de saídas, comparando-os com o que foi orçado.
+
+A tela possui 3 cards principais. O primeiro traz o saldo total da conta-corrente e dos benefícios, se houver, e a sobra do mês. O segundo e o terceiro apresentam o total de entradas e o total de saídas do mês. O valor investido aparece à parte, abaixo das saídas, pois investir não é gastar.
+
+Em seguida, há 3 gráficos principais. O primeiro é um gráfico de cascata, que parte do total de entradas e desce até a sobra, passando pelos gastos fixos, essenciais e supérfluos, e termina com o valor investido. O segundo compara o gasto de cada categoria com o orçado, destacando as que já passaram do limite e as que estão perto de passar. Por fim, o terceiro mostra o ritmo de gastos do usuário, comparando o gasto do mês com a mediana dos últimos 6 meses.
+
+Além disso, é possível visualizar outros meses, adicionar novas transações por meio de um modal e ocultar os valores exibidos na tela.
+
+## Transações
+
+A aba Transações tem as mesmas opções do Dashboard, com exceção da opção de ocultar os valores.
+
+O objetivo dela é listar todos os lançamentos do mês selecionado. A tela traz 3 cards, com as entradas, as saídas e a sobra do mês.
+
+Em seguida, há uma tabela com todos os lançamentos do mês. É possível buscá-los pela descrição, pela categoria ou pela conta, filtrá-los por tipo (entrada ou saída), categoria, forma de pagamento e conta, e exportá-los em CSV.
+
+Ao selecionar um lançamento, é possível editá-lo, alterando a descrição, a data, o valor, o tipo, a categoria, a forma de pagamento e a carteira, ou excluí-lo.
+
+Também é possível selecionar vários lançamentos de uma vez para excluí-los ou mudar a categoria de todos. A troca de categoria só fica disponível quando a seleção tem apenas entradas ou apenas saídas.
+
+## Carteira
+
+A Carteira é a aba destinada à gestão dos cartões de crédito. Nela, é possível visualizar os cartões cadastrados, com o dia de fechamento e o de vencimento. Além disso, com base nos lançamentos, é possível ver o limite disponível em cada cartão, o valor da próxima fatura e o valor das parcelas futuras.
+
+A aba também mostra o saldo atual de cada carteira, seja ela conta-corrente, VA, VR, VT ou outra cadastrada, além do total disponível.
+
+Por fim, a tela apresenta uma tabela com as próximas faturas. Ao clicar em uma delas, são exibidos todos os lançamentos daquele mês, e é possível registrar o pagamento da fatura, informando o valor e a carteira de onde o dinheiro sai. As faturas já pagas também podem ser consultadas.
+
+Os cartões e as carteiras podem ser editados nos próprios cards.
+
+## Orçamento
+
+Na aba Orçamento, é possível visualizar as entradas planejadas, as saídas, o total de investimentos e a possível sobra do mês.
+
+Em seguida, mostramos quais categorias são pagas por cada benefício, indicando a possível sobra de cada um.
+
+Por fim, aparecem todas as categorias planejadas, divididas entre entradas e saídas. As saídas são classificadas como fixas, essenciais ou supérfluas. Para cada categoria, definimos um valor, que é sempre comparado com os lançamentos do mês selecionado, mostrando quais categorias passaram do orçado e quanto falta para as outras passarem.
+
+As metas criadas na aba Economia e Investimentos aparecem automaticamente na seção de investimentos do orçamento. O orçado de cada meta é quanto é preciso guardar por mês para chegar no prazo (metas sem prazo não têm orçado), e o realizado é a soma dos aportes do mês feitos para ela. Os aportes que não pertencem a nenhuma meta aparecem na linha "Aportes sem meta". Essas linhas não são editadas no Orçamento, e sim na aba Economia e Investimentos.
+
+Todas as categorias podem ser editadas, alterando o nome e a classificação. Na tela, também é possível trocar o mês para ver os gastos e o orçado, além de adicionar novas categorias.
+
+## Economia e Investimentos
+
+A aba Economia e Investimentos possui duas seções. A primeira é a de metas, onde o usuário define quanto quer juntar e, se quiser, um prazo. Com isso, o sistema informa quanto é preciso guardar por mês para chegar lá. Há dois tipos de meta: a de valor e a de reserva de emergência, cujo alvo é definido em meses de gasto, com base na média dos últimos 6 meses fechados. Novas metas são criadas por meio de um modal.
+
+A segunda seção é destinada aos investimentos. Nela, é possível registrar novas aplicações, de renda fixa ou de renda variável. Como o rendimento da renda fixa varia de acordo com o tipo de aplicação, o saldo pode ser atualizado a qualquer momento, para que o sistema calcule quanto ela rendeu.
+
+Em ambas as seções, é possível registrar novos aportes.
+
+## Configurações
+
+Na aba Configurações, o usuário pode alterar o próprio perfil: nome, e-mail e senha. A troca de e-mail só passa a valer depois que o novo endereço é confirmado pelo link enviado a ele; até lá, o login continua com o e-mail antigo. Para trocar a senha, é preciso informar a senha atual.
+
+A aba também reúne todas as categorias do sistema, agrupadas pela classificação. É possível criar novas categorias, editar o nome e a classificação e desativar as que não são mais usadas. Os lançamentos antigos continuam com a categoria desativada, que pode ser reativada a qualquer momento. Uma categoria também pode ser marcada como privada: no modo casal, os lançamentos dela só aparecem para quem os registrou.
+
+## Perspectivas do sistema
+
+A ideia é, futuramente, adicionar módulos em que seja possível criar uma família e fazer a gestão financeira dela, além de módulos para pequenos comércios e condomínios, sempre com foco em transparência e gestão financeira.
+
+Atualizado em: 06/12/2026

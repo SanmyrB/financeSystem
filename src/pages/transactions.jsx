@@ -1,0 +1,950 @@
+import { useEffect, useMemo, useState } from "react";
+import {
+  Search,
+  ChevronDown,
+  Lock,
+  Trash2,
+  ArrowUp,
+  ArrowDown,
+  ChevronsUpDown,
+  Download,
+  X,
+} from "lucide-react";
+import Cabecalho from "../components/Cabecalho";
+import Esqueleto from "../components/Esqueleto";
+import SeletorMes from "../components/selectMonth";
+import ModalTransacao from "../components/ModalTransacao";
+import Button from "../components/button";
+import {
+  buscarTransacoes,
+  buscarContas,
+  buscarCategoriasAtivas,
+  buscarLimitesDeData,
+  atualizarLancamento,
+  excluirLancamento,
+  excluirCompraParcelada,
+  atualizarVariosLancamentos,
+  excluirVariosLancamentos,
+} from "../services/searchData";
+import { periodoDoMes } from "../utils/data";
+import {
+  FORMAS,
+  brl,
+  diaMes,
+  ehEditavel,
+  motivoBloqueio,
+  textoParcela,
+  nomeDaConta,
+  sinal,
+  categoriasDoMes,
+  filtrar,
+  totais,
+  formasDoTipo,
+  paraRascunho,
+  ajustarRascunho,
+  validarRascunho,
+  paraBanco,
+  contasDoMes,
+  formasDoMes,
+  ordenar,
+  proximaOrdem,
+  selecionaveis,
+  tipoDaSelecao,
+  gerarCSV,
+  baixarArquivo,
+} from "../utils/transacoes";
+
+const CAMPO =
+  "h-11 rounded-lg border border-gray-200 bg-superficie px-3.5 text-sm text-grafite focus:outline-none focus:ring-4 focus:ring-celeste/60";
+
+// Campos do lançamento aberto
+const CAMPO_EDICAO =
+  "h-10 w-full rounded-lg border border-borda bg-white px-3 text-sm text-grafite focus:outline-none focus:ring-4 focus:ring-celeste/60";
+
+// Colunas: seleção | data | descrição | categoria (xl) | conta (lg) | valor | seta
+const GRADE =
+  "grid items-center gap-x-3 px-3 grid-cols-[1rem_2.75rem_minmax(0,1fr)_auto_1.25rem] lg:grid-cols-[1rem_2.75rem_minmax(0,1fr)_10rem_8rem_1.25rem] xl:grid-cols-[1rem_2.75rem_minmax(0,1fr)_10rem_10rem_8rem_1.25rem]";
+
+const CAIXA = "size-4 cursor-pointer accent-ardosia disabled:cursor-default";
+
+const FILTROS_VAZIOS = {
+  busca: "",
+  tipo: "todos",
+  categoria: "",
+  conta: "",
+  forma: "",
+};
+
+const ORDEM_INICIAL = { campo: "data", dir: "desc" };
+
+const corDoValor = (l) =>
+  sinal(l) > 0 ? "text-green-600" : sinal(l) < 0 ? "text-red-500" : "text-muda";
+
+const valorComSinal = (l) =>
+  `${sinal(l) > 0 ? "+ " : sinal(l) < 0 ? "− " : ""}${brl(l.valor)}`;
+
+// Nome da categoria, ou o que o lançamento é quando não tem categoria
+const nomeCategoria = (l) =>
+  l.categorias?.nome ??
+  (l.tipo === "pagamento_fatura"
+    ? "Pagamento de fatura"
+    : l.tipo === "transferencia"
+      ? "Transferência"
+      : "—");
+
+function Campo({ label, children, className = "" }) {
+  return (
+    <div className={`flex min-w-0 flex-col gap-1 ${className}`}>
+      <span className="text-xs font-medium text-muda">{label}</span>
+      {children}
+    </div>
+  );
+}
+
+const Transactions = ({ session }) => {
+  const hoje = new Date();
+  const [periodo, setPeriodo] = useState({
+    ano: hoje.getFullYear(),
+    mes: hoje.getMonth() + 1,
+  });
+  const [limites, setLimites] = useState({});
+  const [lista, setLista] = useState([]);
+  const [contas, setContas] = useState({ carteiras: [], cartoes: [] });
+  const [categoriasAtivas, setCategoriasAtivas] = useState([]);
+  const [filtros, setFiltros] = useState(FILTROS_VAZIOS);
+  const [ordem, setOrdem] = useState(ORDEM_INICIAL);
+
+  // Seleção em lote: ids marcados + o que fazer com eles
+  const [marcados, setMarcados] = useState(() => new Set());
+  const [categoriaLote, setCategoriaLote] = useState("");
+  const [confirmarLote, setConfirmarLote] = useState(false);
+  const [erroLote, setErroLote] = useState("");
+
+  // Linha expandida (uma por vez) e o rascunho da edição
+  const [abertoId, setAbertoId] = useState(null);
+  const [rascunho, setRascunho] = useState(null);
+  const [erro, setErro] = useState("");
+  const [salvando, setSalvando] = useState(false);
+  const [confirmarExclusao, setConfirmarExclusao] = useState(false);
+
+  const [versao, setVersao] = useState(0);
+  const chave = `${periodo.ano}-${periodo.mes}-${versao}`;
+  const [carregado, setCarregado] = useState(null);
+  const carregando = carregado !== chave;
+
+  const esperando = !(carregado ?? "").startsWith(
+    `${periodo.ano}-${periodo.mes}-`,
+  );
+
+  useEffect(() => {
+    buscarLimitesDeData().then(setLimites).catch(console.error);
+    buscarContas().then(setContas).catch(console.error);
+    buscarCategoriasAtivas().then(setCategoriasAtivas).catch(console.error);
+  }, [versao]);
+
+  useEffect(() => {
+    let ativo = true;
+    const { inicio, fim } = periodoDoMes(periodo.ano, periodo.mes);
+    buscarTransacoes(inicio, fim)
+      .then((dados) => ativo && setLista(dados ?? []))
+      .catch(console.error)
+      .finally(() => ativo && setCarregado(chave));
+    return () => {
+      ativo = false;
+    };
+  }, [periodo, chave]);
+
+  const categorias = useMemo(() => categoriasDoMes(lista), [lista]);
+  const contasMes = useMemo(() => contasDoMes(lista, contas), [lista, contas]);
+  const formasMes = useMemo(() => formasDoMes(lista), [lista]);
+  const visiveis = useMemo(
+    () => ordenar(filtrar(lista, filtros, contas), ordem),
+    [lista, filtros, contas, ordem],
+  );
+
+  const t = useMemo(() => totais(visiveis), [visiveis]);
+  const mes = useMemo(() => totais(lista), [lista]);
+  const temFiltro =
+    filtros.busca ||
+    filtros.tipo !== "todos" ||
+    filtros.categoria ||
+    filtros.conta ||
+    filtros.forma;
+
+  const marcaveis = useMemo(() => selecionaveis(visiveis), [visiveis]);
+  const selecionados = marcaveis.filter((l) => marcados.has(l.id));
+  const todosMarcados =
+    marcaveis.length > 0 && selecionados.length === marcaveis.length;
+  const tipoLote = tipoDaSelecao(selecionados);
+  const categoriasLote = categoriasAtivas.filter((c) => c.tipo === tipoLote);
+
+  const recarregar = () => setVersao((v) => v + 1);
+  const mudarFiltro = (campos) => setFiltros((f) => ({ ...f, ...campos }));
+
+  function limparSelecao() {
+    setMarcados(new Set());
+    setCategoriaLote("");
+    setConfirmarLote(false);
+    setErroLote("");
+  }
+
+  function marcar(id) {
+    setConfirmarLote(false);
+    setMarcados((m) => {
+      const n = new Set(m);
+      if (n.has(id)) n.delete(id);
+      else n.add(id);
+      return n;
+    });
+  }
+
+  function marcarTodos() {
+    setConfirmarLote(false);
+    setMarcados(
+      todosMarcados ? new Set() : new Set(marcaveis.map((l) => l.id)),
+    );
+  }
+
+  async function aplicarLote(acao) {
+    const ids = selecionados.map((l) => l.id);
+    setSalvando(true);
+    setErroLote("");
+    try {
+      if (acao === "excluir") await excluirVariosLancamentos(ids);
+      else
+        await atualizarVariosLancamentos(ids, {
+          categoria_id: Number(categoriaLote),
+        });
+      limparSelecao();
+      fechar();
+      recarregar();
+    } catch (err) {
+      console.error(err);
+      setErroLote("Não foi possível concluir. Tente novamente.");
+    } finally {
+      setSalvando(false);
+    }
+  }
+
+  function exportar() {
+    const mes = `${periodo.ano}-${String(periodo.mes).padStart(2, "0")}`;
+    baixarArquivo(gerarCSV(visiveis, contas), `transacoes-${mes}.csv`);
+  }
+
+  function cabecalhoOrdenavel(campo, rotulo, className = "") {
+    const ativo = ordem.campo === campo;
+    const Icone = !ativo
+      ? ChevronsUpDown
+      : ordem.dir === "asc"
+        ? ArrowUp
+        : ArrowDown;
+    return (
+      <button
+        type="button"
+        onClick={() => setOrdem((o) => proximaOrdem(o, campo))}
+        className={`inline-flex items-center gap-1 uppercase tracking-wide transition hover:text-ardosia ${
+          ativo ? "text-ardosia" : ""
+        } ${className}`}
+      >
+        {rotulo}
+        <Icone size={13} className={ativo ? "" : "opacity-40"} />
+      </button>
+    );
+  }
+
+  function fechar() {
+    setAbertoId(null);
+    setRascunho(null);
+    setErro("");
+    setConfirmarExclusao(false);
+  }
+
+  function alternar(l) {
+    if (salvando) return;
+    if (abertoId === l.id) return fechar();
+    setAbertoId(l.id);
+    setRascunho(ehEditavel(l) ? paraRascunho(l) : null);
+    setErro("");
+    setConfirmarExclusao(false);
+  }
+
+  const mudar = (campos) =>
+    setRascunho((r) => ajustarRascunho(r, campos, contas));
+
+  async function salvar(e) {
+    e.preventDefault();
+    const problema = validarRascunho(rascunho);
+    if (problema) return setErro(problema);
+    setSalvando(true);
+    setErro("");
+    try {
+      await atualizarLancamento(abertoId, paraBanco(rascunho));
+      fechar();
+      recarregar();
+    } catch (err) {
+      console.error(err);
+      setErro("Não foi possível salvar. Tente novamente.");
+    } finally {
+      setSalvando(false);
+    }
+  }
+
+  async function excluir(l, inteira) {
+    setSalvando(true);
+    setErro("");
+    try {
+      if (inteira) await excluirCompraParcelada(l.compra_parcelada_id);
+      else await excluirLancamento(l.id);
+      fechar();
+      recarregar();
+    } catch (err) {
+      console.error(err);
+      setErro("Não foi possível excluir. Tente novamente.");
+    } finally {
+      setSalvando(false);
+    }
+  }
+
+  const botaoTipo = (valor, rotulo) => (
+    <button
+      type="button"
+      onClick={() => mudarFiltro({ tipo: valor })}
+      className={`rounded-lg px-3 py-1.5 text-sm font-semibold transition ${
+        filtros.tipo === valor
+          ? "bg-ardosia text-white"
+          : "text-muda hover:bg-gray-100"
+      }`}
+    >
+      {rotulo}
+    </button>
+  );
+
+  const alternador = (ativo, cor) =>
+    `flex-1 rounded-md py-1.5 text-sm font-semibold transition ${
+      ativo ? `${cor} text-white` : "text-muda hover:bg-gray-100"
+    }`;
+
+  function linha(l) {
+    const aberto = abertoId === l.id;
+    const marcado = marcados.has(l.id);
+    return (
+      <div
+        role="button"
+        tabIndex={0}
+        onClick={() => alternar(l)}
+        onKeyDown={(e) => {
+          if (e.target !== e.currentTarget) return;
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            alternar(l);
+          }
+        }}
+        aria-expanded={aberto}
+        className={`${GRADE} w-full cursor-pointer border-b border-gray-50 py-3 text-left text-sm transition focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-celeste ${
+          aberto
+            ? "bg-celeste/20"
+            : marcado
+              ? "bg-celeste/10"
+              : "hover:bg-superficie"
+        }`}
+      >
+        <input
+          type="checkbox"
+          checked={marcado}
+          disabled={!ehEditavel(l)}
+          onChange={() => marcar(l.id)}
+          onClick={(e) => e.stopPropagation()}
+          aria-label={`Selecionar ${l.descricao || "lançamento"}`}
+          title={ehEditavel(l) ? "Selecionar" : motivoBloqueio(l)}
+          className={CAIXA}
+        />
+        <span className="whitespace-nowrap font-mono text-xs text-muda">
+          {diaMes(l.data)}
+        </span>
+        <span className="min-w-0">
+          <span className="flex min-w-0 items-center gap-2">
+            <span className="truncate font-medium text-grafite">
+              {l.descricao || "—"}
+            </span>
+            {l.parcela && (
+              <span className="shrink-0 rounded-md bg-celeste/30 px-1.5 py-0.5 text-xs font-semibold text-ardosia">
+                {textoParcela(l)}
+              </span>
+            )}
+          </span>
+          <span className="block truncate text-xs text-muda xl:hidden">
+            {nomeCategoria(l)}
+            <span className="lg:hidden"> · {nomeDaConta(l, contas)}</span>
+          </span>
+        </span>
+        <span className="hidden truncate text-muda xl:block">
+          {nomeCategoria(l)}
+        </span>
+        <span className="hidden truncate text-muda lg:block">
+          {nomeDaConta(l, contas)}
+        </span>
+        <span
+          className={`whitespace-nowrap text-right font-semibold ${corDoValor(l)}`}
+        >
+          {valorComSinal(l)}
+        </span>
+        <ChevronDown
+          size={18}
+          className={`ml-auto text-muda transition-transform ${
+            aberto ? "rotate-180" : ""
+          }`}
+        />
+      </div>
+    );
+  }
+
+  function detalheBloqueado(l) {
+    return (
+      <div className="flex flex-col gap-3">
+        <div className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
+          <Campo label="Data">{l.data.split("-").reverse().join("/")}</Campo>
+          <Campo label="Conta">{nomeDaConta(l, contas)}</Campo>
+          <Campo label="Forma">{FORMAS[l.forma_pagamento]}</Campo>
+          <Campo label="Valor">{brl(l.valor)}</Campo>
+        </div>
+        <p className="flex items-center gap-2 text-sm text-muda">
+          <Lock size={14} /> {motivoBloqueio(l)}
+        </p>
+      </div>
+    );
+  }
+
+  function detalheEdicao(l) {
+    const r = rascunho;
+    const parcela = !!l.compra_parcelada_id;
+    const credito = r.forma_pagamento === "credito";
+    const opcoesCategoria = categoriasAtivas.filter((c) => c.tipo === r.tipo);
+    const categoriaSumiu =
+      r.categoria_id &&
+      !opcoesCategoria.some((c) => String(c.id) === r.categoria_id);
+    const opcoesConta = credito
+      ? contas.cartoes.filter((c) => c.ativo || String(c.id) === r.cartao_id)
+      : contas.carteiras.filter(
+          (c) => c.ativa || String(c.id) === r.carteira_id,
+        );
+
+    return (
+      <form
+        onSubmit={salvar}
+        onKeyDown={(e) => e.key === "Escape" && fechar()}
+        className="flex flex-col gap-4"
+      >
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <Campo label="Descrição" className="sm:col-span-2">
+            <input
+              autoFocus
+              value={r.descricao}
+              onChange={(e) => mudar({ descricao: e.target.value })}
+              className={CAMPO_EDICAO}
+            />
+          </Campo>
+          <Campo label="Data">
+            <input
+              type="date"
+              value={r.data}
+              onChange={(e) => mudar({ data: e.target.value })}
+              className={CAMPO_EDICAO}
+            />
+          </Campo>
+          <Campo label={parcela ? "Valor da parcela (R$)" : "Valor (R$)"}>
+            <input
+              inputMode="decimal"
+              value={r.valor}
+              onChange={(e) => mudar({ valor: e.target.value })}
+              className={`${CAMPO_EDICAO} text-right`}
+            />
+          </Campo>
+
+          <Campo label="Tipo">
+            {parcela ? (
+              <span className="flex h-10 items-center text-sm">
+                Saída · parcela {textoParcela(l)}
+              </span>
+            ) : (
+              <div className="flex h-10 gap-1 rounded-lg bg-white p-1 ring-1 ring-borda">
+                <button
+                  type="button"
+                  onClick={() => mudar({ tipo: "entrada" })}
+                  className={alternador(r.tipo === "entrada", "bg-green-600")}
+                >
+                  Entrada
+                </button>
+                <button
+                  type="button"
+                  onClick={() => mudar({ tipo: "saida" })}
+                  className={alternador(r.tipo === "saida", "bg-red-500")}
+                >
+                  Saída
+                </button>
+              </div>
+            )}
+          </Campo>
+          <Campo label="Categoria">
+            <select
+              value={r.categoria_id}
+              onChange={(e) => mudar({ categoria_id: e.target.value })}
+              className={CAMPO_EDICAO}
+            >
+              <option value="" disabled>
+                Selecione
+              </option>
+              {categoriaSumiu && (
+                <option value={r.categoria_id}>
+                  {l.categorias?.nome ?? "Categoria"} (desativada)
+                </option>
+              )}
+              {opcoesCategoria.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.nome}
+                </option>
+              ))}
+            </select>
+          </Campo>
+          <Campo label="Forma de pagamento">
+            {parcela ? (
+              <span className="flex h-10 items-center text-sm">
+                {FORMAS[r.forma_pagamento]}
+              </span>
+            ) : (
+              <select
+                value={r.forma_pagamento}
+                onChange={(e) => mudar({ forma_pagamento: e.target.value })}
+                className={CAMPO_EDICAO}
+              >
+                {formasDoTipo(r.tipo).map((f) => (
+                  <option key={f} value={f}>
+                    {FORMAS[f]}
+                  </option>
+                ))}
+              </select>
+            )}
+          </Campo>
+          <Campo label={credito ? "Cartão" : "Carteira"}>
+            <select
+              value={credito ? r.cartao_id : r.carteira_id}
+              onChange={(e) =>
+                mudar(
+                  credito
+                    ? { cartao_id: e.target.value }
+                    : { carteira_id: e.target.value },
+                )
+              }
+              className={CAMPO_EDICAO}
+            >
+              {opcoesConta.length === 0 && (
+                <option value="">
+                  {credito ? "Nenhum cartão" : "Nenhuma carteira"}
+                </option>
+              )}
+              {opcoesConta.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.nome}
+                </option>
+              ))}
+            </select>
+          </Campo>
+        </div>
+
+        {erro && <p className="text-sm text-erro">{erro}</p>}
+
+        {confirmarExclusao ? (
+          <div className="flex flex-wrap items-center gap-2 rounded-lg bg-erro-fundo px-3 py-2 text-sm">
+            <span className="mr-2 font-medium text-erro">
+              {parcela
+                ? "Excluir só esta parcela ou a compra inteira?"
+                : "Excluir este lançamento? Não dá para desfazer."}
+            </span>
+            <button
+              type="button"
+              onClick={() => excluir(l, false)}
+              disabled={salvando}
+              className="rounded-md bg-erro px-3 py-1 font-semibold text-white hover:bg-erro/90 disabled:opacity-50"
+            >
+              {parcela ? "Só esta parcela" : "Excluir"}
+            </button>
+            {parcela && (
+              <button
+                type="button"
+                onClick={() => excluir(l, true)}
+                disabled={salvando}
+                className="rounded-md bg-erro px-3 py-1 font-semibold text-white hover:bg-erro/90 disabled:opacity-50"
+              >
+                Compra inteira
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setConfirmarExclusao(false)}
+              className="rounded-md px-3 py-1 font-semibold text-grafite hover:bg-white/60"
+            >
+              Voltar
+            </button>
+          </div>
+        ) : (
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setConfirmarExclusao(true)}
+              disabled={salvando}
+              className="flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-semibold text-erro transition hover:bg-erro-fundo disabled:opacity-50"
+            >
+              <Trash2 size={16} /> Excluir
+            </button>
+            <div className="ml-auto flex gap-2">
+              <Button
+                type="button"
+                variante="secundario"
+                className="!w-auto"
+                onClick={fechar}
+              >
+                Cancelar
+              </Button>
+              <Button type="submit" carregando={salvando} className="!w-auto">
+                Salvar
+              </Button>
+            </div>
+          </div>
+        )}
+      </form>
+    );
+  }
+
+  return (
+    <div className="mx-auto flex w-full max-w-screen-2xl flex-col gap-6 p-4 md:p-6 lg:p-8 2xl:p-12">
+      <Cabecalho
+        titulo="Transações"
+        subtitulo="Veja o histórico de suas transações."
+        session={session}
+        rotuloAcao="Nova transação"
+        Modal={ModalTransacao}
+        onSalvo={recarregar}
+      >
+        <SeletorMes
+          ano={periodo.ano}
+          mes={periodo.mes}
+          min={limites.min}
+          max={limites.max}
+          onChange={(ano, mes) => {
+            fechar();
+            limparSelecao();
+            setPeriodo({ ano, mes });
+          }}
+        />
+      </Cabecalho>
+
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 md:gap-4">
+        <div className="rounded-2xl bg-white px-4 py-3 shadow-sm max-sm:flex max-sm:items-center max-sm:justify-between md:p-5">
+          <p className="text-sm text-muda">
+            Entradas{temFiltro ? " (filtradas)" : ""}
+          </p>
+          {esperando ? (
+            <Esqueleto className="h-6 w-28 sm:mt-1 md:h-7" />
+          ) : (
+            <p className="truncate font-semibold sm:mt-1 text-green-600 md:text-xl">
+              {brl(t.entradas)}
+            </p>
+          )}
+        </div>
+        <div className="rounded-2xl bg-white px-4 py-3 shadow-sm max-sm:flex max-sm:items-center max-sm:justify-between md:p-5">
+          <div>
+            <p className="text-sm text-muda">
+              Saídas{temFiltro ? " (filtradas)" : ""}
+            </p>
+            {!esperando && t.aportes > 0 && (
+              <p className="text-xs text-muda sm:hidden">
+                + {brl(t.aportes)} investidos
+              </p>
+            )}
+          </div>
+          {esperando ? (
+            <Esqueleto className="h-6 w-28 sm:mt-1 md:h-7" />
+          ) : (
+            <p className="truncate font-semibold sm:mt-1 text-red-500 md:text-xl">
+              {brl(t.gastos)}
+            </p>
+          )}
+          {!esperando && t.aportes > 0 && (
+            <p className="mt-0.5 hidden text-xs text-muda sm:block">
+              + {brl(t.aportes)} investidos (não é gasto)
+            </p>
+          )}
+        </div>
+        <div className="rounded-2xl bg-white px-4 py-3 shadow-sm max-sm:flex max-sm:items-center max-sm:justify-between md:p-5">
+          <div>
+            <p className="text-sm text-muda">Sobra do mês</p>
+            {!esperando && mes.aportes > 0 && (
+              <p className="text-xs text-muda sm:hidden">
+                depois dos aportes: {brl(mes.depois)}
+              </p>
+            )}
+          </div>
+          {esperando ? (
+            <Esqueleto className="h-6 w-28 sm:mt-1 md:h-7" />
+          ) : (
+            <p
+              className={`truncate font-semibold sm:mt-1 md:text-xl ${
+                mes.antes < 0 ? "text-red-500" : "text-green-600"
+              }`}
+            >
+              {brl(mes.antes)}
+            </p>
+          )}
+          {!esperando && mes.aportes > 0 && (
+            <p className="mt-0.5 hidden text-xs text-muda sm:block">
+              depois dos aportes:{" "}
+              <span
+                className={`font-semibold ${
+                  mes.depois < 0 ? "text-red-500" : "text-grafite"
+                }`}
+              >
+                {brl(mes.depois)}
+              </span>
+            </p>
+          )}
+        </div>
+      </div>
+
+      <section className="flex min-w-0 flex-col rounded-2xl bg-white p-4 shadow-sm md:p-6">
+        <div className="mb-3 flex gap-3">
+          <label className="relative flex-1">
+            <Search
+              size={16}
+              className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muda"
+            />
+            <input
+              value={filtros.busca}
+              onChange={(e) => mudarFiltro({ busca: e.target.value })}
+              placeholder="Buscar por descrição, categoria ou conta"
+              className={`${CAMPO} w-full pl-10`}
+            />
+          </label>
+          <Button
+            type="button"
+            variante="fantasma"
+            onClick={exportar}
+            disabled={visiveis.length === 0}
+            icon={<Download size={16} />}
+            title="Baixa em CSV o que está na tabela (com os filtros)"
+            className="!w-auto shrink-0 ring-1 ring-gray-200"
+          >
+            <span className="hidden sm:inline">Exportar CSV</span>
+          </Button>
+        </div>
+
+        {/* Filtros */}
+        <div className="mb-4 flex flex-wrap items-center gap-3">
+          <div className="flex gap-1 rounded-xl bg-gray-50 p-1">
+            {botaoTipo("todos", "Todas")}
+            {botaoTipo("entrada", "Entradas")}
+            {botaoTipo("saida", "Saídas")}
+          </div>
+
+          <select
+            value={filtros.categoria}
+            onChange={(e) => mudarFiltro({ categoria: e.target.value })}
+            className={`${CAMPO} min-w-0 flex-1 sm:max-w-52`}
+          >
+            <option value="">Todas as categorias</option>
+            {categorias.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.nome}
+              </option>
+            ))}
+          </select>
+
+          <select
+            value={filtros.conta}
+            onChange={(e) => mudarFiltro({ conta: e.target.value })}
+            className={`${CAMPO} min-w-0 flex-1 sm:max-w-52`}
+          >
+            <option value="">Todas as contas</option>
+            {contasMes.map((c) => (
+              <option key={c.chave} value={c.chave}>
+                {c.nome}
+              </option>
+            ))}
+          </select>
+
+          <select
+            value={filtros.forma}
+            onChange={(e) => mudarFiltro({ forma: e.target.value })}
+            className={`${CAMPO} min-w-0 flex-1 sm:max-w-44`}
+          >
+            <option value="">Todas as formas</option>
+            {formasMes.map((f) => (
+              <option key={f} value={f}>
+                {FORMAS[f]}
+              </option>
+            ))}
+          </select>
+
+          {temFiltro && (
+            <button
+              type="button"
+              onClick={() => setFiltros(FILTROS_VAZIOS)}
+              className="text-sm font-semibold text-ardosia hover:underline"
+            >
+              Limpar filtros
+            </button>
+          )}
+        </div>
+        {selecionados.length > 0 && (
+          <div className="mb-3 flex flex-wrap items-center gap-3 rounded-xl bg-ardosia px-4 py-3 text-sm text-white">
+            <span className="font-semibold">
+              {selecionados.length}{" "}
+              {selecionados.length === 1 ? "selecionado" : "selecionados"}
+            </span>
+
+            {confirmarLote ? (
+              <>
+                <span>
+                  Excluir {selecionados.length}{" "}
+                  {selecionados.length === 1 ? "lançamento" : "lançamentos"}?
+                  Não dá para desfazer.
+                </span>
+                <button
+                  type="button"
+                  onClick={() => aplicarLote("excluir")}
+                  disabled={salvando}
+                  className="rounded-md bg-erro px-3 py-1.5 font-semibold hover:bg-erro/90 disabled:opacity-50"
+                >
+                  {salvando ? "Aguarde…" : "Excluir"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmarLote(false)}
+                  className="rounded-md px-3 py-1.5 font-semibold hover:bg-white/10"
+                >
+                  Voltar
+                </button>
+              </>
+            ) : (
+              <>
+                {tipoLote ? (
+                  <div className="flex items-center gap-2">
+                    <select
+                      value={categoriaLote}
+                      onChange={(e) => setCategoriaLote(e.target.value)}
+                      className="h-9 rounded-md border-0 bg-white px-2 text-sm text-grafite focus:outline-none focus:ring-2 focus:ring-celeste"
+                    >
+                      <option value="">Mudar categoria para…</option>
+                      {categoriasLote.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.nome}
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      onClick={() => aplicarLote("categoria")}
+                      disabled={!categoriaLote || salvando}
+                      className="rounded-md bg-white px-3 py-1.5 font-semibold text-ardosia hover:bg-celeste disabled:opacity-50"
+                    >
+                      Aplicar
+                    </button>
+                  </div>
+                ) : (
+                  <span className="text-white/80">
+                    Para mudar a categoria, selecione só entradas ou só saídas
+                  </span>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setConfirmarLote(true)}
+                  className="flex items-center gap-1.5 rounded-md px-3 py-1.5 font-semibold hover:bg-white/10"
+                >
+                  <Trash2 size={15} /> Excluir
+                </button>
+              </>
+            )}
+
+            <button
+              type="button"
+              onClick={limparSelecao}
+              aria-label="Limpar seleção"
+              title="Limpar seleção"
+              className="ml-auto rounded-md p-1.5 hover:bg-white/10"
+            >
+              <X size={16} />
+            </button>
+            {erroLote && (
+              <p className="w-full text-sm text-erro-fundo">{erroLote}</p>
+            )}
+          </div>
+        )}
+
+        {esperando ? (
+          <div className="flex flex-col gap-2 py-2" aria-label="Carregando">
+            {Array.from({ length: 6 }, (_, i) => (
+              <Esqueleto key={i} className="block h-9 w-full" />
+            ))}
+          </div>
+        ) : visiveis.length === 0 ? (
+          <div className="flex h-40 items-center justify-center rounded-xl bg-gray-50 text-sm text-gray-400">
+            {temFiltro
+              ? "Nenhum lançamento com esses filtros"
+              : "Sem lançamentos neste mês"}
+          </div>
+        ) : (
+          <>
+            <div
+              className={`overflow-hidden rounded-xl border border-gray-100 md:max-h-[calc(100vh-24rem)] md:min-h-64 md:overflow-y-auto ${
+                carregando ? "opacity-60" : ""
+              }`}
+            >
+              <div
+                className={`${GRADE} sticky top-0 z-10 border-b border-gray-100 bg-superficie py-3 text-xs font-semibold uppercase tracking-wide text-muda`}
+              >
+                <input
+                  type="checkbox"
+                  checked={todosMarcados}
+                  ref={(el) => {
+                    if (el)
+                      el.indeterminate =
+                        selecionados.length > 0 && !todosMarcados;
+                  }}
+                  onChange={marcarTodos}
+                  disabled={marcaveis.length === 0}
+                  aria-label="Selecionar todos"
+                  className={CAIXA}
+                />
+                {cabecalhoOrdenavel("data", "Data")}
+                {cabecalhoOrdenavel("descricao", "Descrição")}
+                <span className="hidden xl:block">Categoria</span>
+                <span className="hidden lg:block">Conta</span>
+                {cabecalhoOrdenavel("valor", "Valor", "justify-self-end")}
+                <span />
+              </div>
+
+              {visiveis.map((l) => (
+                <div key={l.id}>
+                  {linha(l)}
+                  {abertoId === l.id && (
+                    <div className="border-b border-gray-100 bg-celeste/10 px-3 pb-4 pt-3">
+                      {rascunho ? detalheEdicao(l) : detalheBloqueado(l)}
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+
+            <p className="mt-3 text-xs text-muda">
+              {visiveis.length}{" "}
+              {visiveis.length === 1 ? "lançamento" : "lançamentos"}
+              {temFiltro && ` de ${lista.length}`} · clique numa linha para
+              abrir e editar, ou marque várias para mudar a categoria ou excluir
+              de uma vez
+            </p>
+          </>
+        )}
+      </section>
+    </div>
+  );
+};
+
+export default Transactions;

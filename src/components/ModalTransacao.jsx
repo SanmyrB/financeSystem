@@ -1,0 +1,344 @@
+import { useState, useEffect } from "react";
+import { X } from "lucide-react";
+import Button from "./button";
+import {
+  buscarCategoriasAtivas,
+  criarCompraParcelada,
+  criarLancamento,
+} from "../services/searchData";
+import { buscarCarteiras, buscarCartoes } from "../services/searchCards";
+
+const CAMPO =
+  "h-11 w-full appearance-auto rounded-lg border border-gray-200 bg-superficie px-3.5 text-grafite focus:outline-none focus:ring-4 focus:ring-celeste/60";
+
+function Campo({ label, children, className = "" }) {
+  return (
+    <div className={`flex flex-col gap-1.5 ${className}`}>
+      <span className="text-sm font-medium text-grafite">{label}</span>
+      {children}
+    </div>
+  );
+}
+
+// Data de hoje no fuso do computador (toISOString usaria UTC)
+const hoje = () => {
+  const d = new Date();
+  const p = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+};
+
+const vazio = () => ({
+  tipo: "saida",
+  data: hoje(),
+  descricao: "",
+  categoria_id: "",
+  valor: "",
+  carteira_id: "",
+  forma_pagamento: "debito",
+  cartao_id: "",
+  parcelas: 1,
+});
+
+const brl = (v) =>
+  v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+
+const paraNumero = (v) =>
+  Number(String(v).replace(/\./g, "").replace(",", ".")) || 0;
+
+export default function ModalTransacao({ aberto, onFechar, onSalvo }) {
+  const [form, setForm] = useState(vazio);
+  const [salvando, setSalvando] = useState(false);
+  const [erro, setErro] = useState("");
+  const [categorias, setCategorias] = useState([]);
+  const [carteiras, setCarteiras] = useState([]);
+  const [cartoes, setCartoes] = useState([]);
+
+  // Ao abrir: formulário limpo
+  const [abertoAntes, setAbertoAntes] = useState(aberto);
+  if (aberto !== abertoAntes) {
+    setAbertoAntes(aberto);
+    if (aberto) {
+      setForm(vazio());
+      setErro("");
+    }
+  }
+
+  useEffect(() => {
+    if (!aberto) return;
+    Promise.all([buscarCategoriasAtivas(), buscarCarteiras(), buscarCartoes()])
+      .then(([cats, ws, cs]) => {
+        setCategorias(cats);
+        setCarteiras(ws);
+        setCartoes(cs);
+      })
+      .catch(console.error);
+
+    const esc = (e) => e.key === "Escape" && onFechar();
+    window.addEventListener("keydown", esc);
+    return () => window.removeEventListener("keydown", esc);
+  }, [aberto, onFechar]);
+
+  if (!aberto) return null;
+
+  const mudar = (e) => {
+    const { name, value } = e.target;
+    setForm((p) => ({ ...p, [name]: value }));
+  };
+
+  const set = (campos) => setForm((p) => ({ ...p, ...campos }));
+
+  // Crédito só existe para saída
+  const credito = form.tipo === "saida" && form.forma_pagamento === "credito";
+  const valorNum = paraNumero(form.valor);
+  const qtdParcelas = credito ? Number(form.parcelas) || 0 : 1;
+
+  // Sem escolha feita, usa a primeira carteira / o primeiro cartão
+  const carteiraId = form.carteira_id || carteiras[0]?.id || "";
+  const cartaoId = form.cartao_id || cartoes[0]?.id || "";
+  const categoriasDoTipo = categorias.filter((c) => c.tipo === form.tipo);
+
+  async function salvar(e) {
+    e.preventDefault();
+    if (valorNum <= 0) return setErro("Informe um valor maior que zero.");
+    if (!form.categoria_id) return setErro("Escolha uma categoria.");
+    if (credito && !cartaoId) return setErro("Cadastre um cartão antes.");
+    if (!credito && !carteiraId) return setErro("Cadastre uma carteira antes.");
+    if (credito && (qtdParcelas < 1 || qtdParcelas > 48))
+      return setErro("Informe de 1 a 48 parcelas.");
+
+    setSalvando(true);
+    setErro("");
+    try {
+      const base = {
+        data: form.data,
+        descricao: form.descricao.trim(),
+        tipo: form.tipo,
+        forma_pagamento: credito ? "credito" : "debito",
+        categoria_id: Number(form.categoria_id),
+        carteira_id: credito ? null : Number(carteiraId),
+        cartao_id: credito ? Number(cartaoId) : null,
+      };
+      if (credito && qtdParcelas >= 2) {
+        await criarCompraParcelada({
+          ...base,
+          valorTotal: valorNum,
+          parcelas: qtdParcelas,
+        });
+      } else {
+        await criarLancamento({ ...base, valor: valorNum });
+      }
+      onSalvo?.();
+      onFechar();
+    } catch (err) {
+      console.error(err);
+      setErro("Não foi possível salvar. Tente novamente.");
+    } finally {
+      setSalvando(false);
+    }
+  }
+
+  const alternador = (ativo, cor = "bg-ardosia") =>
+    `flex-1 rounded-lg py-2 text-sm font-semibold transition ${
+      ativo ? `${cor} text-white` : "text-gray-500 hover:bg-gray-100"
+    }`;
+
+  return (
+    <div
+      onClick={onFechar}
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 backdrop-blur-sm sm:items-center sm:p-4"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+        className="max-h-[95vh] w-full max-w-lg overflow-y-auto rounded-t-2xl bg-white p-6 shadow-xl sm:rounded-2xl"
+      >
+        <div className="mb-5 flex items-center justify-between">
+          <h2 className="text-xl font-bold text-ardosia">Nova transação</h2>
+          <button
+            type="button"
+            onClick={onFechar}
+            aria-label="Fechar"
+            className="rounded-full p-1 text-gray-400 hover:bg-gray-100"
+          >
+            <X size={20} />
+          </button>
+        </div>
+
+        <form onSubmit={salvar} className="flex flex-col gap-4">
+          {/* Entrada / Saída (trocar o tipo limpa a categoria) */}
+          <div className="flex gap-2 rounded-xl bg-gray-50 p-1">
+            <button
+              type="button"
+              className={alternador(form.tipo === "entrada", "bg-green-600")}
+              onClick={() =>
+                set({
+                  tipo: "entrada",
+                  categoria_id: "",
+                  forma_pagamento: "debito",
+                })
+              }
+            >
+              Entrada
+            </button>
+            <button
+              type="button"
+              className={alternador(form.tipo === "saida", "bg-red-500")}
+              onClick={() => set({ tipo: "saida", categoria_id: "" })}
+            >
+              Saída
+            </button>
+          </div>
+
+          <Campo label="Data">
+            <input
+              type="date"
+              name="data"
+              value={form.data}
+              onChange={mudar}
+              required
+              className={CAMPO}
+            />
+          </Campo>
+
+          <Campo label="Descrição">
+            <input
+              name="descricao"
+              value={form.descricao}
+              onChange={mudar}
+              required
+              className={CAMPO}
+            />
+          </Campo>
+
+          <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2">
+            <Campo label="Categoria">
+              <select
+                name="categoria_id"
+                value={form.categoria_id}
+                onChange={mudar}
+                className={CAMPO}
+                required
+              >
+                <option value="" disabled>
+                  Selecione
+                </option>
+                {categoriasDoTipo.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.nome}
+                  </option>
+                ))}
+              </select>
+            </Campo>
+
+            <Campo label="Valor (R$)">
+              <input
+                name="valor"
+                inputMode="decimal"
+                placeholder="0,00"
+                value={form.valor}
+                onChange={mudar}
+                required
+                className={CAMPO}
+              />
+            </Campo>
+          </div>
+
+          {form.tipo === "saida" && (
+            <div className="flex flex-col gap-1 text-sm">
+              Forma de pagamento
+              <div className="flex gap-2 rounded-xl bg-gray-50 p-1">
+                <button
+                  type="button"
+                  className={alternador(!credito)}
+                  onClick={() => set({ forma_pagamento: "debito" })}
+                >
+                  Débito
+                </button>
+                <button
+                  type="button"
+                  className={alternador(credito)}
+                  onClick={() => set({ forma_pagamento: "credito" })}
+                >
+                  Crédito
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Débito/entrada: carteira | Crédito: cartão + parcelas */}
+          {credito ? (
+            <>
+              <Campo label="Cartão">
+                <select
+                  name="cartao_id"
+                  value={cartaoId}
+                  onChange={mudar}
+                  className={CAMPO}
+                >
+                  {cartoes.length === 0 && (
+                    <option value="">Nenhum cartão cadastrado</option>
+                  )}
+                  {cartoes.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.nome}
+                    </option>
+                  ))}
+                </select>
+              </Campo>
+
+              <div className="flex items-end gap-3">
+                <Campo label="Parcelas" className="w-full">
+                  <input
+                    type="number"
+                    name="parcelas"
+                    min={1}
+                    max={48}
+                    value={form.parcelas}
+                    onChange={mudar}
+                    className={CAMPO}
+                  />
+                </Campo>
+                {valorNum > 0 && qtdParcelas >= 2 && (
+                  <p className="shrink-0 pb-3 text-sm text-gray-500">
+                    {qtdParcelas}x de{" "}
+                    <strong>{brl(valorNum / qtdParcelas)}</strong>
+                  </p>
+                )}
+              </div>
+            </>
+          ) : (
+            <Campo label="Carteira">
+              <select
+                name="carteira_id"
+                value={carteiraId}
+                onChange={mudar}
+                className={CAMPO}
+              >
+                {carteiras.length === 0 && (
+                  <option value="">Nenhuma carteira cadastrada</option>
+                )}
+                {carteiras.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.nome}
+                  </option>
+                ))}
+              </select>
+            </Campo>
+          )}
+
+          {erro && <p className="text-sm text-red-500">{erro}</p>}
+
+          <div className="mt-2 flex gap-3">
+            <Button type="button" variante="secundario" onClick={onFechar}>
+              Cancelar
+            </Button>
+            <Button type="submit" carregando={salvando}>
+              Salvar
+            </Button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}

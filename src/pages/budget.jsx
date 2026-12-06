@@ -1,0 +1,932 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  ArrowUpRight,
+  CircleHelp,
+  Lock,
+  Pencil,
+  Settings2,
+  X,
+} from "lucide-react";
+import { Link } from "react-router-dom";
+import Cabecalho from "../components/Cabecalho";
+import Esqueleto from "../components/Esqueleto";
+import SeletorMes from "../components/selectMonth";
+import ModalCategoria from "../components/ModalCategoria";
+import {
+  atualizarCategoria,
+  buscarCategorias,
+  buscarHistorico,
+  buscarRealizado,
+  buscarBeneficios,
+  buscarLigacoesBeneficios,
+  desligarCategoria,
+  ligarCategoria,
+  salvarCreditoMensal,
+  salvarOrcado,
+} from "../services/searchCategory";
+import { periodoDoMes } from "../utils/data";
+import {
+  CLASSIFICACOES,
+  brl,
+  camposDaClassificacao,
+  classificacaoDe,
+  mensagemDeErro,
+  janelaHistorico,
+  LIMITE_ATENCAO,
+  medianaPorCategoria,
+  montarBeneficios,
+  montarSecoes,
+  orcadosComBeneficios,
+  podeSerPagoPorBeneficio,
+  paraNumero,
+  paraTexto,
+  pendentes,
+  realizadoPorCategoria,
+  resumoOrcamento,
+  incluirMetasNasSecoes,
+} from "../utils/orcamento";
+import { buscarMetasCalculadas } from "../services/investimentos";
+import { linhasInvestimentoOrcamento } from "../utils/investimentos";
+
+const CAMPO =
+  "h-10 w-full rounded-lg border border-gray-200 bg-superficie px-3 text-sm text-grafite focus:outline-none focus:ring-4 focus:ring-celeste/60 disabled:opacity-50";
+
+const GRADE =
+  "lg:grid lg:grid-cols-[minmax(0,1fr)_10rem_9rem_minmax(0,1.4fr)_2.25rem] lg:items-center lg:gap-x-4";
+
+const MESES_HISTORICO = 6;
+
+const COR_BARRA = {
+  ok: "bg-ardosia",
+  meta_ok: "bg-green-600",
+  atencao: "bg-amber-400",
+  estourou: "bg-erro",
+  sem_orcamento: "bg-erro",
+};
+
+function ValorOrcado({ valor, disabled, onSalvar }) {
+  const [texto, setTexto] = useState(paraTexto(valor));
+  const [valorAntes, setValorAntes] = useState(valor);
+  if (valor !== valorAntes) {
+    setValorAntes(valor);
+    setTexto(paraTexto(valor));
+  }
+
+  function sair() {
+    const n = paraNumero(texto);
+    if (Number.isNaN(n) || n < 0) {
+      setTexto(paraTexto(valor));
+      return onSalvar(undefined);
+    }
+    if (n !== (valor ?? null)) onSalvar(n);
+    else setTexto(paraTexto(valor));
+  }
+
+  return (
+    <div className="relative">
+      <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs text-muda">
+        R$
+      </span>
+      <input
+        inputMode="decimal"
+        aria-label="Valor orçado no mês"
+        placeholder="0,00"
+        value={texto}
+        disabled={disabled}
+        onChange={(e) => setTexto(e.target.value)}
+        onBlur={sair}
+        onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+        className={`${CAMPO} pl-9 text-right tabular-nums`}
+      />
+    </div>
+  );
+}
+
+// Barra de andamento + "R$ X de R$ Y" e quanto resta
+function Andamento({ item, modo }) {
+  const { orcado, realizado, restante, pct, situacao } = item;
+
+  if (situacao === "sem_orcamento")
+    return (
+      <p className="text-sm text-erro">
+        {brl(realizado)} <span className="text-xs">gasto sem orçamento</span>
+      </p>
+    );
+  if (!orcado)
+    return (
+      <p className="text-sm text-muda">
+        {realizado > 0 ? `${brl(realizado)} no mês` : "Sem orçamento"}
+      </p>
+    );
+
+  const largura = `${Math.min(pct, 1) * 100}%`;
+  let direita;
+  if (modo === "meta")
+    direita = restante > 0 ? `Falta ${brl(restante)}` : "Meta batida";
+  else
+    direita =
+      restante > 0
+        ? `Resta ${brl(restante)}`
+        : restante === 0
+          ? "No limite"
+          : `Passou ${brl(-restante)}`;
+
+  return (
+    <div className="flex flex-col gap-1">
+      <div className="flex items-baseline justify-between gap-2 text-xs">
+        <span className="tabular-nums text-grafite">
+          {brl(realizado)} <span className="text-muda">de {brl(orcado)}</span>
+        </span>
+        <span
+          className={`tabular-nums ${
+            situacao === "estourou"
+              ? "font-semibold text-erro"
+              : situacao === "meta_ok"
+                ? "font-semibold text-green-600"
+                : "text-muda"
+          }`}
+        >
+          {direita}
+        </span>
+      </div>
+      <div className="h-2 overflow-hidden rounded-full bg-gray-100">
+        <div
+          className={`h-full rounded-full transition-all ${COR_BARRA[situacao]}`}
+          style={{ width: largura }}
+        />
+      </div>
+    </div>
+  );
+}
+
+function Indicador({
+  titulo,
+  orcado,
+  realizado,
+  corRealizado = "text-grafite",
+  nota,
+  esperando = false,
+  className = "",
+  children,
+}) {
+  return (
+    <div
+      className={`rounded-2xl bg-white px-4 py-3 shadow-sm md:p-5 ${className}`}
+    >
+      <p className="text-sm text-muda">{titulo}</p>
+      {esperando ? (
+        <div className="flex flex-col gap-1.5 sm:mt-1">
+          <Esqueleto className="h-6 w-28 md:h-7" />
+          <Esqueleto className="h-3 w-32" />
+        </div>
+      ) : (
+        <>
+          <p className="truncate font-semibold tabular-nums text-ardosia sm:mt-1 md:text-xl">
+            {brl(orcado)}
+          </p>
+          <p className="mt-0.5 truncate text-xs text-muda">
+            Realizado:{" "}
+            <span className={`font-semibold tabular-nums ${corRealizado}`}>
+              {brl(realizado)}
+            </span>
+          </p>
+          {nota && <p className="mt-0.5 text-xs text-muda">{nota}</p>}
+          {children}
+        </>
+      )}
+    </div>
+  );
+}
+
+function CardBeneficio({ b, categorias, onCredito, onLigar, onTrocarEntrada }) {
+  const [ajustando, setAjustando] = useState(false);
+
+  const base = b.recebido > 0 ? b.recebido : b.credito;
+  const pct = base ? b.usado / base : null;
+  const resta = base - b.usado;
+  const situacao =
+    !base && b.usado > 0
+      ? "estourou"
+      : pct > 1
+        ? "estourou"
+        : pct >= LIMITE_ATENCAO
+          ? "atencao"
+          : "ok";
+
+  const entradas = categorias.filter((c) => c.tipo === "entrada" && c.ativa);
+  const pagaveis = categorias
+    .filter((c) => c.ativa && podeSerPagoPorBeneficio(c))
+    .sort((x, y) => x.nome.localeCompare(y.nome, "pt-BR"));
+  const ligadas = new Set(b.saidas.map((c) => c.id));
+  const entradaAtual = b.entradas[0]?.id ?? "";
+
+  let planoTexto, planoCor;
+  if (b.saidas.length === 0) {
+    planoTexto = "Nenhuma categoria ligada";
+    planoCor = "text-muda";
+  } else if (b.falta > 0) {
+    planoTexto = `${brl(b.falta)} saem da sobra livre`;
+    planoCor = "font-semibold text-erro";
+  } else if (b.sobraOrcada > 0) {
+    planoTexto = `Sobra ${brl(b.sobraOrcada)} no benefício`;
+    planoCor = "font-semibold text-green-600";
+  } else {
+    planoTexto = "Cabe no crédito";
+    planoCor = "text-muda";
+  }
+
+  return (
+    <div className="flex flex-col gap-3 rounded-xl border border-gray-100 p-4">
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <p className="truncate font-semibold text-grafite">{b.nome}</p>
+          <p className="text-xs text-muda">
+            {b.credito ? `${brl(b.credito)} por mês` : "Crédito não informado"}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => setAjustando((a) => !a)}
+          className="flex shrink-0 items-center gap-1 text-xs font-medium text-ardosia hover:underline"
+        >
+          <Settings2 size={14} /> Ajustar
+        </button>
+      </div>
+
+      <div className="flex flex-col gap-1">
+        <div className="flex items-baseline justify-between gap-2 text-xs">
+          <span className="tabular-nums text-grafite">
+            Usado {brl(b.usado)}{" "}
+            <span className="text-muda">
+              de {brl(base)}
+              {b.recebido > 0 ? "" : " previsto"}
+            </span>
+          </span>
+          <span
+            className={`tabular-nums ${
+              resta < 0 ? "font-semibold text-erro" : "text-muda"
+            }`}
+          >
+            {resta >= 0 ? `Resta ${brl(resta)}` : `Passou ${brl(-resta)}`}
+          </span>
+        </div>
+        <div className="h-2 overflow-hidden rounded-full bg-gray-100">
+          <div
+            className={`h-full rounded-full transition-all ${COR_BARRA[situacao]}`}
+            style={{ width: `${Math.min(pct ?? 0, 1) * 100}%` }}
+          />
+        </div>
+      </div>
+
+      <div className="flex flex-col gap-1.5 border-t border-gray-100 pt-2 text-xs">
+        <div className="flex items-baseline justify-between gap-2">
+          <span className="text-muda">
+            {b.compartilhadas.length > 0
+              ? "Parte do orçado nas categorias: "
+              : "Orçado nas categorias: "}
+            <span className="tabular-nums text-grafite">
+              {brl(b.orcadoCategorias)}
+            </span>
+          </span>
+          <span className={`text-right tabular-nums ${planoCor}`}>
+            {planoTexto}
+          </span>
+        </div>
+        {b.saidas.length > 0 && (
+          <div className="flex flex-wrap gap-1">
+            {b.saidas.map((c) => {
+              const dividida = b.compartilhadas.find((x) => x.id === c.id);
+              return (
+                <span
+                  key={c.id}
+                  title={
+                    dividida
+                      ? `Também ligada a ${dividida.com.join(", ")}: ${Math.round(dividida.parte * 100)}% do orçado fica com ${b.nome}`
+                      : undefined
+                  }
+                  className={`rounded-full px-2 py-0.5 text-grafite ${
+                    dividida ? "bg-latte" : "bg-celeste/30"
+                  }`}
+                >
+                  {c.nome}
+                  {dividida && ` · ${Math.round(dividida.parte * 100)}%`}
+                </span>
+              );
+            })}
+          </div>
+        )}
+        {b.compartilhadas.length > 0 && (
+          <p className="text-muda">
+            {b.compartilhadas.map((c) => c.nome).join(", ")}{" "}
+            {b.compartilhadas.length === 1 ? "também está" : "também estão"} em{" "}
+            {[...new Set(b.compartilhadas.flatMap((c) => c.com))].join(", ")}. O
+            orçado foi dividido pelo crédito de cada um. Se cada benefício paga
+            uma coisa, deixe a categoria ligada só a um.
+          </p>
+        )}
+      </div>
+
+      {ajustando && (
+        <div className="flex flex-col gap-3 rounded-xl bg-nevoa p-3 text-xs text-muda">
+          <div className="grid grid-cols-2 gap-2">
+            <label className="flex flex-col gap-1">
+              Crédito por mês
+              <ValorOrcado
+                valor={
+                  b.credito_mensal == null ? null : Number(b.credito_mensal)
+                }
+                onSalvar={onCredito}
+              />
+            </label>
+            <label className="flex flex-col gap-1">
+              Crédito cai em
+              <select
+                value={entradaAtual}
+                onChange={(e) =>
+                  onTrocarEntrada(
+                    b.entradas.map((c) => c.id),
+                    e.target.value ? Number(e.target.value) : null,
+                  )
+                }
+                className={CAMPO}
+              >
+                <option value="">Nenhuma</option>
+                {entradas.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.nome}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <div className="flex flex-col gap-1">
+            Pode pagar
+            <div className="flex flex-wrap gap-x-4 gap-y-1.5">
+              {pagaveis.map((c) => (
+                <label
+                  key={c.id}
+                  className="flex cursor-pointer items-center gap-1.5 text-sm text-grafite"
+                >
+                  <input
+                    type="checkbox"
+                    checked={ligadas.has(c.id)}
+                    onChange={(e) => onLigar(c.id, e.target.checked)}
+                    className="size-4 accent-ardosia"
+                  />
+                  {c.nome}
+                </label>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+const Budget = ({ session }) => {
+  const hoje = new Date();
+  const [periodo, setPeriodo] = useState({
+    ano: hoje.getFullYear(),
+    mes: hoje.getMonth() + 1,
+  });
+  const [categorias, setCategorias] = useState([]);
+  const [lancamentos, setLancamentos] = useState([]);
+  const [historico, setHistorico] = useState([]);
+  const [carteirasBeneficio, setCarteirasBeneficio] = useState([]);
+  const [ligacoes, setLigacoes] = useState([]);
+  const [metas, setMetas] = useState([]);
+  const [mostrarInativas, setMostrarInativas] = useState(false);
+  const [editando, setEditando] = useState(null);
+  const [aviso, setAviso] = useState(null); // { tipo: "ok" | "erro", texto }
+
+  // versao muda a cada salvar no modal e força a busca de novo
+  const [versao, setVersao] = useState(0);
+  const chave = `${periodo.ano}-${periodo.mes}-${versao}`;
+  const [carregado, setCarregado] = useState(null);
+  const [categoriasOk, setCategoriasOk] = useState(false);
+  // Sem o mês escolhido (ou sem as categorias) ainda: esqueleto, não R$ 0,00
+  const esperando =
+    !categoriasOk ||
+    !(carregado ?? "").startsWith(`${periodo.ano}-${periodo.mes}-`);
+  const recarregar = useCallback(() => setVersao((v) => v + 1), []);
+  const fecharEdicao = useCallback(() => setEditando(null), []);
+  const avisarErro = (err) =>
+    setAviso({ tipo: "erro", texto: mensagemDeErro(err) });
+
+  useEffect(() => {
+    Promise.all([
+      buscarCategorias(),
+      buscarBeneficios(),
+      buscarLigacoesBeneficios(),
+    ])
+      .then(([cats, bens, ligs]) => {
+        setCategorias(cats);
+        setCarteirasBeneficio(bens);
+        setLigacoes(ligs);
+        setCategoriasOk(true);
+      })
+      .catch((err) => setAviso({ tipo: "erro", texto: mensagemDeErro(err) }));
+    // Metas (para o orçado e o realizado de Investimentos). Se falhar, a
+    // página segue só com as categorias.
+    buscarMetasCalculadas().then(setMetas).catch(console.error);
+  }, [versao]);
+
+  useEffect(() => {
+    let ativo = true;
+    const { inicio, fim } = periodoDoMes(periodo.ano, periodo.mes);
+    const antes = janelaHistorico(periodo.ano, periodo.mes, MESES_HISTORICO);
+    Promise.all([
+      buscarRealizado(inicio, fim),
+      buscarHistorico(antes.inicio, antes.fim),
+    ])
+      .then(([lanc, hist]) => {
+        if (!ativo) return;
+        setLancamentos(lanc);
+        setHistorico(hist);
+      })
+      .catch(console.error)
+      .finally(() => ativo && setCarregado(chave));
+    return () => {
+      ativo = false;
+    };
+  }, [periodo, chave]);
+
+  const realizado = useMemo(
+    () => realizadoPorCategoria(lancamentos),
+    [lancamentos],
+  );
+
+  const beneficios = useMemo(
+    () =>
+      montarBeneficios(carteirasBeneficio, ligacoes, categorias, lancamentos),
+    [carteirasBeneficio, ligacoes, categorias, lancamentos],
+  );
+
+  const orcamentos = useMemo(
+    () => orcadosComBeneficios(categorias, beneficios.creditoPorCategoria),
+    [categorias, beneficios],
+  );
+  const medianas = useMemo(() => medianaPorCategoria(historico), [historico]);
+  const secoes = useMemo(
+    () =>
+      incluirMetasNasSecoes(
+        montarSecoes(categorias, orcamentos, realizado, mostrarInativas),
+        linhasInvestimentoOrcamento(metas, lancamentos),
+      ),
+    [categorias, orcamentos, realizado, mostrarInativas, metas, lancamentos],
+  );
+  const resumo = useMemo(
+    () =>
+      resumoOrcamento(secoes, realizado, beneficios, lancamentos, categorias),
+    [secoes, realizado, beneficios, lancamentos, categorias],
+  );
+
+  const qtdPendentes = pendentes(categorias);
+  const temInativas = categorias.some((c) => !c.ativa);
+
+  // ---------- Ações ----------
+
+  // Classificação: muda na tela na hora; se o banco recusar, volta
+  async function mudarClassificacao(id, valor) {
+    const anterior = categorias;
+    const campos = camposDaClassificacao(valor);
+    setCategorias((cs) =>
+      cs.map((c) => (c.id === id ? { ...c, ...campos } : c)),
+    );
+    try {
+      await atualizarCategoria(id, campos);
+    } catch (err) {
+      setCategorias(anterior);
+      avisarErro(err);
+    }
+  }
+
+  // Valor orçado (undefined = o que foi digitado não é um valor válido)
+  async function mudarValor(categoriaId, valor) {
+    if (valor === undefined)
+      return setAviso({
+        tipo: "erro",
+        texto: "Valor inválido. Use, por exemplo, 1.250,00.",
+      });
+    const anterior = categorias;
+    setCategorias((cs) =>
+      cs.map((c) => (c.id === categoriaId ? { ...c, valor_orcado: valor } : c)),
+    );
+    try {
+      await salvarOrcado(categoriaId, valor);
+    } catch (err) {
+      setCategorias(anterior);
+      avisarErro(err);
+    }
+  }
+
+  async function mudarCredito(carteiraId, valor) {
+    if (valor === undefined)
+      return setAviso({
+        tipo: "erro",
+        texto: "Valor inválido. Use, por exemplo, 1.250,00.",
+      });
+    const anterior = carteirasBeneficio;
+    setCarteirasBeneficio((bs) =>
+      bs.map((b) =>
+        b.id === carteiraId ? { ...b, credito_mensal: valor } : b,
+      ),
+    );
+    try {
+      await salvarCreditoMensal(carteiraId, valor);
+    } catch (err) {
+      setCarteirasBeneficio(anterior);
+      avisarErro(err);
+    }
+  }
+
+  // Liga (ou desliga) categorias de um benefício: muda na tela na hora
+  async function mudarLigacoes(carteiraId, ligar = [], desligar = []) {
+    const anterior = ligacoes;
+    setLigacoes((ls) => [
+      ...ls.filter(
+        (l) =>
+          !(l.carteira_id === carteiraId && desligar.includes(l.categoria_id)),
+      ),
+      ...ligar.map((categoria_id) => ({
+        carteira_id: carteiraId,
+        categoria_id,
+      })),
+    ]);
+    try {
+      for (const id of desligar) await desligarCategoria(carteiraId, id);
+      for (const id of ligar) await ligarCategoria(carteiraId, id);
+    } catch (err) {
+      setLigacoes(anterior);
+      avisarErro(err);
+    }
+  }
+
+  // Meta ou "Aportes sem meta": o orçado vem do prazo da meta e se edita
+  // na página Economia e Investimentos
+  function linhaSintetica(item, modo) {
+    return (
+      <div key={item.id} className={`flex flex-col gap-2 py-3 ${GRADE}`}>
+        <div className="flex min-w-0 flex-col">
+          <span className="truncate font-medium text-grafite">{item.nome}</span>
+          <span className="truncate text-xs text-muda">{item.dica}</span>
+        </div>
+        <div className="grid grid-cols-2 gap-2 lg:contents">
+          <p className="flex h-10 items-center rounded-lg bg-nevoa px-3 text-sm text-muda">
+            {item.rotulo}
+          </p>
+          <p
+            className="flex h-10 items-center justify-end rounded-lg bg-nevoa px-3 text-sm tabular-nums text-grafite"
+            title="Calculado pelo prazo da meta. Ajuste em Economia e Investimentos."
+          >
+            {item.orcado != null ? brl(item.orcado) : "—"}
+          </p>
+        </div>
+        <Andamento item={item} modo={modo} />
+        <Link
+          to="/home/investimentos"
+          aria-label={`Abrir ${item.nome} em Economia e Investimentos`}
+          className="hidden size-9 items-center justify-center rounded-full text-ardosia transition hover:bg-celeste/25 lg:flex"
+        >
+          <ArrowUpRight size={16} />
+        </Link>
+      </div>
+    );
+  }
+
+  function linha(item, modo) {
+    if (item.sintetico) return linhaSintetica(item, modo);
+    const inativa = !item.ativa;
+    return (
+      <div
+        key={item.id}
+        className={`flex flex-col gap-2 py-3 ${GRADE} ${inativa ? "opacity-60" : ""}`}
+      >
+        <div className="flex min-w-0 items-center gap-2">
+          <div className="flex min-w-0 flex-col">
+            <span className="truncate font-medium text-grafite">
+              {item.nome}
+            </span>
+            {medianas[item.id] && (
+              <span
+                className="truncate text-xs text-muda"
+                title={`Mediana do total mensal nos ${medianas[item.id].meses} mês(es) com lançamento, entre os ${MESES_HISTORICO} anteriores`}
+              >
+                mediana {MESES_HISTORICO}m: {brl(medianas[item.id].mediana)}
+              </span>
+            )}
+          </div>
+          {item.privada && (
+            <Lock
+              size={14}
+              className="shrink-0 text-muda"
+              aria-label="Privada"
+            />
+          )}
+          {inativa && (
+            <span className="shrink-0 text-xs text-muda">(desativada)</span>
+          )}
+          <button
+            type="button"
+            onClick={() => setEditando(item)}
+            aria-label={`Editar ${item.nome}`}
+            className="ml-auto rounded-full p-2 text-ardosia transition hover:bg-celeste/25 lg:hidden"
+          >
+            <Pencil size={16} />
+          </button>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2 lg:contents">
+          <select
+            aria-label="Classificação"
+            value={classificacaoDe(item)}
+            onChange={(e) => mudarClassificacao(item.id, e.target.value)}
+            className={CAMPO}
+          >
+            {CLASSIFICACOES.map((c) => (
+              <option key={c.valor} value={c.valor}>
+                {c.rotulo}
+              </option>
+            ))}
+          </select>
+          {beneficios.idsCredito.has(item.id) ? (
+            <p
+              className="flex h-10 items-center justify-end rounded-lg bg-nevoa px-3 text-sm tabular-nums text-grafite"
+              title="Soma do crédito por mês dos benefícios. Ajuste no card de cada benefício."
+            >
+              {brl(item.orcado)}
+            </p>
+          ) : (
+            <ValorOrcado
+              valor={item.orcado}
+              disabled={inativa}
+              onSalvar={(v) => mudarValor(item.id, v)}
+            />
+          )}
+        </div>
+
+        <Andamento item={item} modo={modo} />
+
+        <button
+          type="button"
+          onClick={() => setEditando(item)}
+          aria-label={`Editar ${item.nome}`}
+          className="hidden size-9 items-center justify-center rounded-full text-ardosia transition hover:bg-celeste/25 lg:flex"
+        >
+          <Pencil size={16} />
+        </button>
+      </div>
+    );
+  }
+
+  function secao(s) {
+    const aClassificar = s.chave === "a_classificar";
+    return (
+      <section
+        key={s.chave}
+        className={`rounded-2xl bg-white p-4 shadow-sm md:p-6 ${
+          aClassificar ? "ring-2 ring-latte" : ""
+        }`}
+      >
+        <div className="mb-1 flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="text-lg font-semibold">
+            {s.titulo}{" "}
+            <span className="text-sm font-normal text-muda">
+              ({s.itens.length})
+            </span>
+          </h2>
+          {!aClassificar && (
+            <span className="text-sm tabular-nums text-muda">
+              <span className="font-semibold text-grafite">
+                {brl(s.realizado)}
+              </span>{" "}
+              de {brl(s.orcado)}
+            </span>
+          )}
+        </div>
+        {aClassificar && (
+          <p className="mb-2 text-sm text-muda">
+            Escolha a classificação de cada uma para ela ir para o grupo certo.
+          </p>
+        )}
+        <div
+          className={`hidden border-b border-gray-100 pb-2 text-xs text-muda ${GRADE}`}
+        >
+          <span>Categoria</span>
+          <span>Classificação</span>
+          <span className="text-right">Orçado por mês</span>
+          <span>Realizado</span>
+          <span />
+        </div>
+        <div className="divide-y divide-gray-100">
+          {s.itens.map((item) => linha(item, s.modo))}
+        </div>
+      </section>
+    );
+  }
+
+  return (
+    <div className="mx-auto flex w-full max-w-screen-2xl flex-col gap-6 p-4 md:p-6 lg:p-8 2xl:p-12">
+      <Cabecalho
+        titulo="Orçamento"
+        subtitulo="Planeje o mês e acompanhe se está gastando na medida."
+        session={session}
+        rotuloAcao="Nova categoria"
+        Modal={ModalCategoria}
+        onSalvo={recarregar}
+      >
+        <SeletorMes
+          ano={periodo.ano}
+          mes={periodo.mes}
+          onChange={(ano, mes) => setPeriodo({ ano, mes })}
+        />
+      </Cabecalho>
+
+      {aviso && (
+        <div
+          className={`flex items-start justify-between gap-3 rounded-xl px-4 py-3 text-sm ${
+            aviso.tipo === "erro"
+              ? "bg-erro-fundo text-erro"
+              : "bg-salvia/60 text-grafite"
+          }`}
+        >
+          <span>{aviso.texto}</span>
+          <button
+            type="button"
+            onClick={() => setAviso(null)}
+            aria-label="Fechar aviso"
+          >
+            <X size={16} />
+          </button>
+        </div>
+      )}
+
+      {/* Sobra: mesma conta do Dashboard e de Transações (sobraDoMes).
+          Número principal = antes de investir; abaixo, depois dos aportes. */}
+      <div className="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-4">
+        <Indicador
+          titulo="Entradas"
+          orcado={resumo.entradas.orcado}
+          realizado={resumo.entradas.realizado}
+          corRealizado="text-green-600"
+          esperando={esperando}
+          nota={
+            resumo.temBeneficios
+              ? `inclui ${brl(beneficios.totais.credito)} de benefícios`
+              : null
+          }
+        />
+        <Indicador
+          titulo="Saídas"
+          orcado={resumo.saidas.orcado}
+          realizado={resumo.saidas.realizado}
+          esperando={esperando}
+          corRealizado={
+            resumo.saidas.orcado &&
+            resumo.saidas.realizado > resumo.saidas.orcado
+              ? "text-erro"
+              : "text-grafite"
+          }
+          nota={
+            resumo.temBeneficios
+              ? `${brl(beneficios.totais.usado)} pagos com benefícios`
+              : null
+          }
+        />
+        <Indicador
+          titulo="Investimentos"
+          orcado={resumo.investimentos.orcado}
+          realizado={resumo.investimentos.realizado}
+          esperando={esperando}
+          nota="não é gasto"
+        />
+        <Indicador
+          titulo="Sobra do mês"
+          orcado={resumo.sobra.orcado}
+          realizado={resumo.sobra.realizado}
+          esperando={esperando}
+          corRealizado={
+            resumo.sobra.realizado < 0 ? "text-erro" : "text-green-600"
+          }
+        >
+          <p className="mt-1 border-t border-gray-100 pt-1 text-xs text-muda">
+            Depois dos aportes:{" "}
+            <span
+              className={`font-semibold tabular-nums ${
+                resumo.sobra.depoisRealizado < 0 ? "text-erro" : "text-grafite"
+              }`}
+            >
+              {brl(resumo.sobra.depoisRealizado)}
+            </span>{" "}
+            <span className="whitespace-nowrap">
+              (orçado {brl(resumo.sobra.depoisOrcado)})
+            </span>
+          </p>
+          {resumo.temBeneficios && (
+            <p
+              className="mt-0.5 text-xs text-muda"
+              title="Na conta dá para usar em qualquer coisa. Nos benefícios só vale nas categorias ligadas a eles."
+            >
+              Na conta{" "}
+              <span className="font-semibold tabular-nums text-grafite">
+                {brl(resumo.sobraLivre.realizado)}
+              </span>{" "}
+              · nos benefícios{" "}
+              <span className="font-semibold tabular-nums text-grafite">
+                {brl(resumo.sobraBeneficios.realizado)}
+              </span>
+            </p>
+          )}
+        </Indicador>
+      </div>
+
+      {resumo.semCategoria > 0 && (
+        <p className="-mt-3 text-xs text-muda">
+          {brl(resumo.semCategoria)} em saídas sem categoria entram nas Saídas,
+          mas em nenhum grupo. Dá para categorizar na página Transações.
+        </p>
+      )}
+
+      {beneficios.lista.length > 0 && (
+        <section className="rounded-2xl bg-white p-4 shadow-sm md:p-6">
+          <h2 className="mb-3 flex items-center gap-2 text-lg font-semibold">
+            Benefícios
+            <span
+              title="Cada benefício só paga as categorias ligadas a ele. Se o orçado dessas categorias passar do crédito, a diferença sai da sobra livre."
+              className="text-muda"
+            >
+              <CircleHelp size={16} />
+            </span>
+          </h2>
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+            {beneficios.lista.map((b) => (
+              <CardBeneficio
+                key={b.id}
+                b={b}
+                categorias={categorias}
+                onCredito={(v) => mudarCredito(b.id, v)}
+                onLigar={(categoriaId, ligar) =>
+                  ligar
+                    ? mudarLigacoes(b.id, [categoriaId])
+                    : mudarLigacoes(b.id, [], [categoriaId])
+                }
+                onTrocarEntrada={(atuais, nova) =>
+                  mudarLigacoes(
+                    b.id,
+                    nova && !atuais.includes(nova) ? [nova] : [],
+                    atuais.filter((id) => id !== nova),
+                  )
+                }
+              />
+            ))}
+          </div>
+        </section>
+      )}
+
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-4 text-sm">
+          {qtdPendentes > 0 && (
+            <span className="rounded-full bg-latte px-3 py-1 font-medium text-grafite">
+              {qtdPendentes} categoria(s) a classificar
+            </span>
+          )}
+          {temInativas && (
+            <label className="flex cursor-pointer items-center gap-2 text-grafite">
+              <input
+                type="checkbox"
+                checked={mostrarInativas}
+                onChange={(e) => setMostrarInativas(e.target.checked)}
+                className="size-4 accent-ardosia"
+              />
+              Mostrar desativadas
+            </label>
+          )}
+        </div>
+      </div>
+
+      {!categoriasOk ? (
+        <div className="flex flex-col gap-3">
+          {Array.from({ length: 3 }, (_, i) => (
+            <Esqueleto key={i} className="block h-32 w-full rounded-2xl" />
+          ))}
+        </div>
+      ) : secoes.length === 0 ? (
+        <p className="rounded-2xl bg-white p-6 text-sm text-muda shadow-sm">
+          Nenhuma categoria ainda. Crie a primeira em "Nova categoria".
+        </p>
+      ) : (
+        <div className="flex flex-col gap-6">{secoes.map(secao)}</div>
+      )}
+
+      <ModalCategoria
+        aberto={!!editando}
+        categoria={editando}
+        onFechar={fecharEdicao}
+        onSalvo={recarregar}
+      />
+    </div>
+  );
+};
+
+export default Budget;

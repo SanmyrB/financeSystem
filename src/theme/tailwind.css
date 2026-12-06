@@ -1,0 +1,16 @@
+@import url("https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=Figtree:wght@400;500;600&family=IBM+Plex+Mono&display=swap");
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    @apply bg-nevoa font-sans text-grafite antialiased;
+  }
+  h1,
+  h2,
+  h3 {
+    @apply font-titulo text-ardosia;
+  }
+}

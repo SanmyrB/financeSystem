@@ -1,0 +1,37 @@
+// Validações e mensagens da página Configurações (a página só exibe)
+import { avaliarSenha } from "./passwordStrenght";
+
+export const emailValido = (email) =>
+  /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(email).trim());
+
+// Texto do erro, ou "" se dá para trocar a senha
+export function validarTrocaSenha({ atual, nova, confirmar }) {
+  if (!atual) return "Informe a senha atual.";
+  if (!avaliarSenha(nova).forte)
+    return "A nova senha precisa de 12+ caracteres, maiúscula, minúscula, número e símbolo.";
+  if (nova !== confirmar) return "As senhas não coincidem.";
+  if (nova === atual) return "A nova senha precisa ser diferente da atual.";
+  return "";
+}
+
+// Mensagem amigável para erros do login (Supabase Auth)
+export function mensagemErroPerfil(err) {
+  console.error(err);
+  const codigo = err?.code ?? "";
+  const texto = String(err?.message ?? "");
+  if (codigo === "senha_atual_errada") return "A senha atual está errada.";
+  if (codigo === "same_password")
+    return "A nova senha precisa ser diferente da atual.";
+  if (codigo === "weak_password") return "Essa senha é fraca demais.";
+  if (codigo === "email_exists" || texto.includes("already been registered"))
+    return "Esse e-mail já está em uso em outra conta.";
+  if (codigo === "email_address_invalid") return "Esse e-mail não é válido.";
+  if (
+    codigo === "over_email_send_rate_limit" ||
+    codigo === "over_request_rate_limit"
+  )
+    return "Muitas tentativas seguidas. Espere alguns minutos e tente de novo.";
+  if (codigo === "reauthentication_needed")
+    return "Por segurança, saia e entre de novo antes de trocar a senha.";
+  return "Não foi possível salvar. Tente novamente.";
+}
