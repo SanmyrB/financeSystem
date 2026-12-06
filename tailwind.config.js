@@ -1,20 +1,28 @@
 /** @type {import('tailwindcss').Config} */
+
+// As cores vêm de variáveis CSS (src/theme/tailwind.css): cada uma tem um
+// valor no tema claro e outro no escuro. "bg-ardosia/40" continua valendo.
+const cor = (nome) => `rgb(var(--cor-${nome}) / <alpha-value>)`;
+
 export default {
   content: ["./index.html", "./src/**/*.{js,ts,jsx,tsx}"],
+  // Tema escuro quando o <html> tem a classe "dark" (ver src/utils/tema.js)
+  darkMode: "class",
   theme: {
     extend: {
       colors: {
-        celeste: "#A9C8E0",
-        grafite: "#2B3138",
-        nevoa: "#F2F4F6",
-        ardosia: "#5B7690",
-        latte: "#E7D9C7",
-        salvia: "#C7D5C1",
+        celeste: cor("celeste"),
+        grafite: cor("grafite"),
+        nevoa: cor("nevoa"),
+        ardosia: { DEFAULT: cor("ardosia"), forte: cor("ardosia-forte") },
+        latte: { DEFAULT: cor("latte"), forte: cor("latte-forte") },
+        salvia: cor("salvia"),
         // apoio: não estão na paleta, mas a interface precisa
-        superficie: "#FAFBFC",
-        borda: "#C3CBD3",
-        muda: "#6B757F",
-        erro: { DEFAULT: "#B5473F", fundo: "#F6E3E1" },
+        cartao: cor("cartao"), // fundo dos cartões (branco no claro)
+        superficie: cor("superficie"),
+        borda: cor("borda"),
+        muda: cor("muda"),
+        erro: { DEFAULT: cor("erro"), fundo: cor("erro-fundo") },
       },
       fontFamily: {
         titulo: ['"Bricolage Grotesque"', "system-ui", "sans-serif"],

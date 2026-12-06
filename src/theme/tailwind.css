@@ -4,7 +4,45 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Cores do tema em "R G B" (o Tailwind usa em rgb(... / opacidade)).
+   O claro é a paleta original; o escuro vale quando o <html> tem "dark". */
 @layer base {
+  :root {
+    color-scheme: light;
+    --cor-celeste: 169 200 224; /* #A9C8E0 */
+    --cor-grafite: 43 49 56; /* #2B3138 */
+    --cor-nevoa: 242 244 246; /* #F2F4F6 */
+    --cor-ardosia: 91 118 144; /* #5B7690 */
+    --cor-ardosia-forte: 43 49 56; /* hover do botão principal */
+    --cor-latte: 231 217 199; /* #E7D9C7 */
+    --cor-latte-forte: 220 202 179; /* hover do botão secundário */
+    --cor-salvia: 199 213 193; /* #C7D5C1 */
+    --cor-cartao: 255 255 255;
+    --cor-superficie: 250 251 252; /* #FAFBFC */
+    --cor-borda: 195 203 211; /* #C3CBD3 */
+    --cor-muda: 107 117 127; /* #6B757F */
+    --cor-erro: 181 71 63; /* #B5473F */
+    --cor-erro-fundo: 246 227 225; /* #F6E3E1 */
+  }
+
+  .dark {
+    color-scheme: dark;
+    --cor-celeste: 79 115 148; /* #4F7394 */
+    --cor-grafite: 228 232 236; /* #E4E8EC: texto principal */
+    --cor-nevoa: 20 24 29; /* #14181D: fundo da página */
+    --cor-ardosia: 142 169 195; /* #8EA9C3 */
+    --cor-ardosia-forte: 181 201 220; /* #B5C9DC */
+    --cor-latte: 75 65 54; /* #4B4136 */
+    --cor-latte-forte: 92 80 67; /* #5C5043 */
+    --cor-salvia: 61 75 60; /* #3D4B3C */
+    --cor-cartao: 29 35 41; /* #1D2329 */
+    --cor-superficie: 36 43 51; /* #242B33 */
+    --cor-borda: 74 85 97; /* #4A5561 */
+    --cor-muda: 152 163 174; /* #98A3AE */
+    --cor-erro: 232 133 123; /* #E8857B */
+    --cor-erro-fundo: 61 36 33; /* #3D2421 */
+  }
+
   body {
     @apply bg-nevoa font-sans text-grafite antialiased;
   }

@@ -5,8 +5,16 @@
 // (supabase/primeiro-acesso.sql).
 // ---------------------------------------------------------------------
 import { camposDaClassificacao, paraNumero } from "./orcamento";
+import { CATEGORIA_FATURA, montarImportacao, temFatura } from "./importacao";
 
-export const PASSOS = ["Perfil", "Renda", "Categorias", "Conta", "Revisão"];
+export const PASSOS = [
+  "Perfil",
+  "Renda",
+  "Categorias",
+  "Extrato",
+  "Conta",
+  "Revisão",
+];
 
 // Só o Individual existe por enquanto; os outros aparecem como "em breve"
 export const PERFIS = [
@@ -102,6 +110,10 @@ export const estadoInicial = () => ({
   ),
   categorias: CATEGORIAS_PADRAO.map((c) => ({ ...c, marcada: true })),
   conta: { nome: "Conta corrente", saldo: "" },
+  // Extrato em PDF (opcional): o que utils/extrato.js leu + o nome do
+  // arquivo; escolhas = categoria de cada grupo { grupo: chave | null }
+  extrato: null,
+  escolhas: {},
 });
 
 // Respostas salvas no navegador (aba fechada no meio): completa com o
@@ -115,6 +127,8 @@ export function restaurar(salvo) {
     passo: Math.min(Math.max(Number(salvo.passo) || 0, 0), PASSOS.length - 1),
     beneficios: { ...base.beneficios, ...salvo.beneficios },
     conta: { ...base.conta, ...salvo.conta },
+    extrato: salvo.extrato?.movimentos ? salvo.extrato : null,
+    escolhas: { ...salvo.escolhas },
     categorias: Array.isArray(salvo.categorias)
       ? salvo.categorias
       : base.categorias,
@@ -128,13 +142,19 @@ const invalido = (texto) => Number.isNaN(valor(texto));
 export const beneficiosAtivos = (dados) =>
   BENEFICIOS.filter((b) => dados.beneficios[b.chave]?.ativo);
 
-// Categorias que vão para o banco: as marcadas + "Benefícios" (se houver)
+// Categorias que vão para o banco: as marcadas + "Benefícios" (se houver
+// benefício) + "Fatura do cartão" (se o extrato tiver pagamento de fatura)
 export function categoriasFinais(dados) {
   const marcadas = dados.categorias.filter((c) => c.marcada);
-  return beneficiosAtivos(dados).length
-    ? [...marcadas, CATEGORIA_BENEFICIOS]
-    : marcadas;
+  return [
+    ...marcadas,
+    ...(beneficiosAtivos(dados).length ? [CATEGORIA_BENEFICIOS] : []),
+    ...(temFatura(dados.extrato) ? [CATEGORIA_FATURA] : []),
+  ];
 }
+
+export const chavesEmUso = (dados) =>
+  new Set(categoriasFinais(dados).map((c) => c.chave));
 
 // Siglas dos benefícios que pagam a categoria: "mercado" -> ["VA"]
 export const pagoCom = (dados, chave) =>
@@ -175,7 +195,7 @@ export function validarPasso(passo, dados) {
     return "";
   }
 
-  if (passo === 3) {
+  if (passo === 4) {
     const nome = dados.conta.nome.trim();
     if (!nome) return "Dê um nome para a conta.";
     if (
@@ -184,7 +204,8 @@ export function validarPasso(passo, dados) {
       )
     )
       return "A conta precisa de um nome diferente dos benefícios.";
-    if (invalido(dados.conta.saldo))
+    // Com extrato, o saldo vem dele
+    if (!dados.extrato && invalido(dados.conta.saldo))
       return "Informe o saldo em reais, por exemplo 1.250,00.";
     return "";
   }
@@ -197,10 +218,15 @@ export function montarPayload(dados) {
   const renda = valor(dados.renda);
   const finais = categoriasFinais(dados);
   const chaves = new Set(finais.map((c) => c.chave));
+  const importacao = dados.extrato
+    ? montarImportacao(dados.extrato, dados.escolhas, chaves)
+    : null;
   return {
     conta: {
       nome: dados.conta.nome.trim(),
-      saldo_inicial: valor(dados.conta.saldo) ?? 0,
+      saldo_inicial: importacao
+        ? importacao.saldoInicial
+        : (valor(dados.conta.saldo) ?? 0),
     },
     categorias: finais.map((c) => ({
       chave: c.chave,
@@ -214,6 +240,8 @@ export function montarPayload(dados) {
       paga: chaves.has(b.paga) ? [b.paga] : [],
       entrada: CATEGORIA_BENEFICIOS.chave,
     })),
+    aplicacoes: importacao?.aplicacoes ?? [],
+    lancamentos: importacao?.lancamentos ?? [],
   };
 }
 

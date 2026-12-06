@@ -1,6 +1,6 @@
 const variantes = {
-  primario: "bg-ardosia text-white hover:bg-grafite",
-  secundario: "bg-latte text-grafite hover:bg-[#DCCAB3]",
+  primario: "bg-ardosia text-cartao hover:bg-ardosia-forte",
+  secundario: "bg-latte text-grafite hover:bg-latte-forte",
   fantasma: "bg-transparent text-ardosia hover:bg-celeste/25",
 };
 
