@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { LogOut, User, Users } from "lucide-react";
-import { supabase } from "../services/connectionLogin";
+import { User, Users } from "lucide-react";
 import EscolhaTema from "./EscolhaTema";
 import ModalPerfil from "./ModalPerfil";
 
@@ -22,7 +21,7 @@ function Item({ icone: Icone, children, ...props }) {
 const Divisor = () => <div className="my-1 border-t border-borda/50" />;
 
 // O círculo com a inicial (canto direito de todas as páginas) abre este
-// menu: perfil, Família, tema e sair
+// menu: perfil, Família e tema (Sair fica na barra lateral)
 export default function MenuUsuario({ session }) {
   const [aberto, setAberto] = useState(false);
   const [perfil, setPerfil] = useState(false);
@@ -49,11 +48,6 @@ export default function MenuUsuario({ session }) {
     setAberto(false);
     navigate(rota);
   };
-
-  async function sair() {
-    await supabase.auth.signOut();
-    navigate("/");
-  }
 
   return (
     <div ref={caixa} className="relative">
@@ -92,10 +86,6 @@ export default function MenuUsuario({ session }) {
             <p className="mb-2 text-xs text-muda">Tema</p>
             <EscolhaTema compacto />
           </div>
-          <Divisor />
-          <Item icone={LogOut} onClick={sair}>
-            Sair
-          </Item>
         </div>
       )}
 
