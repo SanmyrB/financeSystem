@@ -5,7 +5,8 @@ import Button from "../components/button";
 import { avaliarSenha } from "../utils/passwordStrenght";
 import { useNavigate } from "react-router-dom";
 
-const NewPassword = () => {
+// onSenhaAlterada: libera o app da trava de recuperação (ver App.jsx)
+const NewPassword = ({ onSenhaAlterada }) => {
   const [formData, setFormData] = useState({
     password: "",
     confirmPassword: "",
@@ -31,7 +32,14 @@ const NewPassword = () => {
       alert("Não foi possível alterar a senha. O link pode ter expirado.");
       return;
     }
+    onSenhaAlterada?.();
     alert("Senha alterada!");
+    await supabase.auth.signOut();
+    navigate("/");
+  }
+
+  // A sessão aberta pelo link só serve para trocar a senha: quem desiste sai
+  async function handleVoltar() {
     await supabase.auth.signOut();
     navigate("/");
   }
@@ -71,9 +79,13 @@ const NewPassword = () => {
           <Button type="submit" carregando={enviando}>
             Redefinir Senha
           </Button>
-          <a href="/" className="my-2 text-sm text-ardosia hover:underline">
+          <button
+            type="button"
+            onClick={handleVoltar}
+            className="my-2 text-left text-sm text-ardosia hover:underline"
+          >
             Voltar para o login
-          </a>
+          </button>
         </form>
       </div>
     </div>

@@ -14,21 +14,39 @@ import {
   Convite,
 } from "./pages";
 import { Routes, Route, Navigate } from "react-router-dom";
-import { supabase } from "./services/connectionLogin";
+import {
+  supabase,
+  veioDoLinkDeRecuperacao,
+} from "./services/connectionLogin";
 import { buscarConfiguracao } from "./services/primeiroAcesso";
 import Carregando from "./components/Carregando";
 
+// Quem abre o link de "Esqueceu a senha?" já recebe uma sessão (o link
+// funciona como um login de uso único), mas ela só serve para cadastrar a
+// senha nova. Guarda de quem é essa sessão no localStorage, junto da própria
+// sessão, para a trava continuar valendo se a página for recarregada.
+const CHAVE_RECUPERACAO = "recuperacao_senha";
+
+function guardarRecuperacao(usuarioId) {
+  if (usuarioId) localStorage.setItem(CHAVE_RECUPERACAO, usuarioId);
+  else localStorage.removeItem(CHAVE_RECUPERACAO);
+  return usuarioId;
+}
+
 // configurado: null = ainda verificando | false = falta a configuração inicial
-function RotaPrivada({ session, configurado, children }) {
+// recuperando: sessão aberta pelo link de redefinição, ainda sem senha nova
+function RotaPrivada({ session, recuperando, configurado, children }) {
   if (!session) return <Navigate to="/" replace />;
+  if (recuperando) return <Navigate to="/new-password" replace />;
   if (configurado == null) return <Carregando telaCheia />;
   if (!configurado) return <Navigate to="/primeiro-acesso" replace />;
   return children;
 }
 
 // A configuração inicial só abre para quem entrou e ainda não configurou
-function RotaPrimeiroAcesso({ session, configurado, children }) {
+function RotaPrimeiroAcesso({ session, recuperando, configurado, children }) {
   if (!session) return <Navigate to="/" replace />;
+  if (recuperando) return <Navigate to="/new-password" replace />;
   if (configurado == null) return <Carregando telaCheia />;
   if (configurado) return <Navigate to="/home" replace />;
   return children;
@@ -41,14 +59,28 @@ const App = () => {
   const [config, setConfig] = useState({ usuario: null, configurado: null });
   const usuarioId = session?.user?.id ?? null;
   const configurado = config.usuario === usuarioId ? config.configurado : null;
+  // Id do usuário cuja sessão veio do link de redefinição de senha
+  const [recuperacao, setRecuperacao] = useState(() =>
+    localStorage.getItem(CHAVE_RECUPERACAO),
+  );
+  const recuperando = usuarioId != null && recuperacao === usuarioId;
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
+      // Acabou de chegar pelo link: a sessão recém-criada é a de recuperação.
+      // Marca antes da primeira tela, para nenhuma página interna abrir.
+      if (data.session && veioDoLinkDeRecuperacao) {
+        setRecuperacao(guardarRecuperacao(data.session.user.id));
+      }
       setSession(data.session);
       setCarregando(false);
     });
 
-    const { data } = supabase.auth.onAuthStateChange((_evento, novaSessao) => {
+    const { data } = supabase.auth.onAuthStateChange((evento, novaSessao) => {
+      if (evento === "PASSWORD_RECOVERY" && novaSessao) {
+        setRecuperacao(guardarRecuperacao(novaSessao.user.id));
+      }
+      if (evento === "SIGNED_OUT") setRecuperacao(guardarRecuperacao(null));
       setSession(novaSessao);
     });
 
@@ -77,21 +109,44 @@ const App = () => {
       <Routes>
         <Route
           path="/"
-          element={session ? <Navigate to="/home" replace /> : <AuthPage />}
+          element={
+            session ? (
+              <Navigate to={recuperando ? "/new-password" : "/home"} replace />
+            ) : (
+              <AuthPage />
+            )
+          }
         />
         <Route path="/reset-password" element={<ResetPassword />} />
-        <Route path="/new-password" element={<NewPassword />} />
+        <Route
+          path="/new-password"
+          element={
+            <NewPassword
+              onSenhaAlterada={() => setRecuperacao(guardarRecuperacao(null))}
+            />
+          }
+        />
 
         {/* Convite para a Família: funciona antes e depois do login */}
         <Route
           path="/convite/:codigo"
-          element={<Convite session={session} configurado={configurado} />}
+          element={
+            recuperando ? (
+              <Navigate to="/new-password" replace />
+            ) : (
+              <Convite session={session} configurado={configurado} />
+            )
+          }
         />
 
         <Route
           path="/primeiro-acesso"
           element={
-            <RotaPrimeiroAcesso session={session} configurado={configurado}>
+            <RotaPrimeiroAcesso
+              session={session}
+              recuperando={recuperando}
+              configurado={configurado}
+            >
               <PrimeiroAcesso
                 session={session}
                 onConcluido={() =>
@@ -105,7 +160,11 @@ const App = () => {
         <Route
           path="/home"
           element={
-            <RotaPrivada session={session} configurado={configurado}>
+            <RotaPrivada
+              session={session}
+              recuperando={recuperando}
+              configurado={configurado}
+            >
               <HomePage session={session} />
             </RotaPrivada>
           }
