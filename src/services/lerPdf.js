@@ -17,13 +17,17 @@ export async function lerExtratoPdf(arquivo) {
   ]);
   pdfjs.GlobalWorkerOptions.workerSrc = worker.default;
 
+  // No pdf.js 6 quem libera a memória é a tarefa de carregamento
+  // (o documento não tem mais destroy())
+  const tarefa = pdfjs.getDocument({
+    data: new Uint8Array(await arquivo.arrayBuffer()),
+    isEvalSupported: false,
+  });
   let doc;
   try {
-    doc = await pdfjs.getDocument({
-      data: new Uint8Array(await arquivo.arrayBuffer()),
-      isEvalSupported: false,
-    }).promise;
+    doc = await tarefa.promise;
   } catch (err) {
+    tarefa.destroy();
     if (err?.name === "PasswordException")
       throw new Error(
         "Este PDF tem senha. Baixe o extrato sem senha no app do banco.",
@@ -41,6 +45,6 @@ export async function lerExtratoPdf(arquivo) {
     }
     return { ...lerExtrato(paginas), arquivo: arquivo.name };
   } finally {
-    doc.destroy();
+    tarefa.destroy();
   }
 }

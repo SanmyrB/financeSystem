@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { supabase } from "../services/connectionLogin";
 import Button from "./button";
+import SeletorEspaco from "./SeletorEspaco";
 import {
   LayoutDashboard,
   Wallet,
@@ -60,7 +61,7 @@ function Secao({ titulo, itens, onNavegar }) {
   );
 }
 
-export default function Sidebar() {
+export default function Sidebar({ espacos }) {
   const [aberto, setAberto] = useState(false);
   const onFechar = useCallback(() => setAberto(false), []);
   const navigate = useNavigate();
@@ -114,9 +115,9 @@ export default function Sidebar() {
         <div className="mb-8 flex items-center justify-between gap-2 px-2">
           <div className="flex items-center gap-2">
             <span className="flex size-8 items-center justify-center rounded-full bg-ardosia font-bold text-cartao">
-              F
+              A
             </span>
-            <span className="text-lg font-bold text-ardosia">Finanças</span>
+            <span className="text-lg font-bold text-ardosia">A Par</span>
           </div>
           <button
             type="button"
@@ -129,6 +130,7 @@ export default function Sidebar() {
         </div>
 
         <div className="flex-1 overflow-y-auto">
+          {espacos && <SeletorEspaco espacos={espacos} />}
           <Secao
             titulo="Menu principal"
             itens={menuPrincipal}
@@ -146,7 +148,7 @@ export default function Sidebar() {
             Sair
           </Button>
           <p className="mt-4 px-2 text-xs text-muda">
-            © Sistema Financeiro 2026
+            © A Par 2026
           </p>
         </div>
       </aside>

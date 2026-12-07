@@ -1,6 +1,7 @@
 import { useCallback, useState } from "react";
 import { Plus } from "lucide-react";
 import Button from "./button";
+import MenuUsuario from "./MenuUsuario";
 
 export default function Cabecalho({
   titulo,
@@ -37,9 +38,7 @@ export default function Cabecalho({
               {rotuloAcao}
             </Button>
           )}
-          <div className="flex size-11 shrink-0 items-center justify-center rounded-full bg-cartao font-semibold uppercase text-ardosia ring-4 ring-ardosia">
-            {nome[0]}
-          </div>
+          <MenuUsuario session={session} />
         </div>
       </header>
 

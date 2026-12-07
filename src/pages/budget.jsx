@@ -5,6 +5,7 @@ import {
   Lock,
   Pencil,
   Settings2,
+  Tags,
   X,
 } from "lucide-react";
 import { Link } from "react-router-dom";
@@ -12,6 +13,8 @@ import Cabecalho from "../components/Cabecalho";
 import Esqueleto from "../components/Esqueleto";
 import SeletorMes from "../components/selectMonth";
 import ModalCategoria from "../components/ModalCategoria";
+import JanelaCategorias from "../components/JanelaCategorias";
+import Button from "../components/button";
 import {
   atualizarCategoria,
   buscarCategorias,
@@ -411,6 +414,8 @@ const Budget = ({ session }) => {
     !(carregado ?? "").startsWith(`${periodo.ano}-${periodo.mes}-`);
   const recarregar = useCallback(() => setVersao((v) => v + 1), []);
   const fecharEdicao = useCallback(() => setEditando(null), []);
+  const [verCategorias, setVerCategorias] = useState(false);
+  const fecharCategorias = useCallback(() => setVerCategorias(false), []);
   const avisarErro = (err) =>
     setAviso({ tipo: "erro", texto: mensagemDeErro(err) });
 
@@ -732,15 +737,21 @@ const Budget = ({ session }) => {
         titulo="Orçamento"
         subtitulo="Planeje o mês e acompanhe se está gastando na medida."
         session={session}
-        rotuloAcao="Nova categoria"
-        Modal={ModalCategoria}
-        onSalvo={recarregar}
       >
         <SeletorMes
           ano={periodo.ano}
           mes={periodo.mes}
           onChange={(ano, mes) => setPeriodo({ ano, mes })}
         />
+        <Button
+          type="button"
+          variante="secundario"
+          onClick={() => setVerCategorias(true)}
+          icon={<Tags size={18} />}
+          className="!w-auto"
+        >
+          Categorias
+        </Button>
       </Cabecalho>
 
       {aviso && (
@@ -913,11 +924,17 @@ const Budget = ({ session }) => {
         </div>
       ) : secoes.length === 0 ? (
         <p className="rounded-2xl bg-cartao p-6 text-sm text-muda shadow-sm">
-          Nenhuma categoria ainda. Crie a primeira em "Nova categoria".
+          Nenhuma categoria ainda. Crie a primeira em "Categorias".
         </p>
       ) : (
         <div className="flex flex-col gap-6">{secoes.map(secao)}</div>
       )}
+
+      <JanelaCategorias
+        aberto={verCategorias}
+        onFechar={fecharCategorias}
+        onMudou={recarregar}
+      />
 
       <ModalCategoria
         aberto={!!editando}

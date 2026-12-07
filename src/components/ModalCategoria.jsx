@@ -161,7 +161,7 @@ export default function ModalCategoria({
             <span>
               Categoria privada
               <span className="block text-xs text-muda">
-                Os lançamentos dela ficam privados. No modo casal, só você vê.
+                Os lançamentos dela ficam privados. Na Família, só você vê.
               </span>
             </span>
           </label>

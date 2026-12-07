@@ -18,7 +18,7 @@ function CartaoVisual({ cartao, cor, onEditar }) {
       <span className="pointer-events-none absolute -right-16 -top-10 size-56 rounded-full bg-white/10" />
 
       <div className="relative flex items-start justify-between">
-        <span className="text-sm text-white/80">Finanças</span>
+        <span className="text-sm text-white/80">A Par</span>
         <span className="text-sm font-semibold">Crédito</span>
       </div>
 

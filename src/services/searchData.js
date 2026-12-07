@@ -1,6 +1,7 @@
 import { supabase } from "../services/connectionLogin";
 import { saldosDasCarteiras } from "../utils/carteira";
 import { hojeISO } from "../utils/cartao";
+import { espacoAtivo } from "./espacoAtivo";
 
 const realeases = "lancamentos";
 
@@ -10,6 +11,7 @@ export async function buscarLancamentos(inicio, fim) {
     .select(
       "id, data, descricao, tipo, valor, forma_pagamento, categoria_id, carteira_id, cartao_id, parcela, categorias(nome, grupo)",
     )
+    .eq("espaco_id", await espacoAtivo())
     .gte("data", inicio)
     .lt("data", fim)
     .order("data", { ascending: false })
@@ -19,14 +21,8 @@ export async function buscarLancamentos(inicio, fim) {
   return data;
 }
 
-async function meuEspaco() {
-  const { data, error } = await supabase.rpc("meu_espaco_individual");
-  if (error) throw error;
-  return data;
-}
-
 export async function criarLancamento(lancamento) {
-  const espaco_id = await meuEspaco();
+  const espaco_id = await espacoAtivo();
   const { data, error } = await supabase
     .from(realeases)
     .insert({ ...lancamento, espaco_id })
@@ -51,7 +47,7 @@ function somarMeses(data, n) {
 // uma por mês a partir da data da compra. Os centavos que sobram da
 // divisão vão na 1ª parcela (ex.: 100 em 3x = 33,34 + 33,33 + 33,33).
 export async function criarCompraParcelada({ valorTotal, parcelas, ...base }) {
-  const espaco_id = await meuEspaco();
+  const espaco_id = await espacoAtivo();
   const { data: compra, error } = await supabase
     .from("compras_parceladas")
     .insert({
@@ -89,6 +85,7 @@ export async function buscarCategoriasAtivas() {
   const { data, error } = await supabase
     .from("categorias")
     .select("id, nome, tipo")
+    .eq("espaco_id", await espacoAtivo())
     .eq("ativa", true)
     .order("nome");
   if (error) throw error;
@@ -112,16 +109,19 @@ export async function excluirLancamento(id) {
 }
 
 export async function buscarLimitesDeData() {
+  const espaco = await espacoAtivo();
   const [primeiro, ultimo] = await Promise.all([
     supabase
       .from(realeases)
       .select("data")
+      .eq("espaco_id", espaco)
       .order("data", { ascending: true })
       .limit(1)
       .maybeSingle(),
     supabase
       .from(realeases)
       .select("data")
+      .eq("espaco_id", espaco)
       .order("data", { ascending: false })
       .limit(1)
       .maybeSingle(),
@@ -136,15 +136,18 @@ export async function buscarLimitesDeData() {
 // pagamentos de fatura; compras no crédito não mexem na carteira.
 export async function buscarSaldoAte(fim) {
   const hoje = hojeISO();
+  const espaco = await espacoAtivo();
   const [carteiras, movimentos] = await Promise.all([
     supabase
       .from("carteiras")
       .select("id, nome, tipo, saldo_inicial")
+      .eq("espaco_id", espaco)
       .eq("ativa", true)
       .order("nome"),
     supabase
       .from(realeases)
       .select("data, tipo, valor, carteira_id, carteira_destino_id")
+      .eq("espaco_id", espaco)
       .neq("forma_pagamento", "credito")
       .lt("data", fim)
       .lte("data", hoje)
@@ -168,6 +171,7 @@ export async function buscarGastosEntre(inicio, fim) {
   const { data, error } = await supabase
     .from(realeases)
     .select("data, tipo, valor, categorias(grupo)")
+    .eq("espaco_id", await espacoAtivo())
     .eq("tipo", "saida")
     .gte("data", inicio)
     .lt("data", fim)
@@ -186,6 +190,7 @@ export async function buscarTransacoes(inicio, fim) {
     .select(
       "id, data, descricao, tipo, valor, forma_pagamento, categoria_id, carteira_id, carteira_destino_id, cartao_id, compra_parcelada_id, parcela, categorias(nome, grupo), compras_parceladas(total_parcelas)",
     )
+    .eq("espaco_id", await espacoAtivo())
     .gte("data", inicio)
     .lt("data", fim)
     .order("data", { ascending: false })
@@ -198,9 +203,18 @@ export async function buscarTransacoes(inicio, fim) {
 // Todas as carteiras e cartões, inclusive os desativados: a tabela precisa
 // do nome de contas antigas; na edição só as ativas aparecem para escolher
 export async function buscarContas() {
+  const espaco = await espacoAtivo();
   const [carteiras, cartoes] = await Promise.all([
-    supabase.from("carteiras").select("id, nome, ativa").order("nome"),
-    supabase.from("cartoes").select("id, nome, ativo").order("nome"),
+    supabase
+      .from("carteiras")
+      .select("id, nome, ativa")
+      .eq("espaco_id", espaco)
+      .order("nome"),
+    supabase
+      .from("cartoes")
+      .select("id, nome, ativo")
+      .eq("espaco_id", espaco)
+      .order("nome"),
   ]);
   if (carteiras.error) throw carteiras.error;
   if (cartoes.error) throw cartoes.error;

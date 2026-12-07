@@ -4,13 +4,10 @@ import {
   janelaMesesFechados,
   montarPagina,
 } from "../utils/investimentos";
+import { espacoAtivo } from "./espacoAtivo";
 
-// Espaço individual do usuário logado
-async function meuEspaco() {
-  const { data, error } = await supabase.rpc("meu_espaco_individual");
-  if (error) throw error;
-  return data;
-}
+// Tudo aqui é do espaço em uso
+const meuEspaco = espacoAtivo;
 
 const CAMPOS_APLICACAO =
   "id, nome, classe, codigo, instituicao, rentabilidade, liquidez, vencimento, ativa";
@@ -22,6 +19,7 @@ export async function buscarAplicacoes() {
   const { data, error } = await supabase
     .from("aplicacoes")
     .select(CAMPOS_APLICACAO)
+    .eq("espaco_id", await meuEspaco())
     .order("nome");
   if (error) throw error;
   return data;
@@ -31,6 +29,7 @@ export async function buscarMetas() {
   const { data, error } = await supabase
     .from("metas")
     .select(CAMPOS_META)
+    .eq("espaco_id", await meuEspaco())
     .order("nome");
   if (error) throw error;
   return data;
@@ -43,6 +42,7 @@ export async function buscarMovimentosInvestimento() {
     .select(
       "id, data, descricao, tipo, valor, quantidade, aplicacao_id, meta_id, carteira_id, criado_em",
     )
+    .eq("espaco_id", await meuEspaco())
     .not("aplicacao_id", "is", null)
     .order("data")
     .range(0, 49999);
@@ -54,6 +54,7 @@ export async function buscarAtualizacoes() {
   const { data, error } = await supabase
     .from("aplicacao_atualizacoes")
     .select("id, aplicacao_id, data, saldo, preco, criado_em")
+    .eq("espaco_id", await meuEspaco())
     .order("data")
     .range(0, 49999);
   if (error) throw error;
@@ -66,6 +67,7 @@ export async function buscarGastosReserva(inicio, fim) {
   const { data, error } = await supabase
     .from("lancamentos")
     .select("data, valor, categorias(grupo)")
+    .eq("espaco_id", await meuEspaco())
     .eq("tipo", "saida")
     .gte("data", inicio)
     .lt("data", fim)
@@ -79,6 +81,7 @@ export async function buscarCarteirasDeConta() {
   const { data, error } = await supabase
     .from("carteiras")
     .select("id, nome, tipo")
+    .eq("espaco_id", await meuEspaco())
     .eq("ativa", true)
     .in("tipo", ["conta_corrente", "dinheiro"])
     .order("nome");

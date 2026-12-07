@@ -1,4 +1,5 @@
 import { supabase } from "./connectionLogin";
+import { espacoAtivo } from "./espacoAtivo";
 
 export async function buscarCartoes() {
   const { data, error } = await supabase
@@ -6,6 +7,7 @@ export async function buscarCartoes() {
     .select(
       "id, nome, dia_fechamento, dia_vencimento, limite, ativo, carteira_pagamento_id",
     )
+    .eq("espaco_id", await espacoAtivo())
     .eq("ativo", true)
     .order("nome");
   if (error) throw error;
@@ -19,6 +21,7 @@ export async function buscarComprasNoCredito(desde) {
     .select(
       "id, data, valor, cartao_id, descricao, parcela, categorias(nome), compras_parceladas(total_parcelas)",
     )
+    .eq("espaco_id", await espacoAtivo())
     .eq("forma_pagamento", "credito")
     .eq("tipo", "saida")
     .not("cartao_id", "is", null)
@@ -45,6 +48,7 @@ export async function buscarCarteiras() {
   const { data, error } = await supabase
     .from("carteiras")
     .select("id, nome, tipo, saldo_inicial")
+    .eq("espaco_id", await espacoAtivo())
     .eq("ativa", true)
     .order("nome");
   if (error) throw error;
@@ -52,11 +56,8 @@ export async function buscarCarteiras() {
 }
 
 export async function criarCartao(cartao) {
-  // O cartão pertence ao seu espaço individual
-  const { data: espaco_id, error: erroEspaco } = await supabase.rpc(
-    "meu_espaco_individual",
-  );
-  if (erroEspaco) throw erroEspaco;
+  // O cartão pertence ao espaço em uso
+  const espaco_id = await espacoAtivo();
 
   const { data, error } = await supabase
     .from("cartoes")
@@ -72,6 +73,7 @@ export async function buscarFaturasPagas(desde) {
   const { data, error } = await supabase
     .from("faturas_pagas")
     .select("id, cartao_id, vencimento, valor, pago_em, carteira_id")
+    .eq("espaco_id", await espacoAtivo())
     .gte("vencimento", desde);
   if (error) throw error;
   return data;
@@ -102,6 +104,7 @@ export async function buscarMovimentosDasCarteiras(ate) {
   const { data, error } = await supabase
     .from("lancamentos")
     .select("data, tipo, valor, carteira_id, carteira_destino_id")
+    .eq("espaco_id", await espacoAtivo())
     .neq("forma_pagamento", "credito")
     .lte("data", ate)
     .range(0, 49999);
@@ -111,11 +114,8 @@ export async function buscarMovimentosDasCarteiras(ate) {
 
 // ---------- Carteiras: criar, editar, desativar ----------
 export async function criarCarteira(carteira) {
-  // A carteira pertence ao seu espaço individual
-  const { data: espaco_id, error: erroEspaco } = await supabase.rpc(
-    "meu_espaco_individual",
-  );
-  if (erroEspaco) throw erroEspaco;
+  // A carteira pertence ao espaço em uso
+  const espaco_id = await espacoAtivo();
 
   const { data, error } = await supabase
     .from("carteiras")

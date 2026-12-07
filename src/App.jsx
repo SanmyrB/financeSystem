@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, Suspense } from "react";
 import {
   HomePage,
   AuthPage,
@@ -11,15 +11,17 @@ import {
   Investments,
   SettingsPage,
   PrimeiroAcesso,
+  Convite,
 } from "./pages";
 import { Routes, Route, Navigate } from "react-router-dom";
 import { supabase } from "./services/connectionLogin";
 import { buscarConfiguracao } from "./services/primeiroAcesso";
+import Carregando from "./components/Carregando";
 
 // configurado: null = ainda verificando | false = falta a configuração inicial
 function RotaPrivada({ session, configurado, children }) {
   if (!session) return <Navigate to="/" replace />;
-  if (configurado == null) return <p>Carregando...</p>;
+  if (configurado == null) return <Carregando telaCheia />;
   if (!configurado) return <Navigate to="/primeiro-acesso" replace />;
   return children;
 }
@@ -27,7 +29,7 @@ function RotaPrivada({ session, configurado, children }) {
 // A configuração inicial só abre para quem entrou e ainda não configurou
 function RotaPrimeiroAcesso({ session, configurado, children }) {
   if (!session) return <Navigate to="/" replace />;
-  if (configurado == null) return <p>Carregando...</p>;
+  if (configurado == null) return <Carregando telaCheia />;
   if (configurado) return <Navigate to="/home" replace />;
   return children;
 }
@@ -68,10 +70,10 @@ const App = () => {
     };
   }, [usuarioId]);
 
-  if (carregando) return <p>Carregando...</p>;
+  if (carregando) return <Carregando telaCheia />;
 
   return (
-    <div>
+    <Suspense fallback={<Carregando telaCheia />}>
       <Routes>
         <Route
           path="/"
@@ -79,6 +81,12 @@ const App = () => {
         />
         <Route path="/reset-password" element={<ResetPassword />} />
         <Route path="/new-password" element={<NewPassword />} />
+
+        {/* Convite para a Família: funciona antes e depois do login */}
+        <Route
+          path="/convite/:codigo"
+          element={<Convite session={session} configurado={configurado} />}
+        />
 
         <Route
           path="/primeiro-acesso"
@@ -125,7 +133,7 @@ const App = () => {
 
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
-    </div>
+    </Suspense>
   );
 };
 

@@ -15,13 +15,43 @@ const DESCRICOES = {
 };
 
 // Seção "Aparência" de Configurações. A escolha vale para este navegador.
-export default function EscolhaTema() {
+// compacto: três botões lado a lado (menu da conta)
+export default function EscolhaTema({ compacto = false }) {
   const [tema, setTema] = useState(lerTema);
 
   function escolher(valor) {
     setTema(valor);
     salvarTema(valor);
   }
+
+  if (compacto)
+    return (
+      <div
+        role="radiogroup"
+        aria-label="Tema"
+        className="grid grid-cols-3 gap-1 rounded-xl bg-nevoa p-1"
+      >
+        {TEMAS.map((t) => {
+          const marcado = tema === t.valor;
+          return (
+            <button
+              key={t.valor}
+              type="button"
+              role="radio"
+              aria-checked={marcado}
+              onClick={() => escolher(t.valor)}
+              title={t.rotulo}
+              className={`flex flex-col items-center gap-0.5 rounded-lg px-1 py-1.5 text-xs transition
+                focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-celeste/60
+                ${marcado ? "bg-cartao font-semibold text-ardosia shadow-sm" : "text-muda hover:text-ardosia"}`}
+            >
+              {ICONES[t.valor]}
+              {t.valor === "sistema" ? "Navegador" : t.rotulo}
+            </button>
+          );
+        })}
+      </div>
+    );
 
   return (
     <fieldset>

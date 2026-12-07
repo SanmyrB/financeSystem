@@ -1,16 +1,23 @@
+import { lazy } from "react";
+// A casca do app e a tela de login vêm no arquivo principal (são as
+// primeiras telas). As outras páginas são baixadas só quando alguém as
+// abre: assim o login não espera pelos gráficos do Dashboard, por exemplo.
 import HomePage from "./home";
 import AuthPage from "./authPage";
-import ResetPassword from "./resetPassword";
-import NewPassword from "./newPassword";
-import DashboardPage from "./dashboard";
-import Wallet from "./wallet";
-import Transactions from "./transactions";
-import Budget from "./budget";
-import Investments from "./investments";
-import SettingsPage from "./Settings";
-import PrimeiroAcesso from "./primeiroAcesso";
+
+const ResetPassword = lazy(() => import("./resetPassword"));
+const NewPassword = lazy(() => import("./newPassword"));
+const DashboardPage = lazy(() => import("./dashboard"));
+const Wallet = lazy(() => import("./wallet"));
+const Transactions = lazy(() => import("./transactions"));
+const Budget = lazy(() => import("./budget"));
+const Investments = lazy(() => import("./investments"));
+const SettingsPage = lazy(() => import("./Settings"));
+const PrimeiroAcesso = lazy(() => import("./primeiroAcesso"));
+const Convite = lazy(() => import("./convite"));
 
 export {
+  Convite,
   PrimeiroAcesso,
   HomePage,
   AuthPage,

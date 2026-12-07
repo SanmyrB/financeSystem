@@ -1,4 +1,6 @@
-# Projeto de Sistema Financeiro
+# A Par
+
+**Fique a par.** Finanças pessoais e do casal, com transparência e organização.
 
 A ideia deste projeto é desenvolver um sistema de gestão financeira pessoal, que traga transparência e organização.
 

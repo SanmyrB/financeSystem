@@ -1,17 +1,15 @@
 import { supabase } from "../services/connectionLogin";
+import { espacoAtivo } from "./espacoAtivo";
 
-// Espaço individual do usuário logado (toda categoria e orçamento é de um espaço)
-async function meuEspaco() {
-  const { data, error } = await supabase.rpc("meu_espaco_individual");
-  if (error) throw error;
-  return data;
-}
+// Toda categoria e orçamento é de um espaço: o que está em uso
+const meuEspaco = espacoAtivo;
 
 // ---------- Categorias ----------
 export async function buscarCategorias() {
   const { data, error } = await supabase
     .from("categorias")
     .select("id, nome, tipo, grupo, ativa, privada, valor_orcado")
+    .eq("espaco_id", await meuEspaco())
     .order("nome");
   if (error) throw error;
   return data;
@@ -52,6 +50,7 @@ export async function buscarRealizado(inicio, fim) {
   const { data, error } = await supabase
     .from("lancamentos")
     .select("categoria_id, carteira_id, tipo, valor, meta_id")
+    .eq("espaco_id", await meuEspaco())
     .in("tipo", ["entrada", "saida", "aporte"])
     .gte("data", inicio)
     .lt("data", fim)
@@ -67,6 +66,7 @@ export async function buscarHistorico(inicio, fim) {
   const { data, error } = await supabase
     .from("lancamentos")
     .select("categoria_id, tipo, valor, data")
+    .eq("espaco_id", await meuEspaco())
     .in("tipo", ["entrada", "saida"])
     .gte("data", inicio)
     .lt("data", fim)
@@ -113,6 +113,7 @@ export async function buscarBeneficios() {
   const { data, error } = await supabase
     .from("carteiras")
     .select("id, nome, credito_mensal")
+    .eq("espaco_id", await meuEspaco())
     .eq("tipo", "beneficio")
     .eq("ativa", true)
     .order("nome");
@@ -124,7 +125,8 @@ export async function buscarBeneficios() {
 export async function buscarLigacoesBeneficios() {
   const { data, error } = await supabase
     .from("carteira_categorias")
-    .select("carteira_id, categoria_id");
+    .select("carteira_id, categoria_id")
+    .eq("espaco_id", await meuEspaco());
   if (error) throw error;
   return data;
 }

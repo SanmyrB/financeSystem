@@ -1,12 +1,56 @@
-import { Outlet } from "react-router-dom";
+import { Suspense, useEffect, useState } from "react";
+import { Outlet, useNavigate } from "react-router-dom";
+import { Users } from "lucide-react";
 import Aside from "../components/sideBar";
+import Carregando from "../components/Carregando";
+import useEspacos from "../hooks/useEspacos";
+import { lerConvitePendente } from "../services/familia";
 
 const HomePage = ({ session }) => {
+  const espacos = useEspacos();
+  const navigate = useNavigate();
+  // Muda a cada troca de espaço: a página aberta é montada de novo e
+  // busca os dados do espaço escolhido
+  const [versao, setVersao] = useState(0);
+
+  useEffect(() => {
+    const trocou = () => setVersao((v) => v + 1);
+    window.addEventListener("espaco-ativo", trocou);
+    return () => window.removeEventListener("espaco-ativo", trocou);
+  }, []);
+
+  // Abriu um convite antes de entrar na conta: volta para ele
+  useEffect(() => {
+    const codigo = lerConvitePendente();
+    if (codigo) navigate(`/convite/${codigo}`, { replace: true });
+  }, [navigate]);
+
   return (
     <div className="flex min-h-screen">
-      <Aside session={session} />
+      <Aside session={session} espacos={espacos} />
       <main className="flex-1 overflow-y-auto bg-nevoa">
-        <Outlet />
+        {/* No celular a barra lateral fica escondida: avisa que é a Família */}
+        {espacos.naFamilia && (
+          <div className="flex items-center justify-between gap-3 bg-celeste/25 px-4 py-2 text-sm text-ardosia lg:hidden">
+            <span className="flex min-w-0 items-center gap-2">
+              <Users size={16} className="shrink-0" aria-hidden />
+              <span className="truncate">
+                Finanças da <strong>{espacos.familia.nome}</strong>
+              </span>
+            </span>
+            <button
+              type="button"
+              onClick={() => espacos.escolher(espacos.individual)}
+              className="shrink-0 font-semibold underline underline-offset-2"
+            >
+              Ver as minhas
+            </button>
+          </div>
+        )}
+        {/* A barra lateral fica na tela enquanto a página é baixada */}
+        <Suspense key={versao} fallback={<Carregando />}>
+          <Outlet />
+        </Suspense>
       </main>
     </div>
   );
