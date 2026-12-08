@@ -115,6 +115,7 @@ export default function SecaoFamilia({ embutida = false }) {
 
   return (
     <section
+      data-tour="familia"
       className={
         embutida
           ? "flex flex-col gap-4"

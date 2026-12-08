@@ -13,6 +13,7 @@ import {
   DiagramSankey,
   HandCoins,
   Landmark,
+  CircleHelp,
 } from "lucide-react";
 
 const menuPrincipal = [
@@ -23,7 +24,8 @@ const menuPrincipal = [
   { to: "investimentos", label: "Economia e Investimentos", icon: Landmark },
 ];
 
-// Ajuda saiu do menu (não há página ainda)
+// Ajuda saiu do menu (não há página ainda); no lugar dela, "Ver tutorial"
+// abre o tutorial da página aberta
 const menuOutros = [
   { to: "configuracoes", label: "Configurações", icon: Settings },
 ];
@@ -48,14 +50,16 @@ function Item({ to, label, icon: Icon, onNavegar }) {
   );
 }
 
-function Secao({ titulo, itens, onNavegar }) {
+// tour: marca usada pelo tutorial para destacar a seção
+function Secao({ titulo, itens, onNavegar, tour, children }) {
   return (
-    <div className="mb-6">
+    <div className="mb-6" data-tour={tour}>
       <p className="mb-2 px-4 text-xs text-muda">{titulo}</p>
       <nav className="flex flex-col gap-1">
         {itens.map((item) => (
           <Item key={item.to} {...item} onNavegar={onNavegar} />
         ))}
+        {children}
       </nav>
     </div>
   );
@@ -92,6 +96,7 @@ export default function Sidebar({ espacos }) {
         onClick={() => setAberto(true)}
         aria-label="Abrir menu"
         aria-expanded={aberto}
+        data-tour="menu-celular"
         className={`fixed bottom-4 left-4 z-30 flex size-12 items-center justify-center rounded-full
           bg-ardosia text-cartao shadow-lg transition hover:bg-ardosia-forte lg:hidden
           ${aberto ? "pointer-events-none opacity-0" : "opacity-100"}`}
@@ -135,8 +140,22 @@ export default function Sidebar({ espacos }) {
             titulo="Menu principal"
             itens={menuPrincipal}
             onNavegar={onFechar}
+            tour="menu"
           />
-          <Secao titulo="Outros" itens={menuOutros} onNavegar={onFechar} />
+          <Secao titulo="Outros" itens={menuOutros} onNavegar={onFechar}>
+            {/* Abre o tutorial da página aberta (TutorialDaPagina.jsx) */}
+            <button
+              type="button"
+              onClick={() => {
+                onFechar();
+                window.dispatchEvent(new Event("ver-tutorial"));
+              }}
+              className="flex items-center gap-3 rounded-lg px-4 py-2.5 text-left text-sm text-muda transition hover:bg-nevoa hover:text-ardosia"
+            >
+              <CircleHelp size={18} />
+              Ver tutorial
+            </button>
+          </Secao>
         </div>
 
         <div className="shrink-0 border-t pt-4">

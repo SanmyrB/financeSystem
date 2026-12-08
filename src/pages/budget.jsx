@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import Cabecalho from "../components/Cabecalho";
+import TutorialDaPagina from "../components/TutorialDaPagina";
 import Esqueleto from "../components/Esqueleto";
 import SeletorMes from "../components/selectMonth";
 import ModalCategoria from "../components/ModalCategoria";
@@ -685,11 +686,12 @@ const Budget = ({ session }) => {
     );
   }
 
-  function secao(s) {
+  function secao(s, i) {
     const aClassificar = s.chave === "a_classificar";
     return (
       <section
         key={s.chave}
+        data-tour={i === 0 ? "grupos" : undefined}
         className={`rounded-2xl bg-cartao p-4 shadow-sm md:p-6 ${
           aClassificar ? "ring-2 ring-latte" : ""
         }`}
@@ -749,6 +751,7 @@ const Budget = ({ session }) => {
           onClick={() => setVerCategorias(true)}
           icon={<Tags size={18} />}
           className="!w-auto"
+          data-tour="categorias"
         >
           Categorias
         </Button>
@@ -775,7 +778,10 @@ const Budget = ({ session }) => {
 
       {/* Sobra: mesma conta do Dashboard e de Transações (sobraDoMes).
           Número principal = antes de investir; abaixo, depois dos aportes. */}
-      <div className="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-4">
+      <div
+        data-tour="indicadores"
+        className="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-4"
+      >
         <Indicador
           titulo="Entradas"
           orcado={resumo.entradas.orcado}
@@ -860,7 +866,10 @@ const Budget = ({ session }) => {
       )}
 
       {beneficios.lista.length > 0 && (
-        <section className="rounded-2xl bg-cartao p-4 shadow-sm md:p-6">
+        <section
+          data-tour="beneficios"
+          className="rounded-2xl bg-cartao p-4 shadow-sm md:p-6"
+        >
           <h2 className="mb-3 flex items-center gap-2 text-lg font-semibold">
             Benefícios
             <span
@@ -923,7 +932,10 @@ const Budget = ({ session }) => {
           ))}
         </div>
       ) : secoes.length === 0 ? (
-        <p className="rounded-2xl bg-cartao p-6 text-sm text-muda shadow-sm">
+        <p
+          data-tour="grupos"
+          className="rounded-2xl bg-cartao p-6 text-sm text-muda shadow-sm"
+        >
           Nenhuma categoria ainda. Crie a primeira em "Categorias".
         </p>
       ) : (
@@ -941,6 +953,13 @@ const Budget = ({ session }) => {
         categoria={editando}
         onFechar={fecharEdicao}
         onSalvo={recarregar}
+      />
+
+      <TutorialDaPagina
+        nome="orcamento"
+        session={session}
+        pronto={!esperando}
+        condicoes={{ temBeneficios: beneficios.lista.length > 0 }}
       />
     </div>
   );

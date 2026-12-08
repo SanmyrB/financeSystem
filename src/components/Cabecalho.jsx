@@ -34,6 +34,7 @@ export default function Cabecalho({
               onClick={() => setAberto(true)}
               icon={<Plus size={18} />}
               className="!w-auto hidden sm:inline-flex"
+              data-tour="acao"
             >
               {rotuloAcao}
             </Button>
@@ -49,6 +50,7 @@ export default function Cabecalho({
             type="button"
             onClick={() => setAberto(true)}
             aria-label={rotuloAcao}
+            data-tour="acao"
             className="fixed bottom-6 right-6 z-30 flex size-14 items-center justify-center rounded-full bg-ardosia text-cartao shadow-lg sm:hidden"
           >
             <Plus size={24} />

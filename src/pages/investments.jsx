@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { History, Pencil, Plus, Trash2 } from "lucide-react";
 import Cabecalho from "../components/Cabecalho";
+import TutorialDaPagina from "../components/TutorialDaPagina";
 import Button from "../components/button";
 import ModalMovimento from "../components/ModalMovimento";
 import ModalAplicacao from "../components/ModalAplicacao";
@@ -321,7 +322,10 @@ const Investments = ({ session }) => {
 
   function abaMetas() {
     return (
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+      <div
+        data-tour="metas"
+        className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3"
+      >
         {metas.map(cardMeta)}
         <button
           type="button"
@@ -621,7 +625,10 @@ const Investments = ({ session }) => {
     const vazio = inv.saldo.length + inv.cotas.length === 0;
     return (
       <div className="flex flex-col gap-8">
-        <section className="grid grid-cols-1 items-center gap-6 rounded-2xl bg-cartao p-5 shadow-sm md:p-6 lg:grid-cols-[1fr_2fr_1fr]">
+        <section
+          data-tour="patrimonio"
+          className="grid grid-cols-1 items-center gap-6 rounded-2xl bg-cartao p-5 shadow-sm md:p-6 lg:grid-cols-[1fr_2fr_1fr]"
+        >
           <div>
             <p className="text-xs text-muda">Patrimônio investido</p>
             <p className="text-3xl font-semibold tabular-nums">
@@ -760,7 +767,7 @@ const Investments = ({ session }) => {
       >
         {/* No celular o botão secundário fica só com o "+" para os dois
             caberem numa linha ao lado do avatar */}
-        <div className="flex gap-2">
+        <div data-tour="botoes" className="flex gap-2">
           <button
             type="button"
             className={botaoSec}
@@ -785,7 +792,10 @@ const Investments = ({ session }) => {
         </div>
       </Cabecalho>
 
-      <div className="flex w-fit gap-1 rounded-xl bg-cartao p-1 text-sm shadow-sm">
+      <div
+        data-tour="abas"
+        className="flex w-fit gap-1 rounded-xl bg-cartao p-1 text-sm shadow-sm"
+      >
         {[
           ["metas", "Metas"],
           ["investimentos", "Investimentos"],
@@ -839,6 +849,16 @@ const Investments = ({ session }) => {
         meta={modal?.tipo === "meta" ? modal.item : undefined}
         temReserva={temReserva}
         gasto={pagina?.gasto}
+      />
+
+      <TutorialDaPagina
+        nome="investimentos"
+        session={session}
+        pronto={!!pagina}
+        condicoes={{
+          naMetas: aba === "metas",
+          naInvestimentos: aba === "investimentos",
+        }}
       />
     </div>
   );

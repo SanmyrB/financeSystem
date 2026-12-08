@@ -3,6 +3,7 @@ import { ChevronDown, Pencil, Plus, X } from "lucide-react";
 import Button from "../components/button";
 import CarrosselCartoes from "../components/carrosselCartoes";
 import Cabecalho from "../components/Cabecalho";
+import TutorialDaPagina from "../components/TutorialDaPagina";
 import ModalCartao from "../components/modalCartao";
 import ModalCarteira from "../components/ModalCarteira";
 import {
@@ -376,13 +377,16 @@ const Wallet = ({ session }) => {
       {carregando && <p className="text-sm text-muda">Carregando cartões…</p>}
       {erro && <p className="text-sm text-erro">{erro}</p>}
       {!carregando && !erro && cartoes.length === 0 && (
-        <p className="rounded-2xl bg-cartao p-6 text-sm text-muda shadow-sm">
+        <p
+          data-tour="cartoes"
+          className="rounded-2xl bg-cartao p-6 text-sm text-muda shadow-sm"
+        >
           Você ainda não tem cartões cadastrados.
         </p>
       )}
 
       {cartao && (
-        <div className="grid gap-6 lg:grid-cols-[3fr_2fr]">
+        <div data-tour="cartoes" className="grid gap-6 lg:grid-cols-[3fr_2fr]">
           <section className="rounded-2xl bg-cartao p-6 shadow-sm">
             <h2 className="mb-5 text-base font-semibold">Meus cartões</h2>
             <CarrosselCartoes
@@ -457,79 +461,86 @@ const Wallet = ({ session }) => {
         </div>
       )}
 
-      {!carregando && !erro && (
-        <div className="flex items-center justify-between gap-3">
-          <h2 className="text-base font-semibold">Minhas carteiras</h2>
-          <button
-            type="button"
-            onClick={() => abrirCarteira(null)}
-            className="flex h-9 items-center gap-1.5 rounded-lg bg-cartao px-3 text-sm font-medium text-ardosia shadow-sm transition hover:bg-nevoa"
-          >
-            <Plus size={16} />
-            Nova carteira
-          </button>
-        </div>
-      )}
-      {!carregando && !erro && saldos.carteiras.length === 0 && (
-        <p className="rounded-2xl bg-cartao p-6 text-sm text-muda shadow-sm">
-          Você ainda não tem carteiras cadastradas.
-        </p>
-      )}
-      {!carregando && saldos.carteiras.length > 0 && (
-        <div className="-mt-2 flex flex-wrap gap-4">
-          <section
-            className={`${CARD_SALDO} bg-ardosia text-cartao dark:bg-celeste dark:text-grafite`}
-          >
-            <p className="text-sm text-cartao/80 dark:text-grafite/80">
-              Total disponível
-            </p>
-            <p className="mt-1 text-2xl font-bold tabular-nums">
-              {brl(saldos.total)}
-            </p>
-            <p className="mt-2 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-cartao/80 dark:text-grafite/80">
-              {saldos.grupos.map((g) => (
-                <span key={g.chave}>
-                  {g.rotulo}: {brl(g.valor)}
-                </span>
-              ))}
-            </p>
-          </section>
-
-          {saldos.carteiras.map((c) => (
-            <section key={c.id} className={`${CARD_SALDO} relative bg-cartao`}>
-              <p className="truncate pr-8 text-sm text-muda">{c.nome}</p>
-              <button
-                type="button"
-                onClick={() => abrirCarteira(c)}
-                aria-label={`Editar ${c.nome}`}
-                className="absolute right-3 top-3 flex size-8 items-center justify-center rounded-full text-muda transition hover:bg-nevoa hover:text-ardosia"
-              >
-                <Pencil size={15} />
-              </button>
-              <p
-                className={`mt-1 text-2xl font-bold tabular-nums ${
-                  c.saldo < 0 ? "text-erro" : "text-grafite"
-                }`}
-              >
-                {brl(c.saldo)}
+      {!carregando && (
+        <div data-tour="carteiras" className="flex flex-col gap-6">
+        {!erro && (
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="text-base font-semibold">Minhas carteiras</h2>
+            <button
+              type="button"
+              onClick={() => abrirCarteira(null)}
+              className="flex h-9 items-center gap-1.5 rounded-lg bg-cartao px-3 text-sm font-medium text-ardosia shadow-sm transition hover:bg-nevoa"
+            >
+              <Plus size={16} />
+              Nova carteira
+            </button>
+          </div>
+        )}
+        {!erro && saldos.carteiras.length === 0 && (
+          <p className="rounded-2xl bg-cartao p-6 text-sm text-muda shadow-sm">
+            Você ainda não tem carteiras cadastradas.
+          </p>
+        )}
+        {saldos.carteiras.length > 0 && (
+          <div className="-mt-2 flex flex-wrap gap-4">
+            <section
+              className={`${CARD_SALDO} bg-ardosia text-cartao dark:bg-celeste dark:text-grafite`}
+            >
+              <p className="text-sm text-cartao/80 dark:text-grafite/80">
+                Total disponível
               </p>
-              <p className="mt-2 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muda">
-                <span>
-                  Entradas no mês:{" "}
-                  <span className="text-green-600 dark:text-green-400">{brl(c.entradasMes)}</span>
-                </span>
-                <span>
-                  Saídas no mês:{" "}
-                  <span className="text-erro">{brl(c.saidasMes)}</span>
-                </span>
+              <p className="mt-1 text-2xl font-bold tabular-nums">
+                {brl(saldos.total)}
+              </p>
+              <p className="mt-2 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-cartao/80 dark:text-grafite/80">
+                {saldos.grupos.map((g) => (
+                  <span key={g.chave}>
+                    {g.rotulo}: {brl(g.valor)}
+                  </span>
+                ))}
               </p>
             </section>
-          ))}
+
+            {saldos.carteiras.map((c) => (
+              <section key={c.id} className={`${CARD_SALDO} relative bg-cartao`}>
+                <p className="truncate pr-8 text-sm text-muda">{c.nome}</p>
+                <button
+                  type="button"
+                  onClick={() => abrirCarteira(c)}
+                  aria-label={`Editar ${c.nome}`}
+                  className="absolute right-3 top-3 flex size-8 items-center justify-center rounded-full text-muda transition hover:bg-nevoa hover:text-ardosia"
+                >
+                  <Pencil size={15} />
+                </button>
+                <p
+                  className={`mt-1 text-2xl font-bold tabular-nums ${
+                    c.saldo < 0 ? "text-erro" : "text-grafite"
+                  }`}
+                >
+                  {brl(c.saldo)}
+                </p>
+                <p className="mt-2 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muda">
+                  <span>
+                    Entradas no mês:{" "}
+                    <span className="text-green-600 dark:text-green-400">{brl(c.entradasMes)}</span>
+                  </span>
+                  <span>
+                    Saídas no mês:{" "}
+                    <span className="text-erro">{brl(c.saidasMes)}</span>
+                  </span>
+                </p>
+              </section>
+            ))}
+          </div>
+        )}
         </div>
       )}
 
       {cartao && (
-        <section className="rounded-2xl bg-cartao p-6 shadow-sm">
+        <section
+          data-tour="faturas"
+          className="rounded-2xl bg-cartao p-6 shadow-sm"
+        >
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-base font-semibold">Próximas faturas</h2>
             <select
@@ -828,6 +839,13 @@ const Wallet = ({ session }) => {
           }}
         />
       )}
+
+      <TutorialDaPagina
+        nome="carteira"
+        session={session}
+        pronto={!carregando}
+        condicoes={{ temCartao: !!cartao }}
+      />
     </div>
   );
 };

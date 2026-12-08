@@ -1,5 +1,6 @@
 import Cabecalho from "../components/Cabecalho";
 import SecaoFamilia from "../components/SecaoFamilia";
+import TutorialDaPagina from "../components/TutorialDaPagina";
 
 // Configurações da conta: por enquanto, a Família (quem participa e o
 // convite). Perfil e tema ficam no menu do círculo; categorias, no Orçamento.
@@ -13,6 +14,7 @@ const SettingsPage = ({ session }) => (
     <div className="w-full max-w-2xl">
       <SecaoFamilia />
     </div>
+    <TutorialDaPagina nome="configuracoes" session={session} />
   </div>
 );
 

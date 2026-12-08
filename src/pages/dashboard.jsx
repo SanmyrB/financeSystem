@@ -23,6 +23,7 @@ import {
 } from "recharts";
 import ModalTransacao from "../components/ModalTransacao";
 import Cabecalho from "../components/Cabecalho";
+import TutorialDaPagina from "../components/TutorialDaPagina";
 import Esqueleto from "../components/Esqueleto";
 import SeletorMes from "../components/selectMonth";
 import {
@@ -229,16 +230,22 @@ export default function DashboardPage({ session }) {
         Modal={ModalTransacao}
         onSalvo={() => setVersao((v) => v + 1)}
       >
-        <SeletorMes
-          ano={periodo.ano}
-          mes={periodo.mes}
-          min={limites.min}
-          max={limites.max}
-          onChange={(ano, mes) => setPeriodo({ ano, mes })}
-        />
+        {/* data-tour: elementos que o tutorial destaca (utils/tutoriais.js) */}
+        <div data-tour="mes">
+          <SeletorMes
+            ano={periodo.ano}
+            mes={periodo.mes}
+            min={limites.min}
+            max={limites.max}
+            onChange={(ano, mes) => setPeriodo({ ano, mes })}
+          />
+        </div>
       </Cabecalho>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:gap-6 2xl:grid-cols-4">
+      <div
+        data-tour="resumo"
+        className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:gap-6 2xl:grid-cols-4"
+      >
         <Card className="sm:col-span-2">
           <div className="mb-4 flex items-center justify-between">
             <h2 className="text-sm font-semibold text-grafite">Saldo total</h2>
@@ -246,6 +253,7 @@ export default function DashboardPage({ session }) {
               type="button"
               onClick={alternar}
               aria-label={oculto ? "Mostrar valores" : "Ocultar valores"}
+              data-tour="ocultar"
               className="rounded-full p-2 text-muda transition hover:bg-nevoa hover:text-ardosia"
             >
               {oculto ? <EyeOff size={20} /> : <Eye size={20} />}
@@ -326,7 +334,7 @@ export default function DashboardPage({ session }) {
         </Card>
       </div>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+      <div data-tour="graficos" className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Card>
           <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
             <h2 className="text-sm font-semibold text-grafite">
@@ -634,6 +642,8 @@ export default function DashboardPage({ session }) {
           </div>
         )}
       </Card>
+
+      <TutorialDaPagina nome="dashboard" session={session} pronto={!esperando} />
     </div>
   );
 }

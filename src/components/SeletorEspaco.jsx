@@ -12,7 +12,7 @@ export default function SeletorEspaco({ espacos }) {
   ];
 
   return (
-    <div className="mb-6 px-2">
+    <div className="mb-6 px-2" data-tour="espaco">
       <p className="mb-2 px-2 text-xs text-muda" id="rotulo-espaco">
         Vendo as finanças de
       </p>

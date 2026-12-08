@@ -12,6 +12,10 @@ Para usar o sistema, é preciso criar uma conta com nome, e-mail e senha. A senh
 
 Quem esquecer a senha pode pedir a redefinição na tela de login. O sistema envia um link para o e-mail, que leva a uma tela onde a nova senha é cadastrada.
 
+## Tutorial
+
+Cada aba tem um tour guiado, que aparece sozinho na primeira vez que a pessoa a abre e destaca as principais partes da tela. O do Dashboard também apresenta o menu, a troca de mês e o menu da conta. Os tours podem ser pulados a qualquer momento, e o da tela aberta pode ser revisto pelo menu, em Outros › Ver tutorial. Cada um aparece sozinho só uma vez por pessoa, mesmo em outro aparelho.
+
 ## Dashboard
 
 A aba Dashboard tem como objetivo apresentar as principais informações ao usuário, como o saldo, o total de entradas e o total de saídas, comparando-os com o que foi orçado.
@@ -74,4 +78,4 @@ A aba também reúne todas as categorias do sistema, agrupadas pela classificaç
 
 A ideia é, futuramente, adicionar módulos em que seja possível criar uma família e fazer a gestão financeira dela, além de módulos para pequenos comércios e condomínios, sempre com foco em transparência e gestão financeira.
 
-Atualizado em: 06/12/2026
+Atualizado em: 07/12/2026

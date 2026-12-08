@@ -11,6 +11,7 @@ import {
   X,
 } from "lucide-react";
 import Cabecalho from "../components/Cabecalho";
+import TutorialDaPagina from "../components/TutorialDaPagina";
 import Esqueleto from "../components/Esqueleto";
 import SeletorMes from "../components/selectMonth";
 import ModalTransacao from "../components/ModalTransacao";
@@ -637,7 +638,11 @@ const Transactions = ({ session }) => {
         />
       </Cabecalho>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 md:gap-4">
+      {/* data-tour: elementos que o tutorial destaca (utils/tutoriais.js) */}
+      <div
+        data-tour="totais"
+        className="grid grid-cols-1 gap-3 sm:grid-cols-3 md:gap-4"
+      >
         <div className="rounded-2xl bg-cartao px-4 py-3 shadow-sm max-sm:flex max-sm:items-center max-sm:justify-between md:p-5">
           <p className="text-sm text-muda">
             Entradas{temFiltro ? " (filtradas)" : ""}
@@ -710,7 +715,7 @@ const Transactions = ({ session }) => {
       </div>
 
       <section className="flex min-w-0 flex-col rounded-2xl bg-cartao p-4 shadow-sm md:p-6">
-        <div className="mb-3 flex gap-3">
+        <div data-tour="busca" className="mb-3 flex gap-3">
           <label className="relative flex-1">
             <Search
               size={16}
@@ -737,7 +742,10 @@ const Transactions = ({ session }) => {
         </div>
 
         {/* Filtros */}
-        <div className="mb-4 flex flex-wrap items-center gap-3">
+        <div
+          data-tour="filtros"
+          className="mb-4 flex flex-wrap items-center gap-3"
+        >
           <div className="flex gap-1 rounded-xl bg-superficie p-1">
             {botaoTipo("todos", "Todas")}
             {botaoTipo("entrada", "Entradas")}
@@ -878,71 +886,79 @@ const Transactions = ({ session }) => {
           </div>
         )}
 
-        {esperando ? (
-          <div className="flex flex-col gap-2 py-2" aria-label="Carregando">
-            {Array.from({ length: 6 }, (_, i) => (
-              <Esqueleto key={i} className="block h-9 w-full" />
-            ))}
-          </div>
-        ) : visiveis.length === 0 ? (
-          <div className="flex h-40 items-center justify-center rounded-xl bg-superficie text-sm text-muda">
-            {temFiltro
-              ? "Nenhum lançamento com esses filtros"
-              : "Sem lançamentos neste mês"}
-          </div>
-        ) : (
-          <>
-            <div
-              className={`overflow-hidden rounded-xl border border-borda/50 md:max-h-[calc(100vh-24rem)] md:min-h-64 md:overflow-y-auto ${
-                carregando ? "opacity-60" : ""
-              }`}
-            >
-              <div
-                className={`${GRADE} sticky top-0 z-10 border-b border-borda/50 bg-superficie py-3 text-xs font-semibold uppercase tracking-wide text-muda`}
-              >
-                <input
-                  type="checkbox"
-                  checked={todosMarcados}
-                  ref={(el) => {
-                    if (el)
-                      el.indeterminate =
-                        selecionados.length > 0 && !todosMarcados;
-                  }}
-                  onChange={marcarTodos}
-                  disabled={marcaveis.length === 0}
-                  aria-label="Selecionar todos"
-                  className={CAIXA}
-                />
-                {cabecalhoOrdenavel("data", "Data")}
-                {cabecalhoOrdenavel("descricao", "Descrição")}
-                <span className="hidden xl:block">Categoria</span>
-                <span className="hidden lg:block">Conta</span>
-                {cabecalhoOrdenavel("valor", "Valor", "justify-self-end")}
-                <span />
-              </div>
-
-              {visiveis.map((l) => (
-                <div key={l.id}>
-                  {linha(l)}
-                  {abertoId === l.id && (
-                    <div className="border-b border-borda/50 bg-celeste/10 px-3 pb-4 pt-3">
-                      {rascunho ? detalheEdicao(l) : detalheBloqueado(l)}
-                    </div>
-                  )}
-                </div>
+        <div data-tour="lista">
+          {esperando ? (
+            <div className="flex flex-col gap-2 py-2" aria-label="Carregando">
+              {Array.from({ length: 6 }, (_, i) => (
+                <Esqueleto key={i} className="block h-9 w-full" />
               ))}
             </div>
+          ) : visiveis.length === 0 ? (
+            <div className="flex h-40 items-center justify-center rounded-xl bg-superficie text-sm text-muda">
+              {temFiltro
+                ? "Nenhum lançamento com esses filtros"
+                : "Sem lançamentos neste mês"}
+            </div>
+          ) : (
+            <>
+              <div
+                className={`overflow-hidden rounded-xl border border-borda/50 md:max-h-[calc(100vh-24rem)] md:min-h-64 md:overflow-y-auto ${
+                  carregando ? "opacity-60" : ""
+                }`}
+              >
+                <div
+                  className={`${GRADE} sticky top-0 z-10 border-b border-borda/50 bg-superficie py-3 text-xs font-semibold uppercase tracking-wide text-muda`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={todosMarcados}
+                    ref={(el) => {
+                      if (el)
+                        el.indeterminate =
+                          selecionados.length > 0 && !todosMarcados;
+                    }}
+                    onChange={marcarTodos}
+                    disabled={marcaveis.length === 0}
+                    aria-label="Selecionar todos"
+                    className={CAIXA}
+                  />
+                  {cabecalhoOrdenavel("data", "Data")}
+                  {cabecalhoOrdenavel("descricao", "Descrição")}
+                  <span className="hidden xl:block">Categoria</span>
+                  <span className="hidden lg:block">Conta</span>
+                  {cabecalhoOrdenavel("valor", "Valor", "justify-self-end")}
+                  <span />
+                </div>
 
-            <p className="mt-3 text-xs text-muda">
-              {visiveis.length}{" "}
-              {visiveis.length === 1 ? "lançamento" : "lançamentos"}
-              {temFiltro && ` de ${lista.length}`} · clique numa linha para
-              abrir e editar, ou marque várias para mudar a categoria ou excluir
-              de uma vez
-            </p>
-          </>
-        )}
+                {visiveis.map((l) => (
+                  <div key={l.id}>
+                    {linha(l)}
+                    {abertoId === l.id && (
+                      <div className="border-b border-borda/50 bg-celeste/10 px-3 pb-4 pt-3">
+                        {rascunho ? detalheEdicao(l) : detalheBloqueado(l)}
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+
+              <p className="mt-3 text-xs text-muda">
+                {visiveis.length}{" "}
+                {visiveis.length === 1 ? "lançamento" : "lançamentos"}
+                {temFiltro && ` de ${lista.length}`} · clique numa linha para
+                abrir e editar, ou marque várias para mudar a categoria ou excluir
+                de uma vez
+              </p>
+            </>
+          )}
+        </div>
       </section>
+
+      <TutorialDaPagina
+        nome="transacoes"
+        session={session}
+        pronto={!esperando}
+      />
     </div>
   );
 };

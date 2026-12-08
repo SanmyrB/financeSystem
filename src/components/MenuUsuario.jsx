@@ -57,6 +57,7 @@ export default function MenuUsuario({ session }) {
         aria-haspopup="menu"
         aria-expanded={aberto}
         aria-label="Menu da sua conta"
+        data-tour="conta"
         className="flex size-11 shrink-0 items-center justify-center rounded-full bg-cartao font-semibold uppercase text-ardosia ring-4 ring-ardosia transition hover:bg-celeste/25 focus-visible:outline-none focus-visible:ring-celeste"
       >
         {nome[0]}
