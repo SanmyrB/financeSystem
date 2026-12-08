@@ -21,8 +21,21 @@ export async function buscarConfiguracao() {
   return data.configurado_em != null;
 }
 
+// O cadastro já cria uma carteira "Conta corrente" e categorias (Salário,
+// Mercado...). Sem limpar esse modelo, o assistente grava os mesmos nomes
+// e o banco recusa (23505: "Já existe um item com esse nome").
+// A função só apaga se o espaço ainda não foi configurado e não tem
+// lançamentos (supabase/primeiro-acesso-reaproveitar.sql).
+async function limparPadraoDoCadastro() {
+  const { error } = await supabase.rpc("limpar_padrao_do_cadastro");
+  // SQL ainda não rodado: segue, como antes
+  if (error && error.code !== "PGRST202" && error.code !== "42883")
+    throw error;
+}
+
 // Grava tudo de uma vez (ver montarPayload em utils/primeiroAcesso.js)
 export async function concluirConfiguracao(payload) {
+  await limparPadraoDoCadastro();
   const { error } = await supabase.rpc("concluir_configuracao", {
     p_dados: payload,
   });
