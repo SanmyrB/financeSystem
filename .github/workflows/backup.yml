@@ -1,0 +1,108 @@
+# =====================================================================
+# Backup semanal do banco do A Par (grátis)
+#
+# Toda segunda-feira, e sempre que você clicar em "Run workflow" na aba
+# Actions, copia o banco inteiro do Supabase (estrutura, dados e logins) e
+# guarda a cópia CRIPTOGRAFADA nos artefatos da execução por 90 dias (cerca
+# de 13 cópias). Sem a BACKUP_SENHA o arquivo não pode ser lido, por isso
+# ele pode ficar no GitHub mesmo com o repositório público.
+#
+# Segredos (GitHub > Settings > Secrets and variables > Actions):
+#   SUPABASE_DB_URL  endereço "Session pooler" (Supabase > botão Connect),
+#                    com a senha do banco no lugar de [YOUR-PASSWORD]
+#   BACKUP_SENHA     senha longa usada só nos backups. Guarde num
+#                    gerenciador de senhas: sem ela, os backups não abrem.
+#
+# Abrir um backup (Git Bash, na pasta do arquivo baixado e descompactado):
+#   gpg --batch --pinentry-mode loopback --passphrase-fd 0 \
+#       -o backup.tar.gz -d a-par-AAAA-MM-DD.tar.gz.gpg <<< 'SUA_BACKUP_SENHA'
+#   tar -xzf backup.tar.gz
+# Saem roles.sql, schema.sql e data.sql.
+#
+# Restaurar num projeto novo do Supabase (precisa do psql instalado):
+#   psql --single-transaction --variable ON_ERROR_STOP=1 \
+#        --file roles.sql --file schema.sql \
+#        --command 'SET session_replication_role = replica' \
+#        --file data.sql --dbname 'ENDERECO_DO_PROJETO_NOVO'
+# =====================================================================
+name: Backup do banco
+
+on:
+  schedule:
+    - cron: "0 6 * * 1" # segunda, 6h UTC (3h em Brasília)
+  workflow_dispatch:
+
+# Só lê os segredos: não mexe no código nem no repositório
+permissions: {}
+
+concurrency:
+  group: backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Conferir os segredos
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          BACKUP_SENHA: ${{ secrets.BACKUP_SENHA }}
+        run: |
+          if [ -z "$SUPABASE_DB_URL" ]; then
+            echo "::error::Falta o segredo SUPABASE_DB_URL."; exit 1
+          fi
+          if [ "${#BACKUP_SENHA}" -lt 16 ]; then
+            echo "::error::O segredo BACKUP_SENHA falta ou tem menos de 16 caracteres."; exit 1
+          fi
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Copiar o banco
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          set -euo pipefail
+          mkdir backup
+          supabase db dump --db-url "$SUPABASE_DB_URL" -f backup/roles.sql --role-only
+          supabase db dump --db-url "$SUPABASE_DB_URL" -f backup/schema.sql
+          supabase db dump --db-url "$SUPABASE_DB_URL" -f backup/data.sql --use-copy --data-only
+
+      - name: Conferir a cópia
+        run: |
+          set -euo pipefail
+          tabela='"?public"?\."?lancamentos"?'
+          grep -Eq "CREATE TABLE.*$tabela" backup/schema.sql \
+            || { echo "::error::A estrutura do banco veio sem a tabela de lançamentos."; exit 1; }
+          grep -Eq "COPY $tabela" backup/data.sql \
+            || { echo "::error::Os dados vieram sem a tabela de lançamentos."; exit 1; }
+          if grep -Eq 'COPY "?auth"?\."?users"?' backup/data.sql; then
+            echo "Logins (auth.users) incluídos."
+          else
+            echo "::warning::Os logins (auth.users) não vieram nesta cópia."
+          fi
+          wc -c backup/*.sql
+
+      - name: Criptografar
+        env:
+          BACKUP_SENHA: ${{ secrets.BACKUP_SENHA }}
+        run: |
+          set -euo pipefail
+          arquivo="a-par-$(date -u +%F).tar.gz.gpg"
+          tar -czf backup.tar.gz backup
+          gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 \
+              --symmetric --cipher-algo AES256 \
+              -o "$arquivo" backup.tar.gz <<< "$BACKUP_SENHA"
+          # Nada sem criptografia fica para trás
+          rm -rf backup backup.tar.gz
+          echo "ARQUIVO=$arquivo" >> "$GITHUB_ENV"
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: ${{ env.ARQUIVO }}
+          path: ${{ env.ARQUIVO }}
+          retention-days: 90
+          compression-level: 0 # já vem comprimido e criptografado
+          if-no-files-found: error

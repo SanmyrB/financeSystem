@@ -22,6 +22,7 @@ import {
   proximasFaturas,
 } from "../utils/cartao";
 import { saldosDasCarteiras } from "../utils/carteira";
+import { paraNumero } from "../utils/numero";
 
 const brl = (v) =>
   (Number(v) || 0).toLocaleString("pt-BR", {
@@ -124,7 +125,7 @@ function PagarFatura({ fatura, cartao, carteiras, onFechar, onPago }) {
 
   async function confirmar(e) {
     e.preventDefault();
-    const numero = Number(valor.replace(/\./g, "").replace(",", "."));
+    const numero = paraNumero(valor) ?? 0; // vazio = 0
     if (!(numero >= 0)) return setErro("Valor inválido.");
     if (gerarSaida && !carteiraId)
       return setErro("Escolha a carteira de onde saiu o dinheiro.");

@@ -1,5 +1,6 @@
 // Cálculos e textos da página Transações (a página só exibe)
 import { sobraDoMes } from "./metricas";
+import { paraNumero as lerValor } from "./numero";
 
 export const FORMAS = {
   debito: "Débito",
@@ -214,8 +215,8 @@ export const totais = (lista) => sobraDoMes(lista);
 export const formasDoTipo = (tipo) =>
   Object.keys(FORMAS).filter((f) => tipo === "saida" || f !== "credito");
 
-const paraNumero = (v) =>
-  Number(String(v).replace(/\./g, "").replace(",", ".")) || 0;
+// Vazio ou inválido conta como 0 (a validação pede valor maior que zero)
+const paraNumero = (v) => lerValor(v) || 0;
 
 // Lançamento do banco -> rascunho da linha (ids como texto por causa dos <select>)
 export const paraRascunho = (l) => ({

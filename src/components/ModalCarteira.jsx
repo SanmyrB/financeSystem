@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { X } from "lucide-react";
 import Button from "./button";
+import { paraNumero } from "../utils/numero";
 import {
   atualizarCarteira,
   cartoesPagosPelaCarteira,
@@ -40,13 +41,6 @@ const inicial = (carteira) => ({
       : "",
 });
 
-// "1.234,56" -> 1234.56 | "-50" -> -50 | "" -> 0
-const paraNumero = (v) => {
-  const t = String(v).trim();
-  if (!t) return 0;
-  const n = Number(t.replace(/\./g, "").replace(",", "."));
-  return Number.isFinite(n) ? n : NaN;
-};
 
 // carteira (opcional): quando vem, o modal edita essa carteira
 export default function ModalCarteira({ aberto, onFechar, onSalvo, carteira }) {
@@ -86,7 +80,7 @@ export default function ModalCarteira({ aberto, onFechar, onSalvo, carteira }) {
 
   async function salvar(e) {
     e.preventDefault();
-    const saldo = paraNumero(form.saldo_inicial);
+    const saldo = paraNumero(form.saldo_inicial) ?? 0; // vazio = 0
 
     if (!form.nome.trim()) return setErro("Dê um nome para a carteira.");
     if (Number.isNaN(saldo)) return setErro("Saldo inicial inválido.");

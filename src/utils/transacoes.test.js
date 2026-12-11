@@ -186,6 +186,16 @@ describe("edição na tabela", () => {
     expect(paraBanco({ ...paraRascunho(lancamento), valor: "1.234,56" }).valor).toBe(1234.56);
   });
 
+  it("ponto nos centavos (teclado de celular) não vira milhar", () => {
+    expect(paraBanco({ ...paraRascunho(lancamento), valor: "12.50" }).valor).toBe(12.5);
+  });
+
+  it("valor que não é número não passa na validação", () => {
+    expect(validarRascunho({ ...paraRascunho(lancamento), valor: "1.2.3" })).toBe(
+      "Informe um valor maior que zero.",
+    );
+  });
+
   it("no crédito grava o cartão e não a carteira", () => {
     const r = { ...paraRascunho(lancamento), forma_pagamento: "credito", cartao_id: "5" };
     expect(paraBanco(r)).toMatchObject({ carteira_id: null, cartao_id: 5 });

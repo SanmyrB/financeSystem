@@ -7,6 +7,7 @@ import {
   criarLancamento,
 } from "../services/searchData";
 import { buscarCarteiras, buscarCartoes } from "../services/searchCards";
+import { paraNumero as lerValor } from "../utils/numero";
 
 const CAMPO =
   "h-11 w-full appearance-auto rounded-lg border border-borda bg-superficie px-3.5 text-grafite focus:outline-none focus:ring-4 focus:ring-celeste/60";
@@ -42,8 +43,8 @@ const vazio = () => ({
 const brl = (v) =>
   v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
-const paraNumero = (v) =>
-  Number(String(v).replace(/\./g, "").replace(",", ".")) || 0;
+// Vazio ou inválido conta como 0 (a validação pede valor maior que zero)
+const paraNumero = (v) => lerValor(v) || 0;
 
 export default function ModalTransacao({ aberto, onFechar, onSalvo }) {
   const [form, setForm] = useState(vazio);

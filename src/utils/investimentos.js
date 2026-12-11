@@ -95,13 +95,8 @@ export const preco = (v) =>
     maximumFractionDigits: num(v) < 1 ? 8 : 2,
   });
 
-// "1.234,56" -> 1234.56 | "0,00042" -> 0.00042 | "" -> null | "abc" -> NaN
-export function paraNumero(texto) {
-  const t = String(texto ?? "").replace(/[R$\s]/g, "");
-  if (t === "") return null;
-  const n = Number(t.replace(/\./g, "").replace(",", "."));
-  return Number.isFinite(n) ? n : NaN;
-}
+// "1.234,56" e "12.50" -> número | "" -> null | "abc" -> NaN (ver numero.js)
+export { paraNumero } from "./numero";
 
 const p2 = (n) => String(n).padStart(2, "0");
 const MESES = [

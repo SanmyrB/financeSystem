@@ -7,13 +7,8 @@ export const brl = (v) =>
     currency: "BRL",
   });
 
-// "1.234,56" -> 1234.56 | "" -> null | "abc" -> NaN
-export function paraNumero(texto) {
-  const t = String(texto ?? "").replace(/[R$\s]/g, "");
-  if (t === "") return null;
-  const n = Number(t.replace(/\./g, "").replace(",", "."));
-  return Number.isFinite(n) ? n : NaN;
-}
+// "1.234,56" e "12.50" -> número | "" -> null | "abc" -> NaN (ver numero.js)
+export { paraNumero } from "./numero";
 
 // 1234.5 -> "1.234,50" | null -> ""
 export const paraTexto = (v) =>

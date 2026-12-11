@@ -9,7 +9,7 @@
 // a tela de aceite de novo no próximo acesso.
 // ---------------------------------------------------------------------
 
-export const VERSAO_TERMOS = "2026-12-11";
+export const VERSAO_TERMOS = "2026-12-12";
 
 // "2026-12-11" -> "11/12/2026"
 export const dataDaVersao = (versao = VERSAO_TERMOS) =>
@@ -17,7 +17,7 @@ export const dataDaVersao = (versao = VERSAO_TERMOS) =>
 
 // Quem responde pelos dados (controlador, na LGPD) e o canal para pedidos
 export const CONTROLADOR = {
-  nome: "Sanmyr", // TODO: nome completo
+  nome: "Sanmyr Bezerra de Moura Albuquerque",
   email: "sanmyrb@gmail.com",
 };
 

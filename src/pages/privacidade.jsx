@@ -96,8 +96,9 @@ export default function Privacidade() {
         <Lista>
           <li>
             <strong>Fornecedores que fazem o serviço funcionar:</strong>{" "}
-            Supabase (banco de dados, login e envio de e-mails) e Vercel
-            (hospedagem do site). Eles tratam os dados só para prestar esse
+            Supabase (banco de dados, login e envio de e-mails), Vercel
+            (hospedagem do site) e GitHub (onde ficam as cópias de segurança,
+            criptografadas). Eles tratam os dados só para prestar esse
             serviço (são “operadores”, na LGPD).
           </li>
           <li>
@@ -115,8 +116,8 @@ export default function Privacidade() {
 
       <Secao titulo="5. Dados guardados fora do Brasil">
         <p>
-          Os servidores do Supabase e da Vercel que usamos ficam nos Estados
-          Unidos. Essa transferência internacional é necessária para prestar o
+          Os servidores do Supabase, da Vercel e do GitHub que usamos ficam
+          nos Estados Unidos. Essa transferência internacional é necessária para prestar o
           serviço que você contratou e segue o art. 33 da LGPD, com as
           garantias contratuais e de segurança desses fornecedores.
         </p>
@@ -128,8 +129,14 @@ export default function Privacidade() {
           perfil), os dados saem do banco na hora: o espaço pessoal e tudo
           dele, e os seus lançamentos privados na Família. Os outros
           lançamentos que você fez na Família continuam com ela, sem o seu
-          nome, porque fazem parte das contas de quem continua. Cópias de
-          segurança e registros técnicos dos fornecedores, quando existem, são
+          nome, porque fazem parte das contas de quem continua.
+        </p>
+        <p>
+          Toda semana fazemos uma cópia de segurança criptografada do banco,
+          guardada por até 90 dias para recuperar os dados em caso de falha.
+          Por isso, os dados de uma conta apagada ainda podem existir nessas
+          cópias por até 90 dias, sem nenhum uso, até serem descartados
+          automaticamente. Registros técnicos dos fornecedores são
           descartados no ciclo deles.
         </p>
       </Secao>
@@ -161,8 +168,9 @@ export default function Privacidade() {
         <p>
           A conexão é sempre cifrada (HTTPS), cada espaço fica isolado no banco
           de dados (só quem participa dele tem acesso), a senha precisa ser
-          forte e é pedida de novo para trocar a senha ou apagar a conta, e o
-          sistema passa por revisões de segurança. Nenhum sistema é 100%
+          forte e é pedida de novo para trocar a senha ou apagar a conta, as
+          cópias de segurança são criptografadas e o sistema passa por
+          revisões de segurança. Nenhum sistema é 100%
           seguro: se acontecer um incidente que possa causar risco ou dano
           relevante a você, avisamos você e a ANPD.
         </p>

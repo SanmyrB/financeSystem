@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { X } from "lucide-react";
 import Button from "./button";
+import { paraNumero } from "../utils/numero";
 import {
   atualizarCartao,
   buscarCarteiras,
@@ -32,13 +33,6 @@ const inicial = (cartao) => ({
   carteira_pagamento_id: cartao?.carteira_pagamento_id ?? "",
 });
 
-// "1.234,56" -> 1234.56 | "" -> null
-const paraNumero = (v) => {
-  const t = String(v).trim();
-  if (!t) return null;
-  const n = Number(t.replace(/\./g, "").replace(",", "."));
-  return Number.isFinite(n) ? n : NaN;
-};
 
 const paraDia = (v) => {
   const n = parseInt(v, 10);
