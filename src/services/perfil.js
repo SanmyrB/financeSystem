@@ -44,7 +44,12 @@ export async function trocarEmail(email) {
   if (error) throw error;
 }
 
-// Confere a senha atual (entrando de novo) antes de trocar
+// Confere a senha atual (entrando de novo) antes de trocar. Essa conferência
+// roda no navegador e serve para dar a mensagem certa; quem garante é o
+// servidor: a senha atual vai junto em current_password, e o Supabase a
+// confere quando "Require current password when updating" está ligado
+// (Authentication > Providers > Email). Sem isso, quem tivesse só a sessão
+// trocaria a senha chamando updateUser direto.
 export async function trocarSenha(email, senhaAtual, senhaNova) {
   const { error: erroAtual } = await supabase.auth.signInWithPassword({
     email,
@@ -55,6 +60,9 @@ export async function trocarSenha(email, senhaAtual, senhaNova) {
     e.code = "senha_atual_errada";
     throw e;
   }
-  const { error } = await supabase.auth.updateUser({ password: senhaNova });
+  const { error } = await supabase.auth.updateUser({
+    password: senhaNova,
+    current_password: senhaAtual,
+  });
   if (error) throw error;
 }

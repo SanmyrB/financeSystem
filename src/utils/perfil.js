@@ -19,7 +19,9 @@ export function mensagemErroPerfil(err) {
   console.error(err);
   const codigo = err?.code ?? "";
   const texto = String(err?.message ?? "");
-  if (codigo === "senha_atual_errada") return "A senha atual está errada.";
+  // senha_atual_errada: conferida no navegador; current_password_*: no servidor
+  if (codigo === "senha_atual_errada" || codigo.startsWith("current_password"))
+    return "A senha atual está errada.";
   if (codigo === "same_password")
     return "A nova senha precisa ser diferente da atual.";
   if (codigo === "weak_password") return "Essa senha é fraca demais.";

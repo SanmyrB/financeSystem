@@ -29,7 +29,11 @@ const NewPassword = ({ onSenhaAlterada }) => {
     });
     setEnviando(false);
     if (error) {
-      alert("Não foi possível alterar a senha. O link pode ter expirado.");
+      // Com o fluxo PKCE (ver connectionLogin.js), o link só abre a sessão
+      // no mesmo navegador em que a redefinição foi pedida
+      alert(
+        "Não foi possível alterar a senha. O link pode ter expirado ou ter sido aberto em outro navegador: abra-o no mesmo navegador em que pediu a redefinição, ou peça um novo link.",
+      );
       return;
     }
     onSenhaAlterada?.();

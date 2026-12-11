@@ -18,7 +18,10 @@ import {
   supabase,
   veioDoLinkDeRecuperacao,
 } from "./services/connectionLogin";
-import { buscarConfiguracao } from "./services/primeiroAcesso";
+import {
+  apagarRespostasLocais,
+  buscarConfiguracao,
+} from "./services/primeiroAcesso";
 import Carregando from "./components/Carregando";
 
 // Quem abre o link de "Esqueceu a senha?" já recebe uma sessão (o link
@@ -80,7 +83,11 @@ const App = () => {
       if (evento === "PASSWORD_RECOVERY" && novaSessao) {
         setRecuperacao(guardarRecuperacao(novaSessao.user.id));
       }
-      if (evento === "SIGNED_OUT") setRecuperacao(guardarRecuperacao(null));
+      if (evento === "SIGNED_OUT") {
+        setRecuperacao(guardarRecuperacao(null));
+        // Extrato, renda e saldos da configuração inicial não ficam para trás
+        apagarRespostasLocais();
+      }
       setSession(novaSessao);
     });
 

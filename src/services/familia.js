@@ -151,7 +151,16 @@ export async function sairDaFamilia(id) {
 // Guardado no navegador para voltar ao convite depois do login/cadastro
 const CHAVE_PENDENTE = "convite_pendente";
 
+// O código vem da URL, e o app navega para /convite/<código> depois do login.
+// Os códigos do banco são 64 caracteres hexadecimais (familia.sql,
+// criar_convite); aqui basta não deixar passar "/", "." ou "%", que mudariam
+// o caminho (um "../.." levava a um redirecionamento sem fim).
+const CODIGO_SEGURO = /^[A-Za-z0-9_-]{1,128}$/;
+export const codigoConviteValido = (codigo) =>
+  CODIGO_SEGURO.test(String(codigo ?? ""));
+
 export function guardarConvitePendente(codigo) {
+  if (!codigoConviteValido(codigo)) return;
   try {
     localStorage.setItem(CHAVE_PENDENTE, codigo);
   } catch {
@@ -159,9 +168,13 @@ export function guardarConvitePendente(codigo) {
   }
 }
 
+// Um valor fora do formato (gravado por uma versão antiga) é descartado
 export function lerConvitePendente() {
   try {
-    return localStorage.getItem(CHAVE_PENDENTE);
+    const codigo = localStorage.getItem(CHAVE_PENDENTE);
+    if (codigo == null || codigoConviteValido(codigo)) return codigo;
+    localStorage.removeItem(CHAVE_PENDENTE);
+    return null;
   } catch {
     return null;
   }

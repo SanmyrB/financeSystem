@@ -156,7 +156,15 @@ export function tipoDaSelecao(lista) {
 export function gerarCSV(lista, nomes) {
   const celula = (v) => {
     const t = String(v ?? "");
-    return /[;"\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
+    return /[;"\r\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
+  };
+  // Texto escrito por alguém (descrição, nomes) que começa com = + - @ ou
+  // tab/CR o Excel roda como fórmula, mesmo entre aspas: um membro da Família
+  // poderia mandar dados da planilha para fora. O ' na frente faz o Excel
+  // mostrar como texto. Não vale para Data e Valor, que o app monta.
+  const texto = (v) => {
+    const t = String(v ?? "");
+    return /^[=+\-@\t\r]/.test(t) ? `'${t}` : t;
   };
   const cabecalho = [
     "Data",
@@ -170,12 +178,12 @@ export function gerarCSV(lista, nomes) {
   ];
   const linhas = lista.map((l) => [
     l.data.split("-").reverse().join("/"),
-    l.descricao,
-    TIPOS[l.tipo] ?? l.tipo,
-    l.categorias?.nome ?? "",
-    nomeDaConta(l, nomes),
-    FORMAS[l.forma_pagamento] ?? l.forma_pagamento,
-    textoParcela(l),
+    texto(l.descricao),
+    texto(TIPOS[l.tipo] ?? l.tipo),
+    texto(l.categorias?.nome ?? ""),
+    texto(nomeDaConta(l, nomes)),
+    texto(FORMAS[l.forma_pagamento] ?? l.forma_pagamento),
+    texto(textoParcela(l)),
     (sinal(l) * Number(l.valor)).toFixed(2).replace(".", ","),
   ]);
   return (

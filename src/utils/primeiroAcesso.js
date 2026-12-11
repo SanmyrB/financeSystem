@@ -245,6 +245,35 @@ export function montarPayload(dados) {
   };
 }
 
+// Nome repetido recusado pelo banco (erro 23505) ao concluir: diz o que
+// já existe e onde trocar, em vez do genérico "já existe um item".
+// O banco manda algo como:
+//   message: duplicate key value violates unique constraint "carteiras_..."
+//   details: Key (espaco_id, nome)=(<uuid do espaço>, Conta corrente) already exists.
+const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
+const REPETIDOS = [
+  { tabela: "carteira_categoria", oQue: null }, // ligação interna, sem nome
+  { tabela: "carteira", oQue: "uma carteira", onde: "Conta" },
+  { tabela: "categoria", oQue: "uma categoria", onde: "Categorias" },
+  { tabela: "aplica", oQue: "uma aplicação", onde: "Extrato" },
+];
+
+export function nomeRepetido(err) {
+  const restricao = /constraint "([^"]+)"/.exec(err?.message ?? "")?.[1] ?? "";
+  const alvo = REPETIDOS.find((r) => restricao.includes(r.tabela));
+  const chave = /Key \((.+?)\)=\((.+)\) already exists/.exec(err?.details ?? "");
+  const nome =
+    chave && chave[1].includes("nome")
+      ? chave[2]
+          .replace(new RegExp(`^${UUID},\\s*`, "i"), "")
+          .replace(new RegExp(`,\\s*${UUID}$`, "i"), "")
+      : null;
+
+  if (!alvo?.oQue || !nome)
+    return "Já existe um registro igual a um dos que você está criando. Confira os nomes em cada passo e tente de novo.";
+  return `Já existe ${alvo.oQue} chamada "${nome}" no seu espaço. Clique em Editar, ao lado de ${alvo.onde}, e escolha outro nome.`;
+}
+
 // "Configurar depois": só o modelo de categorias e a conta com saldo zero
 export const payloadPadrao = () => montarPayload(estadoInicial());
 

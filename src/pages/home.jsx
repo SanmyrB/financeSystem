@@ -19,10 +19,12 @@ const HomePage = ({ session }) => {
     return () => window.removeEventListener("espaco-ativo", trocou);
   }, []);
 
-  // Abriu um convite antes de entrar na conta: volta para ele
+  // Abriu um convite antes de entrar na conta: volta para ele.
+  // lerConvitePendente só devolve código em formato válido (services/familia.js)
   useEffect(() => {
     const codigo = lerConvitePendente();
-    if (codigo) navigate(`/convite/${codigo}`, { replace: true });
+    if (codigo)
+      navigate(`/convite/${encodeURIComponent(codigo)}`, { replace: true });
   }, [navigate]);
 
   return (

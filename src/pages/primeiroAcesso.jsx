@@ -13,7 +13,10 @@ import {
 import Button from "../components/button";
 import Input from "../components/input";
 import { supabase } from "../services/connectionLogin";
-import { concluirConfiguracao } from "../services/primeiroAcesso";
+import {
+  chaveRespostasLocais,
+  concluirConfiguracao,
+} from "../services/primeiroAcesso";
 import { lerExtratoPdf } from "../services/lerPdf";
 import { brl, paraNumero } from "../utils/orcamento";
 import { dataBR, mensagemDeErro } from "../utils/investimentos";
@@ -28,6 +31,7 @@ import {
   categoriasFinais,
   chavesEmUso,
   montarPayload,
+  nomeRepetido,
   novaCategoria,
   pagoCom,
   payloadPadrao,
@@ -46,9 +50,8 @@ const ICONES = {
 const CAMPO =
   "h-10 rounded-lg border border-borda bg-cartao px-3 text-sm font-normal text-grafite focus:border-ardosia focus:outline-none focus:ring-4 focus:ring-celeste/40";
 
-// As respostas ficam no navegador até concluir: fechar a aba não perde nada
-const chaveLocal = (usuarioId) => `primeiro-acesso:${usuarioId}`;
-
+// As respostas ficam no navegador até concluir: fechar a aba não perde nada.
+// Sair da conta apaga (ver apagarRespostasLocais em services/primeiroAcesso.js)
 function carregar(chave) {
   try {
     return restaurar(JSON.parse(localStorage.getItem(chave)));
@@ -61,7 +64,7 @@ function carregar(chave) {
 // Página
 // ---------------------------------------------------------------------
 export default function PrimeiroAcesso({ session, onConcluido }) {
-  const chave = chaveLocal(session.user.id);
+  const chave = chaveRespostasLocais(session.user.id);
   const [dados, setDados] = useState(() => carregar(chave));
   const [erro, setErro] = useState("");
   const [salvando, setSalvando] = useState(false);
@@ -105,9 +108,15 @@ export default function PrimeiroAcesso({ session, onConcluido }) {
         localStorage.removeItem(chave);
         return onConcluido();
       }
-      setErro(
-        mensagemDeErro(err, "Não foi possível concluir. Tente novamente."),
-      );
+      if (err?.code === "23505") {
+        // Nome repetido: diz qual e onde trocar
+        console.error(err);
+        setErro(nomeRepetido(err));
+      } else {
+        setErro(
+          mensagemDeErro(err, "Não foi possível concluir. Tente novamente."),
+        );
+      }
       setSalvando(false);
     }
   }
