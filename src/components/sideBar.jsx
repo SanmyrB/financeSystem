@@ -166,8 +166,16 @@ export default function Sidebar({ espacos }) {
           >
             Sair
           </Button>
-          <p className="mt-4 px-2 text-xs text-muda">
-            © A Par 2026
+          <p className="mt-4 flex flex-wrap gap-x-2 px-2 text-xs text-muda">
+            <span>© A Par 2026</span>
+            <span aria-hidden="true">·</span>
+            <NavLink to="/privacidade" onClick={onFechar} className="hover:text-ardosia hover:underline">
+              Privacidade
+            </NavLink>
+            <span aria-hidden="true">·</span>
+            <NavLink to="/termos" onClick={onFechar} className="hover:text-ardosia hover:underline">
+              Termos
+            </NavLink>
           </p>
         </div>
       </aside>

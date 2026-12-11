@@ -1,0 +1,32 @@
+// ---------------------------------------------------------------------
+// Termos de Uso e Política de Privacidade (LGPD)
+// Os textos ficam em pages/privacidade.jsx e pages/termos.jsx.
+//
+// O aceite fica no cadastro do login (user_metadata.termos_versao e
+// termos_aceitos_em): no cadastro, junto com o signUp; para quem já tinha
+// conta, na tela de aceite (components/AceiteTermos.jsx).
+// Ao mudar algo importante nos textos, troque VERSAO_TERMOS: todo mundo vê
+// a tela de aceite de novo no próximo acesso.
+// ---------------------------------------------------------------------
+
+export const VERSAO_TERMOS = "2026-12-11";
+
+// "2026-12-11" -> "11/12/2026"
+export const dataDaVersao = (versao = VERSAO_TERMOS) =>
+  versao.split("-").reverse().join("/");
+
+// Quem responde pelos dados (controlador, na LGPD) e o canal para pedidos
+export const CONTROLADOR = {
+  nome: "Sanmyr", // TODO: nome completo
+  email: "sanmyrb@gmail.com",
+};
+
+// O usuário logado já aceitou a versão atual?
+export const precisaAceitarTermos = (usuario) =>
+  !!usuario && usuario.user_metadata?.termos_versao !== VERSAO_TERMOS;
+
+// O que vai para user_metadata ao aceitar
+export const dadosDoAceite = (agora = new Date()) => ({
+  termos_versao: VERSAO_TERMOS,
+  termos_aceitos_em: agora.toISOString(),
+});

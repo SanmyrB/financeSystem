@@ -74,6 +74,16 @@ Na aba Configurações, o usuário pode alterar o próprio perfil: nome, e-mail 
 
 A aba também reúne todas as categorias do sistema, agrupadas pela classificação. É possível criar novas categorias, editar o nome e a classificação e desativar as que não são mais usadas. Os lançamentos antigos continuam com a categoria desativada, que pode ser reativada a qualquer momento. Uma categoria também pode ser marcada como privada: no modo casal, os lançamentos dela só aparecem para quem os registrou.
 
+## Privacidade e LGPD
+
+Os Termos de Uso (`/termos`) e a Política de Privacidade (`/privacidade`) ficam abertos a qualquer pessoa, com links na tela de login e no menu. Quem cria a conta aceita os dois no cadastro; quem já tinha conta vê uma tela de aceite no próximo acesso, e a tela volta sempre que os textos mudam de versão.
+
+Em Meu perfil, a pessoa pode apagar a própria conta, confirmando a senha. O espaço pessoal e tudo dele são apagados; na Família, os lançamentos privados de quem saiu são apagados e os outros continuam com quem fica, sem autor.
+
+## Testes
+
+Os cálculos do sistema (saldos, cartão, orçamento, metas, investimentos, leitura do extrato e importação) têm testes automáticos, que rodam com `npm test`.
+
 ## Perspectivas do sistema
 
 A ideia é, futuramente, adicionar módulos em que seja possível criar uma família e fazer a gestão financeira dela, além de módulos para pequenos comércios e condomínios, sempre com foco em transparência e gestão financeira.

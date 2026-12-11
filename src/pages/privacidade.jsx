@@ -1,0 +1,197 @@
+import DocumentoLegal, { Lista, Secao } from "../components/DocumentoLegal";
+import { CONTROLADOR } from "../utils/legal";
+
+// Política de Privacidade (LGPD, Lei 13.709/2018). Ao mudar algo importante,
+// troque VERSAO_TERMOS em utils/legal.js para pedir um novo aceite.
+export default function Privacidade() {
+  const email = (
+    <a href={`mailto:${CONTROLADOR.email}`} className="text-ardosia hover:underline">
+      {CONTROLADOR.email}
+    </a>
+  );
+
+  return (
+    <DocumentoLegal titulo="Política de Privacidade">
+      <p>
+        O A Par guarda dados sobre o seu dinheiro, então explicamos aqui, sem
+        juridiquês, o que coletamos, para quê, com quem compartilhamos e como
+        você controla tudo isso, conforme a Lei Geral de Proteção de Dados
+        (LGPD).
+      </p>
+
+      <Secao titulo="1. Quem cuida dos seus dados">
+        <p>
+          O A Par é mantido por {CONTROLADOR.nome}, pessoa física, que é o
+          responsável (o “controlador”, na LGPD) pelos dados tratados no
+          serviço. Para qualquer assunto sobre os seus dados, escreva para{" "}
+          {email}.
+        </p>
+      </Secao>
+
+      <Secao titulo="2. Quais dados coletamos">
+        <Lista>
+          <li>
+            <strong>Cadastro:</strong> nome, e-mail e senha. A senha é guardada
+            de forma cifrada (hash) pelo nosso fornecedor de login, e nem nós
+            conseguimos lê-la.
+          </li>
+          <li>
+            <strong>O que você registra:</strong> lançamentos (valor, data,
+            descrição, categoria e forma de pagamento), contas e carteiras,
+            cartões (nome, limite e dias de fechamento e vencimento, nunca o
+            número do cartão), orçamento, metas e investimentos.
+          </li>
+          <li>
+            <strong>Extrato bancário (opcional):</strong> no primeiro acesso,
+            o PDF do extrato é lido no seu próprio navegador e não é enviado
+            para nós. Só os movimentos que você confirmar são gravados.
+          </li>
+          <li>
+            <strong>Família:</strong> de quais espaços você participa, o seu
+            papel (dono ou membro) e os convites que você cria.
+          </li>
+          <li>
+            <strong>Preferências:</strong> tema, tutoriais já vistos e a data
+            em que você aceitou estes termos.
+          </li>
+          <li>
+            <strong>Dados técnicos:</strong> registros de acesso (endereço IP,
+            navegador, data e hora) guardados pelos nossos fornecedores para
+            segurança.
+          </li>
+        </Lista>
+        <p>
+          Não pedimos senha de banco, número de cartão, CPF nem localização.
+          Não usamos cookies de publicidade nem ferramentas de análise ou
+          rastreamento.
+        </p>
+      </Secao>
+
+      <Secao titulo="3. Para que usamos e com qual base legal">
+        <Lista>
+          <li>
+            <strong>Fazer o A Par funcionar</strong> (saldos, orçamento,
+            metas, investimentos e o espaço da Família): é necessário para o
+            serviço que você pediu ao criar a conta (execução de contrato, art.
+            7º, V, da LGPD).
+          </li>
+          <li>
+            <strong>Falar com você sobre a conta</strong> (confirmação de
+            cadastro, redefinição de senha e avisos de troca de senha ou de
+            e-mail): também execução de contrato.
+          </li>
+          <li>
+            <strong>Segurança</strong> (registros de acesso, confirmação de
+            e-mail, limite de tentativas de login): legítimo interesse e
+            proteção da sua conta (art. 7º, IX).
+          </li>
+        </Lista>
+        <p>
+          Não vendemos, não alugamos e não usamos os seus dados para
+          publicidade.
+        </p>
+      </Secao>
+
+      <Secao titulo="4. Com quem compartilhamos">
+        <Lista>
+          <li>
+            <strong>Fornecedores que fazem o serviço funcionar:</strong>{" "}
+            Supabase (banco de dados, login e envio de e-mails) e Vercel
+            (hospedagem do site). Eles tratam os dados só para prestar esse
+            serviço (são “operadores”, na LGPD).
+          </li>
+          <li>
+            <strong>Pessoas da sua Família no A Par:</strong> quem participa
+            do espaço Família vê os dados desse espaço (lançamentos, contas,
+            orçamento e metas), menos os lançamentos de categorias privadas,
+            que só quem registrou vê. O seu espaço pessoal só você vê.
+          </li>
+          <li>
+            <strong>Autoridades:</strong> quando a lei ou uma ordem judicial
+            exigir.
+          </li>
+        </Lista>
+      </Secao>
+
+      <Secao titulo="5. Dados guardados fora do Brasil">
+        <p>
+          Os servidores do Supabase e da Vercel que usamos ficam nos Estados
+          Unidos. Essa transferência internacional é necessária para prestar o
+          serviço que você contratou e segue o art. 33 da LGPD, com as
+          garantias contratuais e de segurança desses fornecedores.
+        </p>
+      </Secao>
+
+      <Secao titulo="6. Por quanto tempo guardamos">
+        <p>
+          Enquanto a sua conta existir. Quando você apaga a conta (em Meu
+          perfil), os dados saem do banco na hora: o espaço pessoal e tudo
+          dele, e os seus lançamentos privados na Família. Os outros
+          lançamentos que você fez na Família continuam com ela, sem o seu
+          nome, porque fazem parte das contas de quem continua. Cópias de
+          segurança e registros técnicos dos fornecedores, quando existem, são
+          descartados no ciclo deles.
+        </p>
+      </Secao>
+
+      <Secao titulo="7. Os seus direitos">
+        <p>Pela LGPD (art. 18), você pode pedir a qualquer momento:</p>
+        <Lista>
+          <li>confirmação de que tratamos os seus dados e acesso a eles;</li>
+          <li>correção de dados incompletos, errados ou desatualizados;</li>
+          <li>
+            anonimização, bloqueio ou eliminação de dados desnecessários ou
+            tratados em desacordo com a lei;
+          </li>
+          <li>portabilidade dos dados;</li>
+          <li>eliminação dos dados e informação sobre com quem os compartilhamos;</li>
+          <li>revogação do consentimento, quando ele for a base do tratamento;</li>
+          <li>oposição a um tratamento, quando cabível.</li>
+        </Lista>
+        <p>
+          Boa parte disso você faz sozinho no app: corrigir nome e e-mail e
+          apagar a conta em Meu perfil, e baixar os lançamentos em CSV na
+          página Transações. Para o resto, escreva para {email}: respondemos em
+          até 15 dias. Você também pode reclamar à Autoridade Nacional de
+          Proteção de Dados (ANPD).
+        </p>
+      </Secao>
+
+      <Secao titulo="8. Segurança">
+        <p>
+          A conexão é sempre cifrada (HTTPS), cada espaço fica isolado no banco
+          de dados (só quem participa dele tem acesso), a senha precisa ser
+          forte e é pedida de novo para trocar a senha ou apagar a conta, e o
+          sistema passa por revisões de segurança. Nenhum sistema é 100%
+          seguro: se acontecer um incidente que possa causar risco ou dano
+          relevante a você, avisamos você e a ANPD.
+        </p>
+      </Secao>
+
+      <Secao titulo="9. O que fica no seu navegador">
+        <p>
+          O A Par guarda no armazenamento local do navegador: a sessão de
+          login, o tema, o espaço aberto, os tutoriais já vistos, um convite
+          pendente e, até você concluir, as respostas do primeiro acesso. Nada
+          disso é usado para rastrear você. Ao sair da conta, a sessão e as
+          respostas do primeiro acesso são apagadas.
+        </p>
+      </Secao>
+
+      <Secao titulo="10. Idade">
+        <p>O A Par é para maiores de 18 anos.</p>
+      </Secao>
+
+      <Secao titulo="11. Mudanças nesta política">
+        <p>
+          A data da versão fica no topo. Se mudarmos algo importante, avisamos
+          no app e pedimos um novo aceite.
+        </p>
+      </Secao>
+
+      <Secao titulo="12. Contato">
+        <p>Dúvidas e pedidos sobre os seus dados: {email}.</p>
+      </Secao>
+    </DocumentoLegal>
+  );
+}

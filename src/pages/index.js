@@ -15,8 +15,12 @@ const Investments = lazy(() => import("./investments"));
 const SettingsPage = lazy(() => import("./Settings"));
 const PrimeiroAcesso = lazy(() => import("./primeiroAcesso"));
 const Convite = lazy(() => import("./convite"));
+const Privacidade = lazy(() => import("./privacidade"));
+const Termos = lazy(() => import("./termos"));
 
 export {
+  Privacidade,
+  Termos,
   Convite,
   PrimeiroAcesso,
   HomePage,

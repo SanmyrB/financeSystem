@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link, useLocation } from "react-router-dom";
 import FormLogin from "../components/FormLogin";
 import FormCadastro from "../components/FormCadastro";
 import Button from "../components/button";
@@ -7,10 +8,20 @@ const ANIMACAO = "transition-all duration-[600ms] ease-in-out";
 
 export default function AuthPage({ inicioCadastro = false }) {
   const [modoCadastro, setModoCadastro] = useState(inicioCadastro);
+  // Aviso deixado por outra tela (ex.: "Sua conta foi apagada.")
+  const aviso = useLocation().state?.aviso;
 
   return (
-    <div className="flex min-h-screen items-center justify-center p-4">
-      <div className="relative min-h-[520px] w-full max-w-3xl overflow-hidden rounded-2xl bg-cartao shadow-lg">
+    <div className="flex min-h-screen flex-col items-center justify-center gap-4 p-4">
+      {aviso && (
+        <p
+          role="status"
+          className="w-full max-w-3xl rounded-xl bg-salvia/60 px-4 py-3 text-sm text-grafite"
+        >
+          {aviso}
+        </p>
+      )}
+      <div className="relative min-h-[560px] w-full max-w-3xl overflow-hidden rounded-2xl bg-cartao shadow-lg">
         <div
           inert={modoCadastro}
           className={`absolute inset-y-0 left-0 z-20 w-1/2 ${ANIMACAO}
@@ -57,6 +68,14 @@ export default function AuthPage({ inicioCadastro = false }) {
           </div>
         </div>
       </div>
+      <nav className="flex gap-4 text-sm text-muda">
+        <Link to="/termos" className="hover:text-ardosia hover:underline">
+          Termos de Uso
+        </Link>
+        <Link to="/privacidade" className="hover:text-ardosia hover:underline">
+          Política de Privacidade
+        </Link>
+      </nav>
     </div>
   );
 }

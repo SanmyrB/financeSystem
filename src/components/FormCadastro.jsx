@@ -1,8 +1,10 @@
 import { useState } from "react";
 import { supabase } from "../services/connectionLogin";
 import { avaliarSenha } from "../utils/passwordStrenght";
+import { dadosDoAceite } from "../utils/legal";
 import Input from "./input";
 import Button from "./button";
+import CaixaAceite from "./CaixaAceite";
 
 export default function FormCadastro() {
   const [formData, setFormData] = useState({
@@ -12,6 +14,7 @@ export default function FormCadastro() {
   });
   const [mensagem, setMensagem] = useState("");
   const [enviando, setEnviando] = useState(false);
+  const [aceito, setAceito] = useState(false);
   const senha = avaliarSenha(formData.password);
 
   function handleChange(e) {
@@ -20,12 +23,15 @@ export default function FormCadastro() {
 
   async function handleSubmit(e) {
     e.preventDefault();
-    if (!senha.forte) return;
+    if (!senha.forte || !aceito) return;
     setEnviando(true);
+    // O aceite dos termos vai junto do cadastro (ver utils/legal.js)
     const { error } = await supabase.auth.signUp({
       email: formData.email,
       password: formData.password,
-      options: { data: { Complete_Name: formData.completeName } },
+      options: {
+        data: { Complete_Name: formData.completeName, ...dadosDoAceite() },
+      },
     });
     setEnviando(false);
     setMensagem(
@@ -69,9 +75,10 @@ export default function FormCadastro() {
             : ""
         }
       />
+      <CaixaAceite marcado={aceito} onMudar={setAceito} />
       <Button
         type="submit"
-        disabled={!senha.forte}
+        disabled={!senha.forte || !aceito}
         carregando={enviando}
         className="mt-2"
       >

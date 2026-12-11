@@ -1,0 +1,147 @@
+import { describe, expect, it } from "vitest";
+import {
+  faturaDaCompra,
+  inicioDaBusca,
+  limiteDoCartao,
+  proximasFaturas,
+} from "./cartao";
+
+describe("faturaDaCompra", () => {
+  it("compra antes do fechamento cai na fatura do mês", () => {
+    expect(faturaDaCompra("2026-03-05", 10, 17)).toEqual({
+      fechamento: "2026-03-10",
+      vencimento: "2026-03-17",
+    });
+  });
+
+  it("compra no dia do fechamento vai para a fatura seguinte", () => {
+    expect(faturaDaCompra("2026-03-10", 10, 17)).toEqual({
+      fechamento: "2026-04-10",
+      vencimento: "2026-04-17",
+    });
+  });
+
+  it("vencimento antes do dia do fechamento fica no mês seguinte", () => {
+    expect(faturaDaCompra("2026-01-10", 25, 5)).toEqual({
+      fechamento: "2026-01-25",
+      vencimento: "2026-02-05",
+    });
+  });
+
+  it("vencimento no mesmo dia do fechamento fica no mês seguinte", () => {
+    expect(faturaDaCompra("2026-03-05", 10, 10).vencimento).toBe("2026-04-10");
+  });
+
+  it("passa a virada do ano", () => {
+    expect(faturaDaCompra("2026-12-28", 28, 5)).toEqual({
+      fechamento: "2027-01-28",
+      vencimento: "2027-02-05",
+    });
+  });
+
+  it("fechamento no dia 31 vira o último dia de fevereiro", () => {
+    expect(faturaDaCompra("2026-02-20", 31, 10)).toEqual({
+      fechamento: "2026-02-28",
+      vencimento: "2026-03-10",
+    });
+    // No último dia de fevereiro a fatura já fechou
+    expect(faturaDaCompra("2026-02-28", 31, 10)).toEqual({
+      fechamento: "2026-03-31",
+      vencimento: "2026-04-10",
+    });
+  });
+});
+
+describe("limiteDoCartao", () => {
+  const cartao = { id: 1, limite: "5000", dia_fechamento: 10, dia_vencimento: 17 };
+  const lancamentos = [
+    { cartao_id: 1, data: "2026-11-05", valor: "100" }, // fatura de 17/11, paga
+    { cartao_id: 1, data: "2026-11-20", valor: "200" }, // fatura de 17/12
+    { cartao_id: 1, data: "2026-12-03", valor: "300" }, // fatura de 17/12
+    { cartao_id: 1, data: "2027-01-03", valor: "150" }, // parcela futura
+    { cartao_id: 2, data: "2026-12-03", valor: "999" }, // outro cartão
+  ];
+  const pagas = [{ cartao_id: 1, vencimento: "2026-11-17" }];
+
+  it("toda fatura não paga ocupa o limite", () => {
+    const r = limiteDoCartao(cartao, lancamentos, pagas, "2026-12-11");
+    expect(r.faturas).toEqual([
+      { vencimento: "2026-12-17", valor: 500 },
+      { vencimento: "2027-01-17", valor: 150 },
+    ]);
+    expect(r.usado).toBe(650);
+    expect(r.disponivel).toBe(4350);
+    expect(r.percentual).toBeCloseTo(13, 5);
+    expect(r.proximaFatura).toEqual({ vencimento: "2026-12-17", valor: 500 });
+    expect(r.futuras).toBe(150);
+  });
+
+  it("sem limite cadastrado não calcula disponível", () => {
+    const r = limiteDoCartao({ ...cartao, limite: null }, lancamentos, pagas, "2026-12-11");
+    expect(r.limite).toBeNull();
+    expect(r.disponivel).toBeNull();
+    expect(r.percentual).toBe(0);
+  });
+
+  it("percentual não passa de 100", () => {
+    const r = limiteDoCartao({ ...cartao, limite: "100" }, lancamentos, pagas, "2026-12-11");
+    expect(r.percentual).toBe(100);
+    expect(r.disponivel).toBe(-550);
+  });
+
+  it("cartão sem dias cadastrados conta do mês atual em diante", () => {
+    const semDias = { id: 1, limite: "1000" };
+    const r = limiteDoCartao(semDias, lancamentos, [], "2026-12-11");
+    expect(r.usado).toBe(450); // 300 (dez) + 150 (jan); novembro fica fora
+  });
+});
+
+describe("proximasFaturas", () => {
+  const cartoes = [
+    { id: 1, nome: "Nubank", dia_fechamento: 10, dia_vencimento: 17 },
+    { id: 2, nome: "Inter", dia_fechamento: null, dia_vencimento: null },
+  ];
+  const lancamentos = [
+    { id: 1, cartao_id: 1, data: "2026-11-05", valor: "100", descricao: "A" },
+    { id: 3, cartao_id: 1, data: "2026-11-25", valor: "50", descricao: "C" },
+    { id: 2, cartao_id: 1, data: "2026-11-20", valor: "200", descricao: "B" },
+    { id: 4, cartao_id: 1, data: "2026-12-11", valor: "80" },
+    { id: 5, cartao_id: 2, data: "2026-12-01", valor: "999" },
+  ];
+
+  it("classifica atrasada, fechada e aberta e ordena por vencimento", () => {
+    const r = proximasFaturas(cartoes, lancamentos, [], "2026-12-11");
+    expect(r.map((f) => [f.vencimento, f.status, f.valor])).toEqual([
+      ["2026-11-17", "atrasada", 100],
+      ["2026-12-17", "fechada", 250],
+      ["2027-01-17", "aberta", 80],
+    ]);
+    expect(r[0].diasParaVencer).toBe(-24);
+    expect(r[1].diasParaVencer).toBe(6);
+    expect(r[1].mesReferencia).toBe("2026-12");
+  });
+
+  it("lista as compras da fatura em ordem de data", () => {
+    const fechada = proximasFaturas(cartoes, lancamentos, [], "2026-12-11")[1];
+    expect(fechada.compras).toBe(2);
+    expect(fechada.itens.map((i) => i.id)).toEqual([2, 3]);
+  });
+
+  it("fatura paga sai da lista e cartão sem dias fica de fora", () => {
+    const r = proximasFaturas(
+      cartoes,
+      lancamentos,
+      [{ cartao_id: 1, vencimento: "2026-11-17" }],
+      "2026-12-11",
+    );
+    expect(r.map((f) => f.vencimento)).toEqual(["2026-12-17", "2027-01-17"]);
+    expect(r.every((f) => f.cartaoId === 1)).toBe(true);
+  });
+});
+
+describe("inicioDaBusca", () => {
+  it("volta 3 meses e passa a virada do ano", () => {
+    expect(inicioDaBusca("2026-02-15")).toBe("2025-11-01");
+    expect(inicioDaBusca("2026-12-11")).toBe("2026-09-01");
+  });
+});

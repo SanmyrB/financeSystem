@@ -35,5 +35,10 @@ export function mensagemErroPerfil(err) {
     return "Muitas tentativas seguidas. Espere alguns minutos e tente de novo.";
   if (codigo === "reauthentication_needed")
     return "Por segurança, saia e entre de novo antes de trocar a senha.";
+  // Regras das funções do banco (ex.: apagar_minha_conta) já vêm em português
+  if (codigo === "P0001" && texto) return texto;
+  // Função ainda não criada no banco (SQL não rodado)
+  if (codigo === "PGRST202")
+    return "Isso ainda não está disponível. Tente de novo mais tarde.";
   return "Não foi possível salvar. Tente novamente.";
 }

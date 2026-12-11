@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { ChevronDown, X } from "lucide-react";
 import Janela from "./Janela";
 import Input from "./input";
 import Button from "./button";
 import Esqueleto from "./Esqueleto";
 import {
+  apagarConta,
   buscarPerfil,
   salvarNome,
   trocarEmail,
@@ -45,8 +47,13 @@ function Formulario() {
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState(SENHA_VAZIA);
   const [verSenha, setVerSenha] = useState(false);
-  const [salvando, setSalvando] = useState(null); // "nome" | "email" | "senha"
+  const [salvando, setSalvando] = useState(null); // "nome" | "email" | "senha" | "apagar"
   const [aviso, setAviso] = useState(null);
+  // Apagar a conta: recolhido; pede a senha e uma segunda confirmação
+  const [verApagar, setVerApagar] = useState(false);
+  const [senhaApagar, setSenhaApagar] = useState("");
+  const [confirmarApagar, setConfirmarApagar] = useState(false);
+  const navigate = useNavigate();
 
   useEffect(() => {
     buscarPerfil()
@@ -106,6 +113,24 @@ function Formulario() {
     if (ok) {
       setSenha(SENHA_VAZIA);
       setVerSenha(false);
+    }
+  }
+
+  async function apagar(e) {
+    e.preventDefault();
+    if (!confirmarApagar) return setConfirmarApagar(true);
+    setSalvando("apagar");
+    setAviso(null);
+    try {
+      await apagarConta(perfil.email, senhaApagar);
+      navigate("/", {
+        replace: true,
+        state: { aviso: "Sua conta e os seus dados foram apagados." },
+      });
+    } catch (err) {
+      setAviso({ tipo: "erro", texto: mensagemErroPerfil(err) });
+      setConfirmarApagar(false);
+      setSalvando(null);
     }
   }
 
@@ -228,6 +253,80 @@ function Formulario() {
             >
               Trocar senha
             </Button>
+          </form>
+        )}
+      </div>
+
+      {/* Apagar a conta (LGPD): recolhido até ser clicado */}
+      <div className="border-t border-borda/50 pt-3">
+        <button
+          type="button"
+          onClick={() => {
+            setVerApagar((v) => !v);
+            setConfirmarApagar(false);
+          }}
+          aria-expanded={verApagar}
+          className="flex w-full items-center justify-between rounded-lg py-1 text-left font-semibold text-erro"
+        >
+          Apagar minha conta
+          <ChevronDown
+            size={18}
+            className={`text-muda transition ${verApagar ? "rotate-180" : ""}`}
+          />
+        </button>
+
+        {verApagar && (
+          <form onSubmit={apagar} className="mt-2 flex flex-col gap-2 text-sm">
+            <p className="text-grafite">Isto não pode ser desfeito:</p>
+            <ul className="flex list-disc flex-col gap-1 pl-5 text-muda">
+              <li>o seu espaço pessoal e tudo o que está nele são apagados;</li>
+              <li>
+                na Família, os seus lançamentos privados são apagados e os
+                outros continuam com ela, sem o seu nome;
+              </li>
+              <li>
+                se você for o dono da Família, ela passa para quem entrou
+                primeiro; se for a única pessoa, ela é apagada.
+              </li>
+            </ul>
+            <p className="text-muda">
+              Quer guardar uma cópia? Exporte os lançamentos em CSV na página
+              Transações antes.
+            </p>
+            <Input
+              label="Sua senha"
+              type="password"
+              value={senhaApagar}
+              onChange={(e) => {
+                setSenhaApagar(e.target.value);
+                setConfirmarApagar(false);
+              }}
+              autoComplete="current-password"
+            />
+            {confirmarApagar && (
+              <p role="alert" className="font-semibold text-erro">
+                Tem certeza? Clique de novo para apagar para sempre.
+              </p>
+            )}
+            <div className="flex gap-2">
+              {confirmarApagar && (
+                <Button
+                  type="button"
+                  variante="secundario"
+                  onClick={() => setConfirmarApagar(false)}
+                >
+                  Cancelar
+                </Button>
+              )}
+              <Button
+                type="submit"
+                disabled={!senhaApagar}
+                carregando={salvando === "apagar"}
+                className="!bg-erro !text-cartao hover:!bg-erro/90"
+              >
+                {confirmarApagar ? "Apagar para sempre" : "Apagar minha conta"}
+              </Button>
+            </div>
           </form>
         )}
       </div>

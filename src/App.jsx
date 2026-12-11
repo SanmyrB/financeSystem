@@ -12,6 +12,8 @@ import {
   SettingsPage,
   PrimeiroAcesso,
   Convite,
+  Privacidade,
+  Termos,
 } from "./pages";
 import { Routes, Route, Navigate } from "react-router-dom";
 import {
@@ -23,6 +25,8 @@ import {
   buscarConfiguracao,
 } from "./services/primeiroAcesso";
 import Carregando from "./components/Carregando";
+import AceiteTermos from "./components/AceiteTermos";
+import { precisaAceitarTermos } from "./utils/legal";
 
 // Quem abre o link de "Esqueceu a senha?" já recebe uma sessão (o link
 // funciona como um login de uso único), mas ela só serve para cadastrar a
@@ -38,9 +42,12 @@ function guardarRecuperacao(usuarioId) {
 
 // configurado: null = ainda verificando | false = falta a configuração inicial
 // recuperando: sessão aberta pelo link de redefinição, ainda sem senha nova
+// Quem ainda não aceitou a versão atual dos termos vê a tela de aceite
+// antes de qualquer página interna (utils/legal.js)
 function RotaPrivada({ session, recuperando, configurado, children }) {
   if (!session) return <Navigate to="/" replace />;
   if (recuperando) return <Navigate to="/new-password" replace />;
+  if (precisaAceitarTermos(session.user)) return <AceiteTermos />;
   if (configurado == null) return <Carregando telaCheia />;
   if (!configurado) return <Navigate to="/primeiro-acesso" replace />;
   return children;
@@ -50,6 +57,7 @@ function RotaPrivada({ session, recuperando, configurado, children }) {
 function RotaPrimeiroAcesso({ session, recuperando, configurado, children }) {
   if (!session) return <Navigate to="/" replace />;
   if (recuperando) return <Navigate to="/new-password" replace />;
+  if (precisaAceitarTermos(session.user)) return <AceiteTermos />;
   if (configurado == null) return <Carregando telaCheia />;
   if (configurado) return <Navigate to="/home" replace />;
   return children;
@@ -125,6 +133,9 @@ const App = () => {
           }
         />
         <Route path="/reset-password" element={<ResetPassword />} />
+        {/* Públicas: abrem com ou sem login */}
+        <Route path="/termos" element={<Termos />} />
+        <Route path="/privacidade" element={<Privacidade />} />
         <Route
           path="/new-password"
           element={

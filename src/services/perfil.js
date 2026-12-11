@@ -68,3 +68,40 @@ export async function trocarSenha(email, senhaAtual, senhaNova) {
   });
   if (error) throw error;
 }
+
+// Apaga a conta (LGPD, direito de eliminação). Entra de novo com a senha e,
+// na sequência, chama apagar_minha_conta (supabase/lgpd-excluir-conta.sql),
+// que só aceita um login por senha dos últimos minutos: quem tiver só a
+// sessão, sem a senha, não consegue apagar a conta de outra pessoa.
+export async function apagarConta(email, senha) {
+  const { data: login, error: erroSenha } =
+    await supabase.auth.signInWithPassword({ email, password: senha });
+  if (erroSenha) {
+    const e = new Error("senha_atual_errada");
+    e.code = "senha_atual_errada";
+    throw e;
+  }
+  const { error } = await supabase.rpc("apagar_minha_conta");
+  if (error) throw error;
+
+  // A conta não existe mais: limpa a sessão só neste navegador (o servidor
+  // já a invalidou) e o que o app guardou dela aqui
+  await supabase.auth.signOut({ scope: "local" });
+  apagarDadosLocais(login.user?.id);
+}
+
+// Chaves do app no navegador ligadas à pessoa (espaço ativo, tutoriais,
+// convite pendente). O tema fica: é do aparelho, não da conta.
+function apagarDadosLocais(usuarioId) {
+  try {
+    Object.keys(localStorage)
+      .filter(
+        (chave) =>
+          chave === "convite_pendente" ||
+          (usuarioId && chave.includes(usuarioId)),
+      )
+      .forEach((chave) => localStorage.removeItem(chave));
+  } catch {
+    // sem localStorage: nada foi guardado
+  }
+}
