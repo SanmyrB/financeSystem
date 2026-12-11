@@ -70,7 +70,7 @@ Em ambas as seções, é possível registrar novos aportes.
 
 ## Configurações
 
-Na aba Configurações, o usuário pode alterar o próprio perfil: nome, e-mail e senha. A troca de e-mail só passa a valer depois que o novo endereço é confirmado pelo link enviado a ele; até lá, o login continua com o e-mail antigo. Para trocar a senha, é preciso informar a senha atual.
+Na aba Configurações, o usuário pode alterar o próprio perfil: nome, e-mail e senha. A troca de e-mail só passa a valer depois que o usuário confirma pelos links enviados ao endereço atual e ao novo; até lá, o login continua com o e-mail antigo. Para trocar a senha, é preciso informar a senha atual.
 
 A aba também reúne todas as categorias do sistema, agrupadas pela classificação. É possível criar novas categorias, editar o nome e a classificação e desativar as que não são mais usadas. Os lançamentos antigos continuam com a categoria desativada, que pode ser reativada a qualquer momento. Uma categoria também pode ser marcada como privada: no modo casal, os lançamentos dela só aparecem para quem os registrou.
 

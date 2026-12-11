@@ -35,7 +35,9 @@ export async function salvarNome(id, nome) {
   if (erroAuth) throw erroAuth;
 }
 
-// O Supabase manda um link de confirmação; a troca só vale depois do clique
+// O Supabase manda um link para o e-mail atual e outro para o novo ("Secure
+// email change", ligado no painel); a troca só vale depois dos dois cliques.
+// Assim, quem tiver só a sessão não consegue pôr o próprio e-mail na conta.
 export async function trocarEmail(email) {
   const { error } = await supabase.auth.updateUser(
     { email },

@@ -89,7 +89,7 @@ function Formulario() {
     const ok = await executar(
       "email",
       () => trocarEmail(novo),
-      `Enviamos um link de confirmação para ${novo}. A troca vale depois que você clicar nele.`,
+      `Enviamos um link de confirmação para ${perfil.email} e outro para ${novo}. A troca vale depois que você clicar nos dois.`,
     );
     if (ok) setPerfil((p) => ({ ...p, emailNovo: novo }));
   }
@@ -167,8 +167,9 @@ function Formulario() {
         {perfil.emailNovo && (
           <p className="text-xs text-muda">
             Aguardando confirmação de{" "}
-            <strong className="text-grafite">{perfil.emailNovo}</strong>. Até
-            lá o login continua com {perfil.email}.
+            <strong className="text-grafite">{perfil.emailNovo}</strong>: clique
+            nos links enviados para os dois e-mails. Até lá o login continua
+            com {perfil.email}.
           </p>
         )}
       </form>
