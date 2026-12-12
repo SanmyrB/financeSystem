@@ -157,8 +157,10 @@ export default function Privacidade() {
         </Lista>
         <p>
           Boa parte disso você faz sozinho no app: corrigir nome e e-mail e
-          apagar a conta em Meu perfil, e baixar os lançamentos em CSV na
-          página Transações. Para o resto, escreva para {email}: respondemos em
+          apagar a conta em Meu perfil, e baixar uma cópia de todos os seus
+          dados (em planilha ou no formato JSON, para levar a outro sistema)
+          no botão Exportar da página Transações. Para o resto, escreva para{" "}
+          {email}: respondemos em
           até 15 dias. Você também pode reclamar à Autoridade Nacional de
           Proteção de Dados (ANPD).
         </p>

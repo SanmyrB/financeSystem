@@ -15,6 +15,7 @@ import TutorialDaPagina from "../components/TutorialDaPagina";
 import Esqueleto from "../components/Esqueleto";
 import SeletorMes from "../components/selectMonth";
 import ModalTransacao from "../components/ModalTransacao";
+import JanelaExportar from "../components/JanelaExportar";
 import Button from "../components/button";
 import {
   buscarTransacoes,
@@ -127,6 +128,7 @@ const Transactions = ({ session }) => {
   const [erro, setErro] = useState("");
   const [salvando, setSalvando] = useState(false);
   const [confirmarExclusao, setConfirmarExclusao] = useState(false);
+  const [exportando, setExportando] = useState(false);
 
   const [versao, setVersao] = useState(0);
   const chave = `${periodo.ano}-${periodo.mes}-${versao}`;
@@ -731,13 +733,13 @@ const Transactions = ({ session }) => {
           <Button
             type="button"
             variante="fantasma"
-            onClick={exportar}
-            disabled={visiveis.length === 0}
+            onClick={() => setExportando(true)}
             icon={<Download size={16} />}
-            title="Baixa em CSV o que está na tabela (com os filtros)"
+            title="Baixar esta tabela, todos os lançamentos ou todos os seus dados"
+            aria-label="Exportar"
             className="!w-auto shrink-0 ring-1 ring-borda"
           >
-            <span className="hidden sm:inline">Exportar CSV</span>
+            <span className="hidden sm:inline">Exportar</span>
           </Button>
         </div>
 
@@ -953,6 +955,13 @@ const Transactions = ({ session }) => {
           )}
         </div>
       </section>
+
+      <JanelaExportar
+        aberto={exportando}
+        onFechar={() => setExportando(false)}
+        onTabela={exportar}
+        linhasNaTabela={visiveis.length}
+      />
 
       <TutorialDaPagina
         nome="transacoes"

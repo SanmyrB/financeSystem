@@ -153,8 +153,10 @@ export function tipoDaSelecao(lista) {
 // ---------- Exportar CSV ----------
 
 // CSV no formato que o Excel em português abre direto:
-// ";" separa colunas, vírgula decimal, BOM para os acentos
-export function gerarCSV(lista, nomes) {
+// ";" separa colunas, vírgula decimal, BOM para os acentos.
+// espacos ([{ id, nome }], opcional): acrescenta a coluna "Espaço", para a
+// planilha com os lançamentos de todos os espaços (utils/exportacao.js)
+export function gerarCSV(lista, nomes, { espacos } = {}) {
   const celula = (v) => {
     const t = String(v ?? "");
     return /[;"\r\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
@@ -167,7 +169,9 @@ export function gerarCSV(lista, nomes) {
     const t = String(v ?? "");
     return /^[=+\-@\t\r]/.test(t) ? `'${t}` : t;
   };
+  const espaco = (id) => espacos.find((e) => e.id === id)?.nome ?? "—";
   const cabecalho = [
+    ...(espacos ? ["Espaço"] : []),
     "Data",
     "Descrição",
     "Tipo",
@@ -178,6 +182,7 @@ export function gerarCSV(lista, nomes) {
     "Valor",
   ];
   const linhas = lista.map((l) => [
+    ...(espacos ? [texto(espaco(l.espaco_id))] : []),
     l.data.split("-").reverse().join("/"),
     texto(l.descricao),
     texto(TIPOS[l.tipo] ?? l.tipo),

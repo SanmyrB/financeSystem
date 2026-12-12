@@ -87,8 +87,8 @@ export default function Termos() {
           O A Par é gratuito e oferecido como está. Ele pode ficar fora do ar,
           mudar ou ser encerrado; se for encerrado, avisaremos com
           antecedência razoável para você baixar os seus dados. Guarde uma
-          cópia do que for importante (a página Transações exporta os
-          lançamentos em CSV).
+          cópia do que for importante (o botão Exportar da página Transações
+          baixa todos os seus dados).
         </p>
       </Secao>
 

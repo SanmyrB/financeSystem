@@ -101,7 +101,7 @@ export const TUTORIAIS = {
       alvo: ["busca"],
       titulo: "Busque e exporte",
       texto:
-        "Procure pela descrição, pela categoria ou pela conta. O botão ao lado baixa a tabela em CSV, com os filtros aplicados.",
+        "Procure pela descrição, pela categoria ou pela conta. O botão Exportar, ao lado, baixa esta tabela, todos os seus lançamentos ou uma cópia de todos os seus dados.",
     },
     {
       id: "filtros",

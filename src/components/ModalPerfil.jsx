@@ -290,8 +290,8 @@ function Formulario() {
               </li>
             </ul>
             <p className="text-muda">
-              Quer guardar uma cópia? Exporte os lançamentos em CSV na página
-              Transações antes.
+              Quer guardar uma cópia? Antes de apagar, baixe os seus dados no
+              botão Exportar da página Transações.
             </p>
             <Input
               label="Sua senha"
