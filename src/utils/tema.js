@@ -4,8 +4,8 @@
 //   "sistema" = igual ao navegador/sistema (padrão) | "claro" | "escuro"
 // O tema escuro liga a classe "dark" no <html>; as cores mudam pelas
 // variáveis de src/theme/tailwind.css.
-// O index.html aplica o tema antes de a página aparecer (sem piscar
-// branco); a mesma regra está lá, em versão curta.
+// O public/tema.js (chamado no index.html) aplica o tema antes de a página
+// aparecer (sem piscar branco); a mesma regra está lá, em versão curta.
 // ---------------------------------------------------------------------
 
 const CHAVE = "tema";

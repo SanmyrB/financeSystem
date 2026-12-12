@@ -88,6 +88,15 @@ Os cálculos do sistema (saldos, cartão, orçamento, metas, investimentos, leit
 
 Toda semana, uma rotina do GitHub Actions (`.github/workflows/backup.yml`) copia o banco do Supabase e guarda a cópia criptografada por 90 dias. As instruções para abrir e restaurar um backup estão no começo desse arquivo.
 
+## Cabeçalhos de segurança
+
+O `vercel.json` manda ao navegador, em todas as páginas do site publicado, cabeçalhos que impedem outro site de abrir o A Par numa moldura (`X-Frame-Options`), desligam câmera, microfone e localização (`Permissions-Policy`) e evitam que endereços com código vazem para outros sites (`Referrer-Policy`). Eles não valem no `npm run dev`.
+
+A **Content-Security-Policy** deixa rodar só scripts do próprio site e só permite conexões com o Supabase do projeto e com o Google Fonts. Por enquanto ela está **só observando** (`Content-Security-Policy-Report-Only`): o navegador avisa no console o que seria bloqueado, mas não bloqueia nada. Para ela passar a valer, troque o nome do cabeçalho para `Content-Security-Policy`.
+
+- **Se o endereço do Supabase mudar** (projeto novo, outra região), troque-o também no `connect-src` da política. Senão, com a política valendo, o app não consegue falar com o banco.
+- **Script novo** precisa estar num arquivo do projeto, como o `public/tema.js`. Script escrito dentro do HTML é bloqueado.
+
 ## Perspectivas do sistema
 
 A ideia é, futuramente, adicionar módulos em que seja possível criar uma família e fazer a gestão financeira dela, além de módulos para pequenos comércios e condomínios, sempre com foco em transparência e gestão financeira.
