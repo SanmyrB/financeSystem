@@ -1,4 +1,14 @@
-@import url("https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=Figtree:wght@400;500;600&family=IBM+Plex+Mono&display=swap");
+/* Fontes servidas pelo próprio site (pacotes @fontsource), não pelo Google
+   Fonts: o navegador de quem usa o app não manda o IP para o Google, e a
+   Content-Security-Policy (vercel.json) só precisa liberar o próprio site.
+   Os mesmos pesos de antes. Cada arquivo tem os caracteres latinos em
+   partes, e o navegador baixa só a parte que a página usa. */
+@import "@fontsource/bricolage-grotesque/600.css";
+@import "@fontsource/bricolage-grotesque/700.css";
+@import "@fontsource/figtree/400.css";
+@import "@fontsource/figtree/500.css";
+@import "@fontsource/figtree/600.css";
+@import "@fontsource/ibm-plex-mono/400.css";
 
 @tailwind base;
 @tailwind components;

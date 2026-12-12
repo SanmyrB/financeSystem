@@ -1,5 +1,6 @@
 // Validações e mensagens da página Configurações (a página só exibe)
 import { avaliarSenha } from "./passwordStrenght";
+import { mensagemErroDoisFatores } from "./doisFatores";
 
 export const emailValido = (email) =>
   /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(email).trim());
@@ -35,6 +36,10 @@ export function mensagemErroPerfil(err) {
     return "Muitas tentativas seguidas. Espere alguns minutos e tente de novo.";
   if (codigo === "reauthentication_needed")
     return "Por segurança, saia e entre de novo antes de trocar a senha.";
+  // Código do app autenticador (verificação em duas etapas)
+  if (codigo === "codigo_invalido" || codigo.startsWith("mfa_") || codigo === "insufficient_aal")
+    return mensagemErroDoisFatores(err);
+  if (err?.hint === "dois_fatores") return "Confirme o código do app autenticador.";
   // Regras das funções do banco (ex.: apagar_minha_conta) já vêm em português
   if (codigo === "P0001" && texto) return texto;
   // Função ainda não criada no banco (SQL não rodado)

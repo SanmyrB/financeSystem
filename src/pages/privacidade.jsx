@@ -168,7 +168,9 @@ export default function Privacidade() {
 
       <Secao titulo="8. Segurança">
         <p>
-          A conexão é sempre cifrada (HTTPS), cada espaço fica isolado no banco
+          Você pode ativar em Meu perfil a verificação em duas etapas: além da
+          senha, o A Par passa a pedir um código gerado por um app autenticador
+          no seu celular. A conexão é sempre cifrada (HTTPS), cada espaço fica isolado no banco
           de dados (só quem participa dele tem acesso), a senha precisa ser
           forte e é pedida de novo para trocar a senha ou apagar a conta, as
           cópias de segurança são criptografadas e o sistema passa por
