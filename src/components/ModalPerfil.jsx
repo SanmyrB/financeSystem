@@ -5,6 +5,8 @@ import Janela from "./Janela";
 import Input from "./input";
 import Button from "./button";
 import Esqueleto from "./Esqueleto";
+import CampoCodigo from "./CampoCodigo";
+import SecaoDoisFatores from "./SecaoDoisFatores";
 import {
   apagarConta,
   buscarPerfil,
@@ -18,7 +20,7 @@ import {
   validarTrocaSenha,
 } from "../utils/perfil";
 
-const SENHA_VAZIA = { atual: "", nova: "", confirmar: "" };
+const SENHA_VAZIA = { atual: "", nova: "", confirmar: "", codigo: "" };
 
 function Aviso({ aviso, onFechar }) {
   if (!aviso) return null;
@@ -41,7 +43,8 @@ function Aviso({ aviso, onFechar }) {
 
 // Conteúdo da janela: só existe enquanto ela está aberta, então cada
 // abertura começa limpa e busca o perfil de novo
-function Formulario() {
+// secaoInicial: "doisFatores" abre já na verificação em duas etapas
+function Formulario({ secaoInicial }) {
   const [perfil, setPerfil] = useState(null);
   const [nome, setNome] = useState("");
   const [email, setEmail] = useState("");
@@ -52,6 +55,7 @@ function Formulario() {
   // Apagar a conta: recolhido; pede a senha e uma segunda confirmação
   const [verApagar, setVerApagar] = useState(false);
   const [senhaApagar, setSenhaApagar] = useState("");
+  const [codigoApagar, setCodigoApagar] = useState("");
   const [confirmarApagar, setConfirmarApagar] = useState(false);
   const navigate = useNavigate();
 
@@ -105,9 +109,11 @@ function Formulario() {
     e.preventDefault();
     const erro = validarTrocaSenha(senha);
     if (erro) return setAviso({ tipo: "erro", texto: erro });
+    // Com verificação em duas etapas, vai o código junto (undefined = sem)
+    const codigo = perfil.doisFatores ? senha.codigo : undefined;
     const ok = await executar(
       "senha",
-      () => trocarSenha(perfil.email, senha.atual, senha.nova),
+      () => trocarSenha(perfil.email, senha.atual, senha.nova, codigo),
       "Senha alterada.",
     );
     if (ok) {
@@ -122,7 +128,11 @@ function Formulario() {
     setSalvando("apagar");
     setAviso(null);
     try {
-      await apagarConta(perfil.email, senhaApagar);
+      await apagarConta(
+        perfil.email,
+        senhaApagar,
+        perfil.doisFatores ? codigoApagar : undefined,
+      );
       navigate("/", {
         replace: true,
         state: { aviso: "Sua conta e os seus dados foram apagados." },
@@ -245,9 +255,17 @@ function Formulario() {
                   : ""
               }
             />
+            {perfil.doisFatores && (
+              <CampoCodigo
+                value={senha.codigo}
+                onChange={(e) => setSenha((s) => ({ ...s, codigo: e.target.value }))}
+              />
+            )}
             <Button
               type="submit"
-              disabled={!senha.atual || !senha.nova}
+              disabled={
+                !senha.atual || !senha.nova || (perfil.doisFatores && !senha.codigo.trim())
+              }
               carregando={salvando === "senha"}
               className="mt-2"
             >
@@ -256,6 +274,15 @@ function Formulario() {
           </form>
         )}
       </div>
+
+      <SecaoDoisFatores
+        abertaNoInicio={secaoInicial === "doisFatores"}
+        onMudou={(ativa) => {
+          setPerfil((p) => ({ ...p, doisFatores: ativa }));
+          setSenha(SENHA_VAZIA);
+          setCodigoApagar("");
+        }}
+      />
 
       {/* Apagar a conta (LGPD): recolhido até ser clicado */}
       <div className="border-t border-borda/50 pt-3">
@@ -303,6 +330,15 @@ function Formulario() {
               }}
               autoComplete="current-password"
             />
+            {perfil.doisFatores && (
+              <CampoCodigo
+                value={codigoApagar}
+                onChange={(e) => {
+                  setCodigoApagar(e.target.value);
+                  setConfirmarApagar(false);
+                }}
+              />
+            )}
             {confirmarApagar && (
               <p role="alert" className="font-semibold text-erro">
                 Tem certeza? Clique de novo para apagar para sempre.
@@ -320,7 +356,7 @@ function Formulario() {
               )}
               <Button
                 type="submit"
-                disabled={!senhaApagar}
+                disabled={!senhaApagar || (perfil.doisFatores && !codigoApagar.trim())}
                 carregando={salvando === "apagar"}
                 className="!bg-erro !text-cartao hover:!bg-erro/90"
               >
@@ -334,10 +370,10 @@ function Formulario() {
   );
 }
 
-export default function ModalPerfil({ aberto, onFechar }) {
+export default function ModalPerfil({ aberto, onFechar, secaoInicial }) {
   return (
     <Janela aberto={aberto} titulo="Meu perfil" onFechar={onFechar}>
-      <Formulario />
+      <Formulario secaoInicial={secaoInicial} />
     </Janela>
   );
 }

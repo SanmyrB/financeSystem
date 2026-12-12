@@ -88,11 +88,19 @@ Os cálculos do sistema (saldos, cartão, orçamento, metas, investimentos, leit
 
 Toda semana, uma rotina do GitHub Actions (`.github/workflows/backup.yml`) copia o banco do Supabase e guarda a cópia criptografada por 90 dias. As instruções para abrir e restaurar um backup estão no começo desse arquivo.
 
+## Verificação em duas etapas
+
+Opcional e recomendada: cada pessoa ativa em Meu perfil, lendo um QR code com um app autenticador (Google Authenticator, Microsoft Authenticator, gerenciador de senhas). Depois disso, o login pede o código de 6 números logo após a senha, e trocar a senha ou apagar a conta também pedem o código. Enquanto a pessoa não ativa, uma faixa no topo das páginas recomenda ativar; "Agora não" esconde a faixa por 30 dias.
+
+A tela não é a única proteção: o banco também recusa tudo de quem ativou e ainda não digitou o código (`supabase/dois-fatores.sql`, rodado no SQL Editor). Assim, quem descobrir só a senha não consegue pular a tela chamando o Supabase direto.
+
+**Celular perdido:** o Supabase ainda não tem códigos de recuperação fora do modo experimental. Se alguém perder o acesso ao app autenticador, confirme que é a pessoa (pelo e-mail da conta) e remova o app autenticador dela no painel do Supabase, em Authentication → Users → a pessoa → Multi-Factor Authentication. Depois disso, ela entra só com a senha e pode ativar de novo.
+
 ## Cabeçalhos de segurança
 
 O `vercel.json` manda ao navegador, em todas as páginas do site publicado, cabeçalhos que impedem outro site de abrir o A Par numa moldura (`X-Frame-Options`), desligam câmera, microfone e localização (`Permissions-Policy`) e evitam que endereços com código vazem para outros sites (`Referrer-Policy`). Eles não valem no `npm run dev`.
 
-A **Content-Security-Policy** deixa rodar só scripts do próprio site e só permite conexões com o Supabase do projeto e com o Google Fonts. Por enquanto ela está **só observando** (`Content-Security-Policy-Report-Only`): o navegador avisa no console o que seria bloqueado, mas não bloqueia nada. Para ela passar a valer, troque o nome do cabeçalho para `Content-Security-Policy`.
+A **Content-Security-Policy** deixa rodar só scripts do próprio site e só permite conexões com o Supabase do projeto. As fontes também vêm do próprio site (pacotes `@fontsource`), e não do Google Fonts. Por enquanto ela está **só observando** (`Content-Security-Policy-Report-Only`): o navegador avisa no console o que seria bloqueado, mas não bloqueia nada. Para ela passar a valer, troque o nome do cabeçalho para `Content-Security-Policy`.
 
 - **Se o endereço do Supabase mudar** (projeto novo, outra região), troque-o também no `connect-src` da política. Senão, com a política valendo, o app não consegue falar com o banco.
 - **Script novo** precisa estar num arquivo do projeto, como o `public/tema.js`. Script escrito dentro do HTML é bloqueado.

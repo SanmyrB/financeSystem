@@ -1,4 +1,4 @@
-import { useState, useEffect, Suspense } from "react";
+import { useState, useEffect, useSyncExternalStore, Suspense } from "react";
 import {
   HomePage,
   AuthPage,
@@ -26,7 +26,13 @@ import {
 } from "./services/primeiroAcesso";
 import Carregando from "./components/Carregando";
 import AceiteTermos from "./components/AceiteTermos";
+import VerificarCodigo from "./components/VerificarCodigo";
 import { precisaAceitarTermos } from "./utils/legal";
+import { precisaDoCodigo } from "./utils/doisFatores";
+import {
+  assinarConfirmacao,
+  estaConfirmando,
+} from "./services/doisFatores";
 
 // Quem abre o link de "Esqueceu a senha?" já recebe uma sessão (o link
 // funciona como um login de uso único), mas ela só serve para cadastrar a
@@ -42,11 +48,15 @@ function guardarRecuperacao(usuarioId) {
 
 // configurado: null = ainda verificando | false = falta a configuração inicial
 // recuperando: sessão aberta pelo link de redefinição, ainda sem senha nova
+// precisaCodigo: ativou a verificação em duas etapas e entrou só com a senha
+// (utils/doisFatores.js); vem antes dos termos, porque até o código o banco
+// recusa tudo dessa sessão
 // Quem ainda não aceitou a versão atual dos termos vê a tela de aceite
 // antes de qualquer página interna (utils/legal.js)
-function RotaPrivada({ session, recuperando, configurado, children }) {
+function RotaPrivada({ session, recuperando, precisaCodigo, configurado, children }) {
   if (!session) return <Navigate to="/" replace />;
   if (recuperando) return <Navigate to="/new-password" replace />;
+  if (precisaCodigo) return <VerificarCodigo />;
   if (precisaAceitarTermos(session.user)) return <AceiteTermos />;
   if (configurado == null) return <Carregando telaCheia />;
   if (!configurado) return <Navigate to="/primeiro-acesso" replace />;
@@ -54,9 +64,10 @@ function RotaPrivada({ session, recuperando, configurado, children }) {
 }
 
 // A configuração inicial só abre para quem entrou e ainda não configurou
-function RotaPrimeiroAcesso({ session, recuperando, configurado, children }) {
+function RotaPrimeiroAcesso({ session, recuperando, precisaCodigo, configurado, children }) {
   if (!session) return <Navigate to="/" replace />;
   if (recuperando) return <Navigate to="/new-password" replace />;
+  if (precisaCodigo) return <VerificarCodigo />;
   if (precisaAceitarTermos(session.user)) return <AceiteTermos />;
   if (configurado == null) return <Carregando telaCheia />;
   if (configurado) return <Navigate to="/home" replace />;
@@ -75,6 +86,10 @@ const App = () => {
     localStorage.getItem(CHAVE_RECUPERACAO),
   );
   const recuperando = usuarioId != null && recuperacao === usuarioId;
+  // Trocar senha e apagar conta entram de novo com a senha antes do código:
+  // nesse meio-tempo, a tela do código não toma o lugar de Meu perfil
+  const confirmando = useSyncExternalStore(assinarConfirmacao, estaConfirmando);
+  const precisaCodigo = !confirmando && precisaDoCodigo(session);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
@@ -139,9 +154,13 @@ const App = () => {
         <Route
           path="/new-password"
           element={
-            <NewPassword
-              onSenhaAlterada={() => setRecuperacao(guardarRecuperacao(null))}
-            />
+            precisaCodigo ? (
+              <VerificarCodigo />
+            ) : (
+              <NewPassword
+                onSenhaAlterada={() => setRecuperacao(guardarRecuperacao(null))}
+              />
+            )
           }
         />
 
@@ -151,6 +170,8 @@ const App = () => {
           element={
             recuperando ? (
               <Navigate to="/new-password" replace />
+            ) : precisaCodigo ? (
+              <VerificarCodigo />
             ) : (
               <Convite session={session} configurado={configurado} />
             )
@@ -163,6 +184,7 @@ const App = () => {
             <RotaPrimeiroAcesso
               session={session}
               recuperando={recuperando}
+              precisaCodigo={precisaCodigo}
               configurado={configurado}
             >
               <PrimeiroAcesso
@@ -181,6 +203,7 @@ const App = () => {
             <RotaPrivada
               session={session}
               recuperando={recuperando}
+              precisaCodigo={precisaCodigo}
               configurado={configurado}
             >
               <HomePage session={session} />

@@ -3,6 +3,7 @@ import { Outlet, useNavigate } from "react-router-dom";
 import { Users } from "lucide-react";
 import Aside from "../components/sideBar";
 import Carregando from "../components/Carregando";
+import LembreteDoisFatores from "../components/LembreteDoisFatores";
 import useEspacos from "../hooks/useEspacos";
 import { lerConvitePendente } from "../services/familia";
 
@@ -49,6 +50,8 @@ const HomePage = ({ session }) => {
             </button>
           </div>
         )}
+        {/* Recomenda a verificação em duas etapas para quem não ativou */}
+        <LembreteDoisFatores session={session} />
         {/* A barra lateral fica na tela enquanto a página é baixada */}
         <Suspense key={versao} fallback={<Carregando />}>
           <Outlet />

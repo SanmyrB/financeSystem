@@ -1,9 +1,12 @@
 import { supabase } from "./connectionLogin";
+import { comConfirmacao, verificarCodigo } from "./doisFatores";
+import { temDoisFatores } from "../utils/doisFatores";
 
 // ---------- Perfil (página Configurações) ----------
 
-// { id, email, nome, emailNovo } do usuário logado.
+// { id, email, nome, emailNovo, doisFatores } do usuário logado.
 // emailNovo: troca de e-mail pedida e ainda não confirmada.
+// doisFatores: tem app autenticador confirmado (aí senha e conta pedem o código)
 export async function buscarPerfil() {
   const { data, error } = await supabase.auth.getUser();
   if (error) throw error;
@@ -21,6 +24,7 @@ export async function buscarPerfil() {
     email: user.email,
     emailNovo: user.new_email ?? null,
     nome: perfil?.nome ?? user.user_metadata?.Complete_Name ?? "",
+    doisFatores: temDoisFatores(user),
   };
 }
 
@@ -52,42 +56,53 @@ export async function trocarEmail(email) {
 // confere quando "Require current password when updating" está ligado
 // (Authentication > Providers > Email). Sem isso, quem tivesse só a sessão
 // trocaria a senha chamando updateUser direto.
-export async function trocarSenha(email, senhaAtual, senhaNova) {
-  const { error: erroAtual } = await supabase.auth.signInWithPassword({
-    email,
-    password: senhaAtual,
-  });
-  if (erroAtual) {
-    const e = new Error("senha_atual_errada");
-    e.code = "senha_atual_errada";
-    throw e;
-  }
-  const { error } = await supabase.auth.updateUser({
-    password: senhaNova,
-    current_password: senhaAtual,
-  });
-  if (error) throw error;
+// codigo: só para quem tem verificação em duas etapas. O login de conferência
+// nasce em aal1, e o código o leva de volta a aal2 antes de trocar a senha.
+export async function trocarSenha(email, senhaAtual, senhaNova, codigo) {
+  const trocar = async () => {
+    const { error: erroAtual } = await supabase.auth.signInWithPassword({
+      email,
+      password: senhaAtual,
+    });
+    if (erroAtual) {
+      const e = new Error("senha_atual_errada");
+      e.code = "senha_atual_errada";
+      throw e;
+    }
+    if (codigo !== undefined) await verificarCodigo(codigo);
+    const { error } = await supabase.auth.updateUser({
+      password: senhaNova,
+      current_password: senhaAtual,
+    });
+    if (error) throw error;
+  };
+  return codigo !== undefined ? comConfirmacao(trocar) : trocar();
 }
 
 // Apaga a conta (LGPD, direito de eliminação). Entra de novo com a senha e,
 // na sequência, chama apagar_minha_conta (supabase/lgpd-excluir-conta.sql),
 // que só aceita um login por senha dos últimos minutos: quem tiver só a
 // sessão, sem a senha, não consegue apagar a conta de outra pessoa.
-export async function apagarConta(email, senha) {
-  const { data: login, error: erroSenha } =
-    await supabase.auth.signInWithPassword({ email, password: senha });
-  if (erroSenha) {
-    const e = new Error("senha_atual_errada");
-    e.code = "senha_atual_errada";
-    throw e;
-  }
-  const { error } = await supabase.rpc("apagar_minha_conta");
-  if (error) throw error;
+// codigo: só para quem tem verificação em duas etapas (o banco também exige)
+export async function apagarConta(email, senha, codigo) {
+  const apagar = async () => {
+    const { data: login, error: erroSenha } =
+      await supabase.auth.signInWithPassword({ email, password: senha });
+    if (erroSenha) {
+      const e = new Error("senha_atual_errada");
+      e.code = "senha_atual_errada";
+      throw e;
+    }
+    if (codigo !== undefined) await verificarCodigo(codigo);
+    const { error } = await supabase.rpc("apagar_minha_conta");
+    if (error) throw error;
 
-  // A conta não existe mais: limpa a sessão só neste navegador (o servidor
-  // já a invalidou) e o que o app guardou dela aqui
-  await supabase.auth.signOut({ scope: "local" });
-  apagarDadosLocais(login.user?.id);
+    // A conta não existe mais: limpa a sessão só neste navegador (o servidor
+    // já a invalidou) e o que o app guardou dela aqui
+    await supabase.auth.signOut({ scope: "local" });
+    apagarDadosLocais(login.user?.id);
+  };
+  return codigo !== undefined ? comConfirmacao(apagar) : apagar();
 }
 
 // Chaves do app no navegador ligadas à pessoa (espaço ativo, tutoriais,
