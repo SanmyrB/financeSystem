@@ -2,23 +2,27 @@ import { supabase } from "../services/connectionLogin";
 import { saldosDasCarteiras } from "../utils/carteira";
 import { hojeISO } from "../utils/cartao";
 import { espacoAtivo } from "./espacoAtivo";
+import { lerEmPaginas } from "../utils/paginacao";
 
 const realeases = "lancamentos";
 
+// Lançamentos do mês, lidos em páginas (utils/paginacao.js). O id desempata
+// os do mesmo dia, para a ordem ser estável entre as páginas.
 export async function buscarLancamentos(inicio, fim) {
-  const { data, error } = await supabase
-    .from(realeases)
-    .select(
-      "id, data, descricao, tipo, valor, forma_pagamento, categoria_id, carteira_id, cartao_id, parcela, categorias(nome, grupo)",
-    )
-    .eq("espaco_id", await espacoAtivo())
-    .gte("data", inicio)
-    .lt("data", fim)
-    .order("data", { ascending: false })
-    .range(0, 9999);
-
-  if (error) throw error;
-  return data;
+  const espaco = await espacoAtivo();
+  return lerEmPaginas((opcoes) =>
+    supabase
+      .from(realeases)
+      .select(
+        "id, data, descricao, tipo, valor, forma_pagamento, categoria_id, carteira_id, cartao_id, parcela, categorias(nome, grupo)",
+        opcoes,
+      )
+      .eq("espaco_id", espaco)
+      .gte("data", inicio)
+      .lt("data", fim)
+      .order("data", { ascending: false })
+      .order("id", { ascending: false }),
+  );
 }
 
 export async function criarLancamento(lancamento) {
@@ -183,21 +187,23 @@ export async function buscarGastosEntre(inicio, fim) {
 // ---------- Página Transações ----------
 
 // Lançamentos do mês para a tabela (todos os tipos), com o nome e o grupo
-// da categoria (o grupo separa investimento de gasto na sobra) e o total de parcelas quando for compra parcelada
+// da categoria (o grupo separa investimento de gasto na sobra) e o total de parcelas quando for compra parcelada.
+// Lida em páginas (utils/paginacao.js)
 export async function buscarTransacoes(inicio, fim) {
-  const { data, error } = await supabase
-    .from(realeases)
-    .select(
-      "id, data, descricao, tipo, valor, forma_pagamento, categoria_id, carteira_id, carteira_destino_id, cartao_id, compra_parcelada_id, parcela, categorias(nome, grupo), compras_parceladas(total_parcelas)",
-    )
-    .eq("espaco_id", await espacoAtivo())
-    .gte("data", inicio)
-    .lt("data", fim)
-    .order("data", { ascending: false })
-    .order("id", { ascending: false })
-    .range(0, 9999);
-  if (error) throw error;
-  return data;
+  const espaco = await espacoAtivo();
+  return lerEmPaginas((opcoes) =>
+    supabase
+      .from(realeases)
+      .select(
+        "id, data, descricao, tipo, valor, forma_pagamento, categoria_id, carteira_id, carteira_destino_id, cartao_id, compra_parcelada_id, parcela, categorias(nome, grupo), compras_parceladas(total_parcelas)",
+        opcoes,
+      )
+      .eq("espaco_id", espaco)
+      .gte("data", inicio)
+      .lt("data", fim)
+      .order("data", { ascending: false })
+      .order("id", { ascending: false }),
+  );
 }
 
 // Todas as carteiras e cartões, inclusive os desativados: a tabela precisa

@@ -1,5 +1,6 @@
 import { supabase } from "./connectionLogin";
 import { espacoAtivo } from "./espacoAtivo";
+import { lerEmPaginas } from "../utils/paginacao";
 
 export async function buscarCartoes() {
   const { data, error } = await supabase
@@ -14,21 +15,25 @@ export async function buscarCartoes() {
   return data;
 }
 
-// Compras no crédito (cada parcela é um lançamento) a partir de "desde"
+// Compras no crédito (cada parcela é um lançamento) a partir de "desde".
+// Lida em páginas (utils/paginacao.js); o id dá a ordem estável que a
+// leitura em páginas precisa.
 export async function buscarComprasNoCredito(desde) {
-  const { data, error } = await supabase
-    .from("lancamentos")
-    .select(
-      "id, data, valor, cartao_id, descricao, parcela, categorias(nome), compras_parceladas(total_parcelas)",
-    )
-    .eq("espaco_id", await espacoAtivo())
-    .eq("forma_pagamento", "credito")
-    .eq("tipo", "saida")
-    .not("cartao_id", "is", null)
-    .gte("data", desde)
-    .range(0, 9999);
-  if (error) throw error;
-  return data;
+  const espaco = await espacoAtivo();
+  return lerEmPaginas((opcoes) =>
+    supabase
+      .from("lancamentos")
+      .select(
+        "id, data, valor, cartao_id, descricao, parcela, categorias(nome), compras_parceladas(total_parcelas)",
+        opcoes,
+      )
+      .eq("espaco_id", espaco)
+      .eq("forma_pagamento", "credito")
+      .eq("tipo", "saida")
+      .not("cartao_id", "is", null)
+      .gte("data", desde)
+      .order("id"),
+  );
 }
 
 // Edita um cartão. Para desativar: atualizarCartao(id, { ativo: false })
