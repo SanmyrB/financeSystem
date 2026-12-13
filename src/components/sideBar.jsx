@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { supabase } from "../services/connectionLogin";
+import { adiantarPagina } from "../pages/carregadores";
 import Button from "./button";
 import SeletorEspaco from "./SeletorEspaco";
 import {
@@ -16,25 +17,31 @@ import {
   CircleHelp,
 } from "lucide-react";
 
+// pagina: nome em pages/carregadores.js, para adiantar o download
 const menuPrincipal = [
-  { to: "dashboard", label: "Dashboard", icon: LayoutDashboard },
-  { to: "transações", label: "Transações", icon: DiagramSankey },
-  { to: "carteira", label: "Carteira", icon: Wallet },
-  { to: "orçamento", label: "Orçamento", icon: HandCoins },
-  { to: "investimentos", label: "Economia e Investimentos", icon: Landmark },
+  { to: "dashboard", pagina: "dashboard", label: "Dashboard", icon: LayoutDashboard },
+  { to: "transações", pagina: "transactions", label: "Transações", icon: DiagramSankey },
+  { to: "carteira", pagina: "wallet", label: "Carteira", icon: Wallet },
+  { to: "orçamento", pagina: "budget", label: "Orçamento", icon: HandCoins },
+  { to: "investimentos", pagina: "investments", label: "Economia e Investimentos", icon: Landmark },
 ];
 
 // Ajuda saiu do menu (não há página ainda); no lugar dela, "Ver tutorial"
 // abre o tutorial da página aberta
 const menuOutros = [
-  { to: "configuracoes", label: "Configurações", icon: Settings },
+  { to: "configuracoes", pagina: "settings", label: "Configurações", icon: Settings },
 ];
 
-function Item({ to, label, icon: Icon, onNavegar }) {
+function Item({ to, pagina, label, icon: Icon, onNavegar }) {
+  // Mouse (ou dedo) sobre o link, ou foco pelo teclado: começa a baixar a
+  // página, para a troca parecer imediata no clique
+  const adiantar = () => adiantarPagina(pagina);
   return (
     <NavLink
       to={to}
       onClick={onNavegar}
+      onPointerEnter={adiantar}
+      onFocus={adiantar}
       className={({ isActive }) =>
         `flex items-center gap-3 rounded-lg px-4 py-2.5 text-sm transition
         ${
