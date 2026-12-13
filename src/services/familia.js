@@ -1,10 +1,13 @@
 import { supabase } from "./connectionLogin";
 import { espacoAtivo, espacoIndividual, escolherEspaco } from "./espacoAtivo";
+import { gravacao, TUDO } from "./cache";
 
 // ---------------------------------------------------------------------
 // Espaço "Família": criar, convidar por link, aceitar e sair.
 // As regras ficam no banco (supabase/familia.sql); aqui só chamamos.
 // Quem mostra a Família escuta o evento "familia-mudou" para recarregar.
+// Criar, entrar e sair mexem em espaços inteiros: apagam o cache das
+// leituras (gravacao, services/cache.js).
 // ---------------------------------------------------------------------
 
 const avisarMudanca = () => window.dispatchEvent(new Event("familia-mudou"));
@@ -65,21 +68,21 @@ export async function buscarFamilia() {
   };
 }
 
-export async function criarFamilia(nome) {
+export const criarFamilia = gravacao(TUDO, async (nome) => {
   const { data, error } = await supabase.rpc("criar_familia", { p_nome: nome });
   if (error) throw error;
   avisarMudanca();
   return data;
-}
+});
 
-export async function renomearFamilia(id, nome) {
+export const renomearFamilia = gravacao(["espacos"], async (id, nome) => {
   const { error } = await supabase.rpc("renomear_familia", {
     p_espaco: id,
     p_nome: nome,
   });
   if (error) throw error;
   avisarMudanca();
-}
+});
 
 // ---------- Convite ----------
 export const linkDoConvite = (codigo) =>
@@ -101,21 +104,21 @@ export async function buscarConviteAtivo(espacoId) {
 }
 
 // Gera um link novo (o anterior deixa de valer)
-export async function criarConvite(espacoId) {
+export const criarConvite = gravacao(["espaco_convites"], async (espacoId) => {
   const { data, error } = await supabase.rpc("criar_convite", {
     p_espaco: espacoId,
   });
   if (error) throw error;
   return data[0];
-}
+});
 
-export async function cancelarConvite(codigo) {
+export const cancelarConvite = gravacao(["espaco_convites"], async (codigo) => {
   const { error } = await supabase
     .from("espaco_convites")
     .delete()
     .eq("codigo", codigo);
   if (error) throw error;
-}
+});
 
 // { situacao, familia, convidado_por, expira_em }
 // situacao: ok | invalido | expirado | usado | ja_membro | outra_familia | cheio
@@ -128,7 +131,7 @@ export async function verConvite(codigo) {
 }
 
 // Entra na Família e já passa a usá-la
-export async function aceitarConvite(codigo) {
+export const aceitarConvite = gravacao(TUDO, async (codigo) => {
   const { data: espaco, error } = await supabase.rpc("aceitar_convite", {
     p_codigo: codigo,
   });
@@ -137,15 +140,15 @@ export async function aceitarConvite(codigo) {
   await escolherEspaco(espaco);
   avisarMudanca();
   return espaco;
-}
+});
 
 // Sai da Família. Se ela estava em uso, volta para o espaço individual.
-export async function sairDaFamilia(id) {
+export const sairDaFamilia = gravacao(TUDO, async (id) => {
   const { error } = await supabase.rpc("sair_da_familia", { p_espaco: id });
   if (error) throw error;
   if ((await espacoAtivo()) === id) await escolherEspaco(await espacoIndividual());
   avisarMudanca();
-}
+});
 
 // ---------- Convite aberto antes de entrar na conta ----------
 // Guardado no navegador para voltar ao convite depois do login/cadastro

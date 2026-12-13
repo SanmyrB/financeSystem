@@ -1,43 +1,49 @@
 import { supabase } from "./connectionLogin";
 import { espacoAtivo } from "./espacoAtivo";
 import { lerEmPaginas } from "../utils/paginacao";
+import { comCache, gravacao } from "./cache";
 
-export async function buscarCartoes() {
+// Leituras: comCache(nome, tabelas de que dependem, consulta). Gravações:
+// gravacao(tabelas em que mexem, função). Veja services/cache.js.
+
+export const buscarCartoes = comCache("cartoes", ["cartoes"], async (espaco) => {
   const { data, error } = await supabase
     .from("cartoes")
     .select(
       "id, nome, dia_fechamento, dia_vencimento, limite, ativo, carteira_pagamento_id",
     )
-    .eq("espaco_id", await espacoAtivo())
+    .eq("espaco_id", espaco)
     .eq("ativo", true)
     .order("nome");
   if (error) throw error;
   return data;
-}
+});
 
 // Compras no crédito (cada parcela é um lançamento) a partir de "desde".
 // Lida em páginas (utils/paginacao.js); o id dá a ordem estável que a
 // leitura em páginas precisa.
-export async function buscarComprasNoCredito(desde) {
-  const espaco = await espacoAtivo();
-  return lerEmPaginas((opcoes) =>
-    supabase
-      .from("lancamentos")
-      .select(
-        "id, data, valor, cartao_id, descricao, parcela, categorias(nome), compras_parceladas(total_parcelas)",
-        opcoes,
-      )
-      .eq("espaco_id", espaco)
-      .eq("forma_pagamento", "credito")
-      .eq("tipo", "saida")
-      .not("cartao_id", "is", null)
-      .gte("data", desde)
-      .order("id"),
-  );
-}
+export const buscarComprasNoCredito = comCache(
+  "comprasNoCredito",
+  ["lancamentos", "categorias", "compras_parceladas"],
+  (espaco, desde) =>
+    lerEmPaginas((opcoes) =>
+      supabase
+        .from("lancamentos")
+        .select(
+          "id, data, valor, cartao_id, descricao, parcela, categorias(nome), compras_parceladas(total_parcelas)",
+          opcoes,
+        )
+        .eq("espaco_id", espaco)
+        .eq("forma_pagamento", "credito")
+        .eq("tipo", "saida")
+        .not("cartao_id", "is", null)
+        .gte("data", desde)
+        .order("id"),
+    ),
+);
 
 // Edita um cartão. Para desativar: atualizarCartao(id, { ativo: false })
-export async function atualizarCartao(id, campos) {
+export const atualizarCartao = gravacao(["cartoes"], async (id, campos) => {
   const { data, error } = await supabase
     .from("cartoes")
     .update(campos)
@@ -46,21 +52,25 @@ export async function atualizarCartao(id, campos) {
     .single();
   if (error) throw error;
   return data;
-}
+});
 
 // Carteiras ativas (para escolher qual paga a fatura)
-export async function buscarCarteiras() {
-  const { data, error } = await supabase
-    .from("carteiras")
-    .select("id, nome, tipo, saldo_inicial")
-    .eq("espaco_id", await espacoAtivo())
-    .eq("ativa", true)
-    .order("nome");
-  if (error) throw error;
-  return data;
-}
+export const buscarCarteiras = comCache(
+  "carteiras",
+  ["carteiras"],
+  async (espaco) => {
+    const { data, error } = await supabase
+      .from("carteiras")
+      .select("id, nome, tipo, saldo_inicial")
+      .eq("espaco_id", espaco)
+      .eq("ativa", true)
+      .order("nome");
+    if (error) throw error;
+    return data;
+  },
+);
 
-export async function criarCartao(cartao) {
+export const criarCartao = gravacao(["cartoes"], async (cartao) => {
   // O cartão pertence ao espaço em uso
   const espaco_id = await espacoAtivo();
 
@@ -71,56 +81,60 @@ export async function criarCartao(cartao) {
     .single();
   if (error) throw error;
   return data;
-}
+});
 
 // Faturas já pagas (vencimento a partir de "desde")
-export async function buscarFaturasPagas(desde) {
-  const { data, error } = await supabase
-    .from("faturas_pagas")
-    .select("id, cartao_id, vencimento, valor, pago_em, carteira_id")
-    .eq("espaco_id", await espacoAtivo())
-    .gte("vencimento", desde);
-  if (error) throw error;
-  return data;
-}
+export const buscarFaturasPagas = comCache(
+  "faturasPagas",
+  ["faturas_pagas"],
+  async (espaco, desde) => {
+    const { data, error } = await supabase
+      .from("faturas_pagas")
+      .select("id, cartao_id, vencimento, valor, pago_em, carteira_id")
+      .eq("espaco_id", espaco)
+      .gte("vencimento", desde);
+    if (error) throw error;
+    return data;
+  },
+);
 
 // Marca a fatura como paga. carteiraId null = só marca, sem gerar saída
-export async function pagarFatura({
-  cartaoId,
-  vencimento,
-  valor,
-  carteiraId,
-  data,
-}) {
-  const { data: id, error } = await supabase.rpc("pagar_fatura", {
-    p_cartao: cartaoId,
-    p_vencimento: vencimento,
-    p_valor: valor,
-    p_carteira: carteiraId ?? null,
-    p_data: data,
-  });
-  if (error) throw error;
-  return id;
-}
+// (o banco grava o registro da fatura e, se houver, o lançamento de pagamento)
+export const pagarFatura = gravacao(
+  ["faturas_pagas", "lancamentos"],
+  async ({ cartaoId, vencimento, valor, carteiraId, data }) => {
+    const { data: id, error } = await supabase.rpc("pagar_fatura", {
+      p_cartao: cartaoId,
+      p_vencimento: vencimento,
+      p_valor: valor,
+      p_carteira: carteiraId ?? null,
+      p_data: data,
+    });
+    if (error) throw error;
+    return id;
+  },
+);
 
 // Lançamentos que mexem nas carteiras (tudo menos crédito) até "ate".
 // Busca o histórico inteiro, porque o saldo começa no saldo inicial.
 // Lido em páginas (utils/paginacao.js), ordenado pelo id.
-export async function buscarMovimentosDasCarteiras(ate) {
-  const espaco = await espacoAtivo();
-  return lerEmPaginas((opcoes) =>
-    supabase
-      .from("lancamentos")
-      .select("data, tipo, valor, carteira_id, carteira_destino_id", opcoes)
-      .eq("espaco_id", espaco)
-      .neq("forma_pagamento", "credito")
-      .lte("data", ate)
-      .order("id"),
-  );
-}
+export const buscarMovimentosDasCarteiras = comCache(
+  "movimentosDasCarteiras",
+  ["lancamentos"],
+  (espaco, ate) =>
+    lerEmPaginas((opcoes) =>
+      supabase
+        .from("lancamentos")
+        .select("data, tipo, valor, carteira_id, carteira_destino_id", opcoes)
+        .eq("espaco_id", espaco)
+        .neq("forma_pagamento", "credito")
+        .lte("data", ate)
+        .order("id"),
+    ),
+);
 
 // ---------- Carteiras: criar, editar, desativar ----------
-export async function criarCarteira(carteira) {
+export const criarCarteira = gravacao(["carteiras"], async (carteira) => {
   // A carteira pertence ao espaço em uso
   const espaco_id = await espacoAtivo();
 
@@ -131,10 +145,10 @@ export async function criarCarteira(carteira) {
     .single();
   if (error) throw error;
   return data;
-}
+});
 
 // Edita uma carteira. Para desativar: atualizarCarteira(id, { ativa: false })
-export async function atualizarCarteira(id, campos) {
+export const atualizarCarteira = gravacao(["carteiras"], async (id, campos) => {
   const { data, error } = await supabase
     .from("carteiras")
     .update(campos)
@@ -143,9 +157,10 @@ export async function atualizarCarteira(id, campos) {
     .single();
   if (error) throw error;
   return data;
-}
+});
 
-// Cartões ativos cuja fatura é paga por esta carteira
+// Cartões ativos cuja fatura é paga por esta carteira (sem cache: é lida na
+// hora de desativar a carteira e precisa estar em dia)
 export async function cartoesPagosPelaCarteira(id) {
   const { data, error } = await supabase
     .from("cartoes")
@@ -158,9 +173,12 @@ export async function cartoesPagosPelaCarteira(id) {
 
 // Desfaz o "paga": apaga o registro e o lançamento de pagamento (se houver).
 // O saldo da carteira e o limite do cartão voltam como estavam.
-export async function desfazerPagamentoFatura(id) {
-  const { error } = await supabase.rpc("desfazer_pagamento_fatura", {
-    p_id: id,
-  });
-  if (error) throw error;
-}
+export const desfazerPagamentoFatura = gravacao(
+  ["faturas_pagas", "lancamentos"],
+  async (id) => {
+    const { error } = await supabase.rpc("desfazer_pagamento_fatura", {
+      p_id: id,
+    });
+    if (error) throw error;
+  },
+);

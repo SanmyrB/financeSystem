@@ -103,8 +103,14 @@ const ROTULO_MOV = {
 const Investments = ({ session }) => {
   const hoje = hojeISO();
   const [aba, setAba] = useState(lerAba);
-  const [dados, setDados] = useState(null);
-  const [carteiras, setCarteiras] = useState([]);
+  // Voltando à página, o que já está no cache aparece na hora; a busca
+  // abaixo atualiza se estiver velho (services/cache.js)
+  const [dados, setDados] = useState(
+    () => buscarDadosInvestimentos.agora(hoje) ?? null,
+  );
+  const [carteiras, setCarteiras] = useState(
+    () => buscarCarteirasDeConta.agora() ?? [],
+  );
   const [erro, setErro] = useState("");
   const [versao, setVersao] = useState(0);
   // { tipo: "movimento" | "aplicacao" | "meta", item?, inicial? }

@@ -258,23 +258,39 @@ function PagarFatura({ fatura, cartao, carteiras, onFechar, onPago }) {
 const CARD_SALDO =
   "min-w-0 flex-1 basis-full rounded-2xl p-5 shadow-sm sm:basis-[calc(50%-0.5rem)] lg:basis-[calc(20%-0.8rem)]";
 
+// Leituras da página, já no cache (services/cache.js), ou null se falta algo
+function carteiraDoCache() {
+  const desde = inicioDaBusca();
+  const lidas = [
+    buscarCartoes.agora(),
+    buscarComprasNoCredito.agora(desde),
+    buscarFaturasPagas.agora(desde),
+    buscarCarteiras.agora(),
+    buscarMovimentosDasCarteiras.agora(hojeISO()),
+  ];
+  return lidas.every((l) => l !== undefined) ? lidas : null;
+}
+
 const Wallet = ({ session }) => {
-  const [cartoes, setCartoes] = useState([]);
-  const [compras, setCompras] = useState([]);
+  // Voltando à página, o que já está no cache aparece na hora; a busca
+  // abaixo atualiza se estiver velho
+  const [doCache] = useState(carteiraDoCache);
+  const [cartoes, setCartoes] = useState(doCache?.[0] ?? []);
+  const [compras, setCompras] = useState(doCache?.[1] ?? []);
   const [selecionado, setSelecionado] = useState(0);
-  const [carregando, setCarregando] = useState(true);
+  const [carregando, setCarregando] = useState(!doCache);
   const [erro, setErro] = useState("");
   const [versao, setVersao] = useState(0);
   const [filtroCartao, setFiltroCartao] = useState("");
-  const [pagas, setPagas] = useState([]);
-  const [carteiras, setCarteiras] = useState([]);
+  const [pagas, setPagas] = useState(doCache?.[2] ?? []);
+  const [carteiras, setCarteiras] = useState(doCache?.[3] ?? []);
   const [pagando, setPagando] = useState(null);
   const [detalhe, setDetalhe] = useState(null);
   const [editando, setEditando] = useState(null);
   const alternarDetalhe = (chave) =>
     setDetalhe((atual) => (atual === chave ? null : chave));
   const fecharEdicao = useCallback(() => setEditando(null), []);
-  const [movimentos, setMovimentos] = useState([]);
+  const [movimentos, setMovimentos] = useState(doCache?.[4] ?? []);
   const [verPagas, setVerPagas] = useState(false);
   const [desfazendo, setDesfazendo] = useState(null);
   const [erroDesfazer, setErroDesfazer] = useState("");

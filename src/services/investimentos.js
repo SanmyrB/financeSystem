@@ -6,8 +6,11 @@ import {
 } from "../utils/investimentos";
 import { espacoAtivo } from "./espacoAtivo";
 import { lerEmPaginas } from "../utils/paginacao";
+import { comCache, gravacao } from "./cache";
 
-// Tudo aqui é do espaço em uso
+// Tudo aqui é do espaço em uso.
+// Leituras: comCache(nome, tabelas de que dependem, consulta). Gravações:
+// gravacao(tabelas em que mexem, função). Veja services/cache.js.
 const meuEspaco = espacoAtivo;
 
 const CAMPOS_APLICACAO =
@@ -16,21 +19,23 @@ const CAMPOS_META =
   "id, nome, icone, tipo, valor_alvo, meses_reserva, prazo, ativa";
 
 // ---------- Leitura ----------
-export async function buscarAplicacoes() {
+// As consultas daqui recebem o espaço já resolvido (o mesmo da chave do
+// cache) e só são usadas juntas, em buscarDadosInvestimentos.
+async function lerAplicacoes(espaco) {
   const { data, error } = await supabase
     .from("aplicacoes")
     .select(CAMPOS_APLICACAO)
-    .eq("espaco_id", await meuEspaco())
+    .eq("espaco_id", espaco)
     .order("nome");
   if (error) throw error;
   return data;
 }
 
-export async function buscarMetas() {
+async function lerMetas(espaco) {
   const { data, error } = await supabase
     .from("metas")
     .select(CAMPOS_META)
-    .eq("espaco_id", await meuEspaco())
+    .eq("espaco_id", espaco)
     .order("nome");
   if (error) throw error;
   return data;
@@ -39,8 +44,7 @@ export async function buscarMetas() {
 // Aportes, resgates e proventos (todos: a posição começa do zero).
 // As listas longas daqui são lidas em páginas (utils/paginacao.js); o id
 // desempata a ordem, para ela ser estável entre as páginas.
-export async function buscarMovimentosInvestimento() {
-  const espaco = await meuEspaco();
+function lerMovimentosInvestimento(espaco) {
   return lerEmPaginas((opcoes) =>
     supabase
       .from("lancamentos")
@@ -55,8 +59,7 @@ export async function buscarMovimentosInvestimento() {
   );
 }
 
-export async function buscarAtualizacoes() {
-  const espaco = await meuEspaco();
+function lerAtualizacoes(espaco) {
   return lerEmPaginas((opcoes) =>
     supabase
       .from("aplicacao_atualizacoes")
@@ -69,8 +72,7 @@ export async function buscarAtualizacoes() {
 
 // Saídas entre inicio e fim (fim exclusivo) para o gasto médio da reserva.
 // Inclui crédito (pela data da compra) e o que foi pago com benefício.
-export async function buscarGastosReserva(inicio, fim) {
-  const espaco = await meuEspaco();
+function lerGastosReserva(espaco, inicio, fim) {
   return lerEmPaginas((opcoes) =>
     supabase
       .from("lancamentos")
@@ -84,43 +86,63 @@ export async function buscarGastosReserva(inicio, fim) {
 }
 
 // Carteiras de onde sai / para onde volta o dinheiro (sem benefícios)
-export async function buscarCarteirasDeConta() {
-  const { data, error } = await supabase
-    .from("carteiras")
-    .select("id, nome, tipo")
-    .eq("espaco_id", await meuEspaco())
-    .eq("ativa", true)
-    .in("tipo", ["conta_corrente", "dinheiro"])
-    .order("nome");
-  if (error) throw error;
-  return data;
-}
+export const buscarCarteirasDeConta = comCache(
+  "carteirasDeConta",
+  ["carteiras"],
+  async (espaco) => {
+    const { data, error } = await supabase
+      .from("carteiras")
+      .select("id, nome, tipo")
+      .eq("espaco_id", espaco)
+      .eq("ativa", true)
+      .in("tipo", ["conta_corrente", "dinheiro"])
+      .order("nome");
+    if (error) throw error;
+    return data;
+  },
+);
 
 // Tudo o que a página (e o Orçamento/Dashboard) precisa de uma vez.
 // Gastos: 7 meses fechados = janela atual (6) + a anterior, para mostrar
-// quanto o alvo da reserva mudou.
-export async function buscarDadosInvestimentos(hoje = hojeISO()) {
-  const janela = janelaMesesFechados(hoje, 7);
-  const [aplicacoes, metas, movimentos, atualizacoes, gastos] =
-    await Promise.all([
-      buscarAplicacoes(),
-      buscarMetas(),
-      buscarMovimentosInvestimento(),
-      buscarAtualizacoes(),
-      buscarGastosReserva(janela.inicio, janela.fim),
-    ]);
-  return { aplicacoes, metas, movimentos, atualizacoes, gastos };
-}
+// quanto o alvo da reserva mudou. hoje: "AAAA-MM-DD" (entra na chave).
+const TABELAS_INVESTIMENTOS = [
+  "aplicacoes",
+  "metas",
+  "lancamentos",
+  "aplicacao_atualizacoes",
+  "categorias",
+];
+export const buscarDadosInvestimentos = comCache(
+  "investimentos",
+  TABELAS_INVESTIMENTOS,
+  async (espaco, hoje) => {
+    const janela = janelaMesesFechados(hoje, 7);
+    const [aplicacoes, metas, movimentos, atualizacoes, gastos] =
+      await Promise.all([
+        lerAplicacoes(espaco),
+        lerMetas(espaco),
+        lerMovimentosInvestimento(espaco),
+        lerAtualizacoes(espaco),
+        lerGastosReserva(espaco, janela.inicio, janela.fim),
+      ]);
+    return { aplicacoes, metas, movimentos, atualizacoes, gastos };
+  },
+);
 
 // Metas ativas já calculadas (valor, sugerido por mês...), para o
-// Orçamento e o Dashboard
+// Orçamento e o Dashboard. Usa os dados (e o cache) de buscarDadosInvestimentos.
 export async function buscarMetasCalculadas(hoje = hojeISO()) {
   const dados = await buscarDadosInvestimentos(hoje);
   return montarPagina(dados, hoje).metas;
 }
+buscarMetasCalculadas.agora = (hoje = hojeISO()) => {
+  const dados = buscarDadosInvestimentos.agora(hoje);
+  return dados && montarPagina(dados, hoje).metas;
+};
+buscarMetasCalculadas.tabelas = TABELAS_INVESTIMENTOS;
 
 // ---------- Aplicações ----------
-export async function criarAplicacao(campos) {
+export const criarAplicacao = gravacao(["aplicacoes"], async (campos) => {
   const { data, error } = await supabase
     .from("aplicacoes")
     .insert({ ...campos, espaco_id: await meuEspaco() })
@@ -128,19 +150,22 @@ export async function criarAplicacao(campos) {
     .single();
   if (error) throw error;
   return data;
-}
+});
 
 // Para desativar: atualizarAplicacao(id, { ativa: false })
-export async function atualizarAplicacao(id, campos) {
-  const { error } = await supabase
-    .from("aplicacoes")
-    .update(campos)
-    .eq("id", id);
-  if (error) throw error;
-}
+export const atualizarAplicacao = gravacao(
+  ["aplicacoes"],
+  async (id, campos) => {
+    const { error } = await supabase
+      .from("aplicacoes")
+      .update(campos)
+      .eq("id", id);
+    if (error) throw error;
+  },
+);
 
 // ---------- Metas ----------
-export async function criarMeta(campos) {
+export const criarMeta = gravacao(["metas"], async (campos) => {
   const { data, error } = await supabase
     .from("metas")
     .insert({ ...campos, espaco_id: await meuEspaco() })
@@ -148,58 +173,62 @@ export async function criarMeta(campos) {
     .single();
   if (error) throw error;
   return data;
-}
+});
 
 // Para encerrar: atualizarMeta(id, { ativa: false })
-export async function atualizarMeta(id, campos) {
+export const atualizarMeta = gravacao(["metas"], async (id, campos) => {
   const { error } = await supabase.from("metas").update(campos).eq("id", id);
   if (error) throw error;
-}
+});
 
 // ---------- Movimentos ----------
 // { data, tipo: aporte | resgate | provento, valor, aplicacao_id,
 //   carteira_id, meta_id?, quantidade?, descricao }
-export async function registrarMovimento(movimento) {
-  const { error } = await supabase.from("lancamentos").insert({
-    ...movimento,
-    forma_pagamento: "debito",
-    espaco_id: await meuEspaco(),
-  });
-  if (error) throw error;
-}
+export const registrarMovimento = gravacao(
+  ["lancamentos"],
+  async (movimento) => {
+    const { error } = await supabase.from("lancamentos").insert({
+      ...movimento,
+      forma_pagamento: "debito",
+      espaco_id: await meuEspaco(),
+    });
+    if (error) throw error;
+  },
+);
 
-export async function excluirMovimento(id) {
+export const excluirMovimento = gravacao(["lancamentos"], async (id) => {
   const { error } = await supabase.from("lancamentos").delete().eq("id", id);
   if (error) throw error;
-}
+});
 
 // "Hoje vale X" ou "a cota está a X". Um registro por aplicação por dia:
 // salvar de novo no mesmo dia troca o valor. O espaço vem da aplicação.
 // criado_em vai junto para valer a hora do ÚLTIMO salvamento: é com ela que
 // o cálculo decide se um aporte do mesmo dia já está no saldo (ver posicao).
-export async function registrarAtualizacao({
-  aplicacao_id,
-  data,
-  saldo,
-  preco,
-}) {
-  const { error } = await supabase.from("aplicacao_atualizacoes").upsert(
-    {
-      aplicacao_id,
-      data,
-      saldo: saldo ?? null,
-      preco: preco ?? null,
-      criado_em: new Date().toISOString(),
-    },
-    { onConflict: "aplicacao_id,data" },
-  );
-  if (error) throw error;
-}
+export const registrarAtualizacao = gravacao(
+  ["aplicacao_atualizacoes"],
+  async ({ aplicacao_id, data, saldo, preco }) => {
+    const { error } = await supabase.from("aplicacao_atualizacoes").upsert(
+      {
+        aplicacao_id,
+        data,
+        saldo: saldo ?? null,
+        preco: preco ?? null,
+        criado_em: new Date().toISOString(),
+      },
+      { onConflict: "aplicacao_id,data" },
+    );
+    if (error) throw error;
+  },
+);
 
-export async function excluirAtualizacao(id) {
-  const { error } = await supabase
-    .from("aplicacao_atualizacoes")
-    .delete()
-    .eq("id", id);
-  if (error) throw error;
-}
+export const excluirAtualizacao = gravacao(
+  ["aplicacao_atualizacoes"],
+  async (id) => {
+    const { error } = await supabase
+      .from("aplicacao_atualizacoes")
+      .delete()
+      .eq("id", id);
+    if (error) throw error;
+  },
+);

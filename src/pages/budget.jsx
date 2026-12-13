@@ -388,18 +388,47 @@ function CardBeneficio({ b, categorias, onCredito, onLigar, onTrocarEntrada }) {
   );
 }
 
+// Leituras da página já no cache (services/cache.js), ou null se falta algo.
+// base: categorias, benefícios e ligações; mes: realizado e histórico
+function baseDoCache() {
+  const lidas = [
+    buscarCategorias.agora(),
+    buscarBeneficios.agora(),
+    buscarLigacoesBeneficios.agora(),
+  ];
+  return lidas.every((l) => l !== undefined) ? lidas : null;
+}
+
+function mesDoCache({ ano, mes }) {
+  const { inicio, fim } = periodoDoMes(ano, mes);
+  const antes = janelaHistorico(ano, mes, MESES_HISTORICO);
+  const lidas = [
+    buscarRealizado.agora(inicio, fim),
+    buscarHistorico.agora(antes.inicio, antes.fim),
+  ];
+  return lidas.every((l) => l !== undefined) ? lidas : null;
+}
+
 const Budget = ({ session }) => {
   const hoje = new Date();
   const [periodo, setPeriodo] = useState({
     ano: hoje.getFullYear(),
     mes: hoje.getMonth() + 1,
   });
-  const [categorias, setCategorias] = useState([]);
-  const [lancamentos, setLancamentos] = useState([]);
-  const [historico, setHistorico] = useState([]);
-  const [carteirasBeneficio, setCarteirasBeneficio] = useState([]);
-  const [ligacoes, setLigacoes] = useState([]);
-  const [metas, setMetas] = useState([]);
+  // Voltando à página, o que já está no cache aparece na hora, sem
+  // esqueleto; as buscas abaixo atualizam se estiver velho (services/cache.js)
+  const [doCache] = useState(() => ({
+    base: baseDoCache(),
+    mes: mesDoCache(periodo),
+  }));
+  const [categorias, setCategorias] = useState(doCache.base?.[0] ?? []);
+  const [lancamentos, setLancamentos] = useState(doCache.mes?.[0] ?? []);
+  const [historico, setHistorico] = useState(doCache.mes?.[1] ?? []);
+  const [carteirasBeneficio, setCarteirasBeneficio] = useState(
+    doCache.base?.[1] ?? [],
+  );
+  const [ligacoes, setLigacoes] = useState(doCache.base?.[2] ?? []);
+  const [metas, setMetas] = useState(() => buscarMetasCalculadas.agora() ?? []);
   const [mostrarInativas, setMostrarInativas] = useState(false);
   const [editando, setEditando] = useState(null);
   const [aviso, setAviso] = useState(null); // { tipo: "ok" | "erro", texto }
@@ -407,8 +436,8 @@ const Budget = ({ session }) => {
   // versao muda a cada salvar no modal e força a busca de novo
   const [versao, setVersao] = useState(0);
   const chave = `${periodo.ano}-${periodo.mes}-${versao}`;
-  const [carregado, setCarregado] = useState(null);
-  const [categoriasOk, setCategoriasOk] = useState(false);
+  const [carregado, setCarregado] = useState(doCache.mes ? chave : null);
+  const [categoriasOk, setCategoriasOk] = useState(!!doCache.base);
   // Sem o mês escolhido (ou sem as categorias) ainda: esqueleto, não R$ 0,00
   const esperando =
     !categoriasOk ||

@@ -109,10 +109,22 @@ const Transactions = ({ session }) => {
     ano: hoje.getFullYear(),
     mes: hoje.getMonth() + 1,
   });
-  const [limites, setLimites] = useState({});
-  const [lista, setLista] = useState([]);
-  const [contas, setContas] = useState({ carteiras: [], cartoes: [] });
-  const [categoriasAtivas, setCategoriasAtivas] = useState([]);
+  // Voltando à página, o que já está no cache aparece na hora, sem
+  // esqueleto; as buscas abaixo atualizam se estiver velho (services/cache.js)
+  const [doCache] = useState(() => {
+    const { inicio, fim } = periodoDoMes(periodo.ano, periodo.mes);
+    return buscarTransacoes.agora(inicio, fim);
+  });
+  const [limites, setLimites] = useState(
+    () => buscarLimitesDeData.agora() ?? {},
+  );
+  const [lista, setLista] = useState(doCache ?? []);
+  const [contas, setContas] = useState(
+    () => buscarContas.agora() ?? { carteiras: [], cartoes: [] },
+  );
+  const [categoriasAtivas, setCategoriasAtivas] = useState(
+    () => buscarCategoriasAtivas.agora() ?? [],
+  );
   const [filtros, setFiltros] = useState(FILTROS_VAZIOS);
   const [ordem, setOrdem] = useState(ORDEM_INICIAL);
 
@@ -132,7 +144,7 @@ const Transactions = ({ session }) => {
 
   const [versao, setVersao] = useState(0);
   const chave = `${periodo.ano}-${periodo.mes}-${versao}`;
-  const [carregado, setCarregado] = useState(null);
+  const [carregado, setCarregado] = useState(doCache ? chave : null);
   const carregando = carregado !== chave;
 
   const esperando = !(carregado ?? "").startsWith(

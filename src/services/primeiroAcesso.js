@@ -1,4 +1,5 @@
 import { supabase } from "./connectionLogin";
+import { gravacao, TUDO } from "./cache";
 
 // O espaço do usuário já passou pela configuração inicial?
 // Se a coluna ainda não existe (SQL de supabase/primeiro-acesso.sql não
@@ -39,10 +40,12 @@ export function apagarRespostasLocais() {
   }
 }
 
-// Grava tudo de uma vez (ver montarPayload em utils/primeiroAcesso.js)
-export async function concluirConfiguracao(payload) {
+// Grava tudo de uma vez (ver montarPayload em utils/primeiroAcesso.js):
+// carteiras, categorias, benefícios, aplicações e os lançamentos do extrato
+// importado. Por isso apaga o cache inteiro (services/cache.js).
+export const concluirConfiguracao = gravacao(TUDO, async (payload) => {
   const { error } = await supabase.rpc("concluir_configuracao", {
     p_dados: payload,
   });
   if (error) throw error;
-}
+});

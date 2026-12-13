@@ -14,7 +14,7 @@ import { supabase } from "./connectionLogin";
 // ---------------------------------------------------------------------
 
 const PREFIXO = "espaco_ativo:";
-let cache = null; // { usuario, promessa }
+let cache = null; // { usuario, promessa, resolvido? }
 
 async function usuarioAtual() {
   const { data } = await supabase.auth.getSession();
@@ -46,17 +46,41 @@ async function descobrir(usuario) {
   return data;
 }
 
-// id (uuid) do espaço em uso. Pergunta ao banco uma vez por usuário.
-export async function espacoAtivo() {
-  const usuario = await usuarioAtual();
+function espacoDe(usuario) {
   if (cache?.usuario === usuario) return cache.promessa;
   const promessa = descobrir(usuario);
-  cache = { usuario, promessa };
-  // Se der erro (ex.: sem internet), tenta de novo na próxima chamada
-  promessa.catch(() => {
-    if (cache?.promessa === promessa) cache = null;
-  });
+  const atual = { usuario, promessa };
+  cache = atual;
+  promessa.then(
+    (id) => {
+      atual.resolvido = id;
+    },
+    // Se der erro (ex.: sem internet), tenta de novo na próxima chamada
+    () => {
+      if (cache === atual) cache = null;
+    },
+  );
   return promessa;
+}
+
+// id (uuid) do espaço em uso. Pergunta ao banco uma vez por usuário.
+export async function espacoAtivo() {
+  return espacoDe(await usuarioAtual());
+}
+
+// Usuário e espaço em uso, juntos: são a chave do cache das leituras
+// (services/cache.js), para nada de um aparecer no outro
+export async function escopoAtivo() {
+  const usuario = await usuarioAtual();
+  return { usuario, espaco: await espacoDe(usuario) };
+}
+
+// O mesmo, sem esperar: só se o espaço já é conhecido (senão, null). Serve
+// para a página mostrar na hora o que já está no cache.
+export function escopoAgora() {
+  return cache?.resolvido
+    ? { usuario: cache.usuario, espaco: cache.resolvido }
+    : null;
 }
 
 // id do espaço individual (o "Eu"), guardado por usuário
@@ -85,6 +109,6 @@ export async function escolherEspaco(id) {
   } catch {
     // navegador sem localStorage: vale só até recarregar
   }
-  cache = { usuario, promessa: Promise.resolve(id) };
+  cache = { usuario, promessa: Promise.resolve(id), resolvido: id };
   window.dispatchEvent(new CustomEvent("espaco-ativo", { detail: id }));
 }
