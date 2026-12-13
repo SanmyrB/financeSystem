@@ -148,21 +148,23 @@ export async function buscarSaldoAte(fim) {
       .eq("espaco_id", espaco)
       .eq("ativa", true)
       .order("nome"),
-    supabase
-      .from(realeases)
-      .select("data, tipo, valor, carteira_id, carteira_destino_id")
-      .eq("espaco_id", espaco)
-      .neq("forma_pagamento", "credito")
-      .lt("data", fim)
-      .lte("data", hoje)
-      .range(0, 49999),
+    // Histórico inteiro, lido em páginas (utils/paginacao.js)
+    lerEmPaginas((opcoes) =>
+      supabase
+        .from(realeases)
+        .select("data, tipo, valor, carteira_id, carteira_destino_id", opcoes)
+        .eq("espaco_id", espaco)
+        .neq("forma_pagamento", "credito")
+        .lt("data", fim)
+        .lte("data", hoje)
+        .order("id"),
+    ),
   ]);
   if (carteiras.error) throw carteiras.error;
-  if (movimentos.error) throw movimentos.error;
 
   const { carteiras: lista, total } = saldosDasCarteiras(
     carteiras.data,
-    movimentos.data,
+    movimentos,
     hoje.slice(0, 7),
   );
   const porCarteira = Object.fromEntries(lista.map((c) => [c.nome, c.saldo]));
@@ -170,18 +172,19 @@ export async function buscarSaldoAte(fim) {
 }
 
 // Gastos (só tipo "saida") entre inicio e fim (fim exclusivo), para
-// comparar o ritmo do mês com os meses anteriores
+// comparar o ritmo do mês com os meses anteriores. Lido em páginas.
 export async function buscarGastosEntre(inicio, fim) {
-  const { data, error } = await supabase
-    .from(realeases)
-    .select("data, tipo, valor, categorias(grupo)")
-    .eq("espaco_id", await espacoAtivo())
-    .eq("tipo", "saida")
-    .gte("data", inicio)
-    .lt("data", fim)
-    .range(0, 19999);
-  if (error) throw error;
-  return data;
+  const espaco = await espacoAtivo();
+  return lerEmPaginas((opcoes) =>
+    supabase
+      .from(realeases)
+      .select("data, tipo, valor, categorias(grupo)", opcoes)
+      .eq("espaco_id", espaco)
+      .eq("tipo", "saida")
+      .gte("data", inicio)
+      .lt("data", fim)
+      .order("id"),
+  );
 }
 
 // ---------- Página Transações ----------
