@@ -1,96 +1,55 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { banco, zerarBanco } from "./testes/supabaseFalso";
 
-// Supabase de mentira: anota cada consulta (tabela, filtros, ordem, faixa)
-// e, como o de verdade, devolve no máximo 1000 linhas por vez
-const banco = vi.hoisted(() => ({ tabelas: {}, consultas: [] }));
+// Supabase de mentira (testes/supabaseFalso.js): anota cada consulta e,
+// como o de verdade, devolve no máximo 1000 linhas por vez
+vi.mock("./connectionLogin", async () =>
+  (await import("./testes/supabaseFalso")).conexaoFalsa,
+);
+vi.mock("./espacoAtivo", async () =>
+  (await import("./testes/supabaseFalso")).espacoAtivoFalso,
+);
 
-vi.mock("./connectionLogin", () => ({
-  supabase: {
-    from(tabela) {
-      const q = { tabela, filtros: [], ordem: [] };
-      banco.consultas.push(q);
-      const linhas = () => banco.tabelas[tabela] ?? [];
-      const responder = (de, ate) => ({
-        data: linhas().slice(de, Math.min(ate + 1, de + 1000)),
-        error: null,
-        count: q.contar ? linhas().length : null,
-      });
-      const b = {
-        select(campos, opcoes) {
-          q.campos = campos;
-          q.contar = opcoes?.count === "exact";
-          return b;
-        },
-        order(coluna, opcoes) {
-          q.ordem.push([coluna, opcoes?.ascending ?? true]);
-          return b;
-        },
-        async range(de, ate) {
-          q.faixa = [de, ate];
-          return responder(de, ate);
-        },
-        // Consulta sem .range(): o servidor corta em 1000 do mesmo jeito
-        then(ok, falha) {
-          return Promise.resolve(responder(0, 999)).then(ok, falha);
-        },
-      };
-      for (const f of ["eq", "neq", "gte", "lt", "lte", "not", "in"]) {
-        b[f] = (...args) => {
-          q.filtros.push([f, ...args]);
-          return b;
-        };
-      }
-      return b;
-    },
-  },
-}));
-
-vi.mock("./espacoAtivo", () => ({ espacoAtivo: async () => "espaco-1" }));
-
+const { limparCache } = await import("./cache");
 const searchData = await import("./searchData");
 const searchCards = await import("./searchCards");
 const searchCategory = await import("./searchCategory");
 const investimentos = await import("./investimentos");
 
 const TOTAL = 2345;
-const muitas = (tabela) =>
-  Array.from({ length: TOTAL }, (_, i) => ({ id: 3000 - i, tabela }));
+const muitas = () => Array.from({ length: TOTAL }, (_, i) => ({ id: 3000 - i }));
+const TRES_PAGINAS = [
+  [0, 999],
+  [1000, 1999],
+  [2000, 2999],
+];
 
 beforeEach(() => {
-  banco.tabelas = {
-    lancamentos: muitas("lancamentos"),
-    aplicacao_atualizacoes: muitas("aplicacao_atualizacoes"),
-  };
-  banco.consultas = [];
+  zerarBanco();
+  limparCache(); // cada teste consulta o "banco" de novo
+  banco.tabelas.lancamentos = muitas();
 });
 
-// [nome, como chamar, tabela lida, ordem esperada]
+// [nome, como chamar, ordem esperada]
 const LEITURAS = [
-  ["buscarLancamentos (Dashboard)", () => searchData.buscarLancamentos("2026-12-01", "2027-01-01"), "lancamentos", [["data", false], ["id", false]]],
-  ["buscarTransacoes (Transações)", () => searchData.buscarTransacoes("2026-12-01", "2027-01-01"), "lancamentos", [["data", false], ["id", false]]],
-  ["buscarGastosEntre (Dashboard, ritmo)", () => searchData.buscarGastosEntre("2026-06-01", "2026-12-01"), "lancamentos", [["id", true]]],
-  ["buscarComprasNoCredito (Carteira)", () => searchCards.buscarComprasNoCredito("2026-09-01"), "lancamentos", [["id", true]]],
-  ["buscarMovimentosDasCarteiras (Carteira, saldo)", () => searchCards.buscarMovimentosDasCarteiras("2026-12-13"), "lancamentos", [["id", true]]],
-  ["buscarRealizado (Orçamento)", () => searchCategory.buscarRealizado("2026-12-01", "2027-01-01"), "lancamentos", [["id", true]]],
-  ["buscarHistorico (Orçamento)", () => searchCategory.buscarHistorico("2026-06-01", "2026-12-01"), "lancamentos", [["id", true]]],
-  ["buscarMovimentosInvestimento (Investimentos)", () => investimentos.buscarMovimentosInvestimento(), "lancamentos", [["data", true], ["id", true]]],
-  ["buscarAtualizacoes (Investimentos)", () => investimentos.buscarAtualizacoes(), "aplicacao_atualizacoes", [["data", true], ["id", true]]],
-  ["buscarGastosReserva (Investimentos)", () => investimentos.buscarGastosReserva("2026-05-01", "2026-12-01"), "lancamentos", [["id", true]]],
+  ["buscarLancamentos (Dashboard)", () => searchData.buscarLancamentos("2026-12-01", "2027-01-01"), [["data", false], ["id", false]]],
+  ["buscarTransacoes (Transações)", () => searchData.buscarTransacoes("2026-12-01", "2027-01-01"), [["data", false], ["id", false]]],
+  ["buscarGastosEntre (Dashboard, ritmo)", () => searchData.buscarGastosEntre("2026-06-01", "2026-12-01"), [["id", true]]],
+  ["buscarComprasNoCredito (Carteira)", () => searchCards.buscarComprasNoCredito("2026-09-01"), [["id", true]]],
+  ["buscarMovimentosDasCarteiras (Carteira, saldo)", () => searchCards.buscarMovimentosDasCarteiras("2026-12-13"), [["id", true]]],
+  ["buscarRealizado (Orçamento)", () => searchCategory.buscarRealizado("2026-12-01", "2027-01-01"), [["id", true]]],
+  ["buscarHistorico (Orçamento)", () => searchCategory.buscarHistorico("2026-06-01", "2026-12-01"), [["id", true]]],
 ];
 
 describe("listas com mais de 1000 linhas vêm inteiras", () => {
-  it.each(LEITURAS)("%s", async (_, buscar, tabela) => {
-    expect(await buscar()).toEqual(banco.tabelas[tabela]);
-    expect(banco.consultas.map((q) => q.faixa)).toEqual([
-      [0, 999],
-      [1000, 1999],
-      [2000, 2999],
-    ]);
+  it.each(LEITURAS)("%s", async (_, buscar) => {
+    expect(await buscar()).toEqual(banco.tabelas.lancamentos);
+    expect(banco.consultas.map((q) => q.faixa)).toEqual(TRES_PAGINAS);
     // Todas as páginas na mesma tabela, com os mesmos filtros, no espaço ativo
     for (const q of banco.consultas) {
-      expect(q.tabela).toBe(tabela);
+      expect(q.tabela).toBe("lancamentos");
       expect(q.filtros).toEqual(banco.consultas[0].filtros);
-      expect(q.filtros).toContainEqual(["eq", "espaco_id", "espaco-1"]);
+      expect(q.filtros).toContainEqual(["eq", "espaco_id", "eu"]);
     }
   });
 
@@ -109,17 +68,34 @@ describe("listas com mais de 1000 linhas vêm inteiras", () => {
     expect(saldo.total).toBe(TOTAL);
     expect(saldo.porCarteira).toEqual({ Conta: TOTAL });
     const movimentos = banco.consultas.filter((q) => q.tabela === "lancamentos");
-    expect(movimentos.map((q) => q.faixa)).toEqual([
-      [0, 999],
-      [1000, 1999],
-      [2000, 2999],
-    ]);
+    expect(movimentos.map((q) => q.faixa)).toEqual(TRES_PAGINAS);
     expect(movimentos[0].ordem).toEqual([["id", true]]);
+  });
+
+  it("buscarDadosInvestimentos: movimentos, atualizações e gastos inteiros", async () => {
+    banco.tabelas.aplicacao_atualizacoes = muitas();
+    const dados = await investimentos.buscarDadosInvestimentos("2026-12-13");
+    expect(dados.movimentos).toEqual(banco.tabelas.lancamentos);
+    expect(dados.gastos).toEqual(banco.tabelas.lancamentos);
+    expect(dados.atualizacoes).toEqual(banco.tabelas.aplicacao_atualizacoes);
+
+    const porLeitura = (trecho) =>
+      banco.consultas.filter((q) => q.campos?.includes(trecho));
+    // [trecho do select, ordem esperada]
+    for (const [trecho, ordem] of [
+      ["quantidade", [["data", true], ["id", true]]], // movimentos
+      ["preco", [["data", true], ["id", true]]], // atualizações
+      ["categorias(grupo)", [["id", true]]], // gastos da reserva
+    ]) {
+      const paginas = porLeitura(trecho);
+      expect(paginas.map((q) => q.faixa)).toEqual(TRES_PAGINAS);
+      expect(paginas[0].ordem).toEqual(ordem);
+    }
   });
 });
 
 describe("ordem estável entre as páginas (termina numa coluna única)", () => {
-  it.each(LEITURAS)("%s", async (_, buscar, _tabela, ordem) => {
+  it.each(LEITURAS)("%s", async (_, buscar, ordem) => {
     await buscar();
     expect(banco.consultas[0].ordem).toEqual(ordem);
   });

@@ -59,6 +59,22 @@ const brl = (v) =>
     currency: "BRL",
   });
 
+// Datas das leituras do mês: as mesmas no useEffect e na consulta ao cache
+function datasDoMes({ ano, mes }) {
+  const { inicio, fim } = periodoDoMes(ano, mes);
+  const antes = mesAntes(ano, mes, MESES_TIPICO);
+  return { inicio, fim, inicioAntes: periodoDoMes(antes.ano, antes.mes).inicio };
+}
+
+// O mês que já está no cache (services/cache.js), ou null se falta algo
+function mesDoCache(periodo) {
+  const { inicio, fim, inicioAntes } = datasDoMes(periodo);
+  const lista = buscarLancamentos.agora(inicio, fim);
+  const saldo = buscarSaldoAte.agora(fim);
+  const anteriores = buscarGastosEntre.agora(inicioAntes, inicio);
+  return lista && saldo && anteriores ? { lista, saldo, anteriores } : null;
+}
+
 function Card({ titulo, children, className = "" }) {
   return (
     <section
@@ -96,18 +112,27 @@ export default function DashboardPage({ session }) {
     ano: hoje.getFullYear(),
     mes: hoje.getMonth() + 1,
   });
-  const [limites, setLimites] = useState({});
-  const [lancamentos, setLancamentos] = useState([]);
-  const [saldo, setSaldo] = useState({ total: 0, porCarteira: {} });
+  // Voltando à página, o que já está no cache aparece na hora, sem
+  // esqueleto; as buscas abaixo atualizam se estiver velho (services/cache.js)
+  const [doCache] = useState(() => mesDoCache(periodo));
+  const [limites, setLimites] = useState(
+    () => buscarLimitesDeData.agora() ?? {},
+  );
+  const [lancamentos, setLancamentos] = useState(doCache?.lista ?? []);
+  const [saldo, setSaldo] = useState(
+    doCache?.saldo ?? { total: 0, porCarteira: {} },
+  );
 
-  const [gastosAntes, setGastosAntes] = useState([]);
-  const [categoriasBanco, setCategoriasBanco] = useState([]);
-  const [metas, setMetas] = useState([]);
+  const [gastosAntes, setGastosAntes] = useState(doCache?.anteriores ?? []);
+  const [categoriasBanco, setCategoriasBanco] = useState(
+    () => buscarCategorias.agora() ?? [],
+  );
+  const [metas, setMetas] = useState(() => buscarMetasCalculadas.agora() ?? []);
 
   const [versao, setVersao] = useState(0);
 
   const chave = `${periodo.ano}-${periodo.mes}-${versao}`;
-  const [carregado, setCarregado] = useState(null);
+  const [carregado, setCarregado] = useState(doCache ? chave : null);
   const esperando = !(carregado ?? "").startsWith(
     `${periodo.ano}-${periodo.mes}-`,
   );
@@ -129,12 +154,11 @@ export default function DashboardPage({ session }) {
 
   useEffect(() => {
     let ativo = true;
-    const { inicio, fim } = periodoDoMes(periodo.ano, periodo.mes);
-    const antes = mesAntes(periodo.ano, periodo.mes, MESES_TIPICO);
+    const { inicio, fim, inicioAntes } = datasDoMes(periodo);
     Promise.all([
       buscarLancamentos(inicio, fim),
       buscarSaldoAte(fim),
-      buscarGastosEntre(periodoDoMes(antes.ano, antes.mes).inicio, inicio),
+      buscarGastosEntre(inicioAntes, inicio),
     ])
       .then(([lista, saldoAte, anteriores]) => {
         if (!ativo) return;
