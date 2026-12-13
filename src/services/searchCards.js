@@ -105,16 +105,18 @@ export async function pagarFatura({
 
 // Lançamentos que mexem nas carteiras (tudo menos crédito) até "ate".
 // Busca o histórico inteiro, porque o saldo começa no saldo inicial.
+// Lido em páginas (utils/paginacao.js), ordenado pelo id.
 export async function buscarMovimentosDasCarteiras(ate) {
-  const { data, error } = await supabase
-    .from("lancamentos")
-    .select("data, tipo, valor, carteira_id, carteira_destino_id")
-    .eq("espaco_id", await espacoAtivo())
-    .neq("forma_pagamento", "credito")
-    .lte("data", ate)
-    .range(0, 49999);
-  if (error) throw error;
-  return data;
+  const espaco = await espacoAtivo();
+  return lerEmPaginas((opcoes) =>
+    supabase
+      .from("lancamentos")
+      .select("data, tipo, valor, carteira_id, carteira_destino_id", opcoes)
+      .eq("espaco_id", espaco)
+      .neq("forma_pagamento", "credito")
+      .lte("data", ate)
+      .order("id"),
+  );
 }
 
 // ---------- Carteiras: criar, editar, desativar ----------

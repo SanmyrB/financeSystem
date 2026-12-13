@@ -1,5 +1,6 @@
 import { supabase } from "../services/connectionLogin";
 import { espacoAtivo } from "./espacoAtivo";
+import { lerEmPaginas } from "../utils/paginacao";
 
 // Toda categoria e orçamento é de um espaço: o que está em uso
 const meuEspaco = espacoAtivo;
@@ -46,33 +47,36 @@ export async function salvarOrcado(categoriaId, valor) {
 // compra, igual ao Dashboard. Transferência e pagamento de fatura ficam fora.
 // Aportes entram (com a meta) para o realizado de Investimentos.
 // carteira_id separa o que foi pago com benefício do que saiu da conta.
+// Lido em páginas (utils/paginacao.js).
 export async function buscarRealizado(inicio, fim) {
-  const { data, error } = await supabase
-    .from("lancamentos")
-    .select("categoria_id, carteira_id, tipo, valor, meta_id")
-    .eq("espaco_id", await meuEspaco())
-    .in("tipo", ["entrada", "saida", "aporte"])
-    .gte("data", inicio)
-    .lt("data", fim)
-    .range(0, 19999);
-  if (error) throw error;
-  return data;
+  const espaco = await meuEspaco();
+  return lerEmPaginas((opcoes) =>
+    supabase
+      .from("lancamentos")
+      .select("categoria_id, carteira_id, tipo, valor, meta_id", opcoes)
+      .eq("espaco_id", espaco)
+      .in("tipo", ["entrada", "saida", "aporte"])
+      .gte("data", inicio)
+      .lt("data", fim)
+      .order("id"),
+  );
 }
 
 // ---------- Histórico ----------
 // Entradas e saídas entre inicio e fim (fim exclusivo), com a data, para a
-// mediana dos meses anteriores
+// mediana dos meses anteriores. Lido em páginas.
 export async function buscarHistorico(inicio, fim) {
-  const { data, error } = await supabase
-    .from("lancamentos")
-    .select("categoria_id, tipo, valor, data")
-    .eq("espaco_id", await meuEspaco())
-    .in("tipo", ["entrada", "saida"])
-    .gte("data", inicio)
-    .lt("data", fim)
-    .range(0, 49999);
-  if (error) throw error;
-  return data;
+  const espaco = await meuEspaco();
+  return lerEmPaginas((opcoes) =>
+    supabase
+      .from("lancamentos")
+      .select("categoria_id, tipo, valor, data", opcoes)
+      .eq("espaco_id", espaco)
+      .in("tipo", ["entrada", "saida"])
+      .gte("data", inicio)
+      .lt("data", fim)
+      .order("id"),
+  );
 }
 
 // ---------- Regra 50/30/20 ----------

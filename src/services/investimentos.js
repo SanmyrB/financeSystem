@@ -5,6 +5,7 @@ import {
   montarPagina,
 } from "../utils/investimentos";
 import { espacoAtivo } from "./espacoAtivo";
+import { lerEmPaginas } from "../utils/paginacao";
 
 // Tudo aqui é do espaço em uso
 const meuEspaco = espacoAtivo;
@@ -35,45 +36,51 @@ export async function buscarMetas() {
   return data;
 }
 
-// Aportes, resgates e proventos (todos: a posição começa do zero)
+// Aportes, resgates e proventos (todos: a posição começa do zero).
+// As listas longas daqui são lidas em páginas (utils/paginacao.js); o id
+// desempata a ordem, para ela ser estável entre as páginas.
 export async function buscarMovimentosInvestimento() {
-  const { data, error } = await supabase
-    .from("lancamentos")
-    .select(
-      "id, data, descricao, tipo, valor, quantidade, aplicacao_id, meta_id, carteira_id, criado_em",
-    )
-    .eq("espaco_id", await meuEspaco())
-    .not("aplicacao_id", "is", null)
-    .order("data")
-    .range(0, 49999);
-  if (error) throw error;
-  return data;
+  const espaco = await meuEspaco();
+  return lerEmPaginas((opcoes) =>
+    supabase
+      .from("lancamentos")
+      .select(
+        "id, data, descricao, tipo, valor, quantidade, aplicacao_id, meta_id, carteira_id, criado_em",
+        opcoes,
+      )
+      .eq("espaco_id", espaco)
+      .not("aplicacao_id", "is", null)
+      .order("data")
+      .order("id"),
+  );
 }
 
 export async function buscarAtualizacoes() {
-  const { data, error } = await supabase
-    .from("aplicacao_atualizacoes")
-    .select("id, aplicacao_id, data, saldo, preco, criado_em")
-    .eq("espaco_id", await meuEspaco())
-    .order("data")
-    .range(0, 49999);
-  if (error) throw error;
-  return data;
+  const espaco = await meuEspaco();
+  return lerEmPaginas((opcoes) =>
+    supabase
+      .from("aplicacao_atualizacoes")
+      .select("id, aplicacao_id, data, saldo, preco, criado_em", opcoes)
+      .eq("espaco_id", espaco)
+      .order("data")
+      .order("id"),
+  );
 }
 
 // Saídas entre inicio e fim (fim exclusivo) para o gasto médio da reserva.
 // Inclui crédito (pela data da compra) e o que foi pago com benefício.
 export async function buscarGastosReserva(inicio, fim) {
-  const { data, error } = await supabase
-    .from("lancamentos")
-    .select("data, valor, categorias(grupo)")
-    .eq("espaco_id", await meuEspaco())
-    .eq("tipo", "saida")
-    .gte("data", inicio)
-    .lt("data", fim)
-    .range(0, 49999);
-  if (error) throw error;
-  return data;
+  const espaco = await meuEspaco();
+  return lerEmPaginas((opcoes) =>
+    supabase
+      .from("lancamentos")
+      .select("data, valor, categorias(grupo)", opcoes)
+      .eq("espaco_id", espaco)
+      .eq("tipo", "saida")
+      .gte("data", inicio)
+      .lt("data", fim)
+      .order("id"),
+  );
 }
 
 // Carteiras de onde sai / para onde volta o dinheiro (sem benefícios)
