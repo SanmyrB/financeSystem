@@ -1,4 +1,4 @@
-// Validações e mensagens da página Configurações (a página só exibe)
+// Validações e mensagens de Meu perfil (a janela só exibe)
 import { avaliarSenha } from "./passwordStrenght";
 import { mensagemErroDoisFatores } from "./doisFatores";
 
@@ -16,7 +16,11 @@ export function validarTrocaSenha({ atual, nova, confirmar }) {
 }
 
 // Mensagem amigável para erros do login (Supabase Auth)
-export function mensagemErroPerfil(err) {
+// padrao: o texto quando o erro não é nenhum dos conhecidos
+export function mensagemErroPerfil(
+  err,
+  padrao = "Não foi possível salvar. Tente novamente.",
+) {
   console.error(err);
   const codigo = err?.code ?? "";
   const texto = String(err?.message ?? "");
@@ -45,5 +49,5 @@ export function mensagemErroPerfil(err) {
   // Função ainda não criada no banco (SQL não rodado)
   if (codigo === "PGRST202")
     return "Isso ainda não está disponível. Tente de novo mais tarde.";
-  return "Não foi possível salvar. Tente novamente.";
+  return padrao;
 }

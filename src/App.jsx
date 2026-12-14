@@ -210,11 +210,8 @@ const App = () => {
             </RotaPrivada>
           }
         >
-          <Route index element={<Navigate to="dashboard" replace />} />
-          <Route
-            path="dashboard"
-            element={<DashboardPage session={session} />}
-          />
+          <Route index element={<Navigate to="inicio" replace />} />
+          <Route path="inicio" element={<DashboardPage session={session} />} />
           <Route
             path="transações"
             element={<Transactions session={session} />}
@@ -228,6 +225,11 @@ const App = () => {
           <Route
             path="configuracoes"
             element={<SettingsPage session={session} />}
+          />
+          {/* Nome antigo do Início (favoritos): leva ao novo */}
+          <Route
+            path="dashboard"
+            element={<Navigate to="/home/inicio" replace />}
           />
         </Route>
 

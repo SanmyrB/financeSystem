@@ -23,12 +23,7 @@ import {
 } from "../utils/cartao";
 import { saldosDasCarteiras } from "../utils/carteira";
 import { paraNumero } from "../utils/numero";
-
-const brl = (v) =>
-  (Number(v) || 0).toLocaleString("pt-BR", {
-    style: "currency",
-    currency: "BRL",
-  });
+import useMoeda from "../hooks/useMoeda";
 
 const dataCurta = (iso) =>
   new Date(iso + "T12:00").toLocaleDateString("pt-BR", {
@@ -83,6 +78,7 @@ function Prazo({ dias }) {
 }
 
 function ItensDaFatura({ itens }) {
+  const { brl } = useMoeda();
   return (
     <ul className="flex flex-col gap-2 rounded-xl bg-nevoa p-3">
       {itens.map((i) => (
@@ -272,6 +268,8 @@ function carteiraDoCache() {
 }
 
 const Wallet = ({ session }) => {
+  // Valores em reais, ou escondidos pelo olho do cabeçalho
+  const { brl } = useMoeda();
   // Voltando à página, o que já está no cache aparece na hora; a busca
   // abaixo atualiza se estiver velho
   const [doCache] = useState(carteiraDoCache);

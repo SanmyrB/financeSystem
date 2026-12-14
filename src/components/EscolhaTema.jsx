@@ -14,7 +14,7 @@ const DESCRICOES = {
   escuro: "Sempre escuro.",
 };
 
-// Seção "Aparência" de Configurações. A escolha vale para este navegador.
+// Escolha do tema (claro, escuro ou o do sistema). Vale para este navegador.
 // compacto: três botões lado a lado (menu da conta)
 export default function EscolhaTema({ compacto = false }) {
   const [tema, setTema] = useState(lerTema);

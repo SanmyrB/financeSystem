@@ -1,11 +1,9 @@
 // Cálculos e textos da página Orçamento (a página só exibe)
 import { sobraDoMes } from "./metricas";
 
-export const brl = (v) =>
-  (Number(v) || 0).toLocaleString("pt-BR", {
-    style: "currency",
-    currency: "BRL",
-  });
+// Valor em reais (utils/moeda.js). Nas telas, use o hook useMoeda, que
+// respeita o "ocultar valores"
+export { brl } from "./moeda";
 
 // "1.234,56" e "12.50" -> número | "" -> null | "abc" -> NaN (ver numero.js)
 export { paraNumero } from "./numero";

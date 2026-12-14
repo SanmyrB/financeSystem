@@ -8,6 +8,8 @@ import {
 } from "../services/searchData";
 import { buscarCarteiras, buscarCartoes } from "../services/searchCards";
 import { paraNumero as lerValor } from "../utils/numero";
+// Sem o olho de ocultar: o valor da parcela vem do que a pessoa digitou
+import { brl } from "../utils/moeda";
 
 const CAMPO =
   "h-11 w-full appearance-auto rounded-lg border border-borda bg-superficie px-3.5 text-grafite focus:outline-none focus:ring-4 focus:ring-celeste/60";
@@ -39,9 +41,6 @@ const vazio = () => ({
   cartao_id: "",
   parcelas: 1,
 });
-
-const brl = (v) =>
-  v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
 // Vazio ou inválido conta como 0 (a validação pede valor maior que zero)
 const paraNumero = (v) => lerValor(v) || 0;

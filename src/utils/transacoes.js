@@ -19,11 +19,9 @@ export const TIPOS = {
   pagamento_fatura: "Pagamento de fatura",
 };
 
-export const brl = (v) =>
-  (Number(v) || 0).toLocaleString("pt-BR", {
-    style: "currency",
-    currency: "BRL",
-  });
+// Valor em reais (utils/moeda.js). Nas telas, use o hook useMoeda, que
+// respeita o "ocultar valores"
+export { brl } from "./moeda";
 
 // "2026-11-05" -> "05/11"
 export const diaMes = (iso) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;

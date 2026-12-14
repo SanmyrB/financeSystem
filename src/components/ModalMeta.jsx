@@ -3,7 +3,8 @@ import { X } from "lucide-react";
 import Button from "./button";
 import Seletor from "./Seletor";
 import { atualizarMeta, criarMeta } from "../services/investimentos";
-import { brl, mensagemDeErro, paraNumero } from "../utils/investimentos";
+import { mensagemDeErro, paraNumero } from "../utils/investimentos";
+import useMoeda from "../hooks/useMoeda";
 
 const MESES = [
   "Janeiro",
@@ -58,6 +59,8 @@ export default function ModalMeta({
   temReserva,
   gasto,
 }) {
+  // O gasto médio vem do banco: some com o olho fechado (hooks/useMoeda.js)
+  const { brl } = useMoeda();
   const editando = !!meta;
   const podeReserva = editando ? meta.tipo === "reserva" : !temReserva;
   const [form, setForm] = useState(() => inicial(meta, podeReserva));

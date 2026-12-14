@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { supabase } from "../services/connectionLogin";
 import Input from "../components/input";
 import Button from "../components/button";
+import { mensagemErroPerfil } from "../utils/perfil";
 
 const ResetPassword = () => {
   let navigate = useNavigate();
@@ -11,6 +12,7 @@ const ResetPassword = () => {
     email: "",
   });
   const [enviando, setEnviando] = useState(false);
+  const [erro, setErro] = useState("");
 
   function handleChange(e) {
     setFormData((prev) => ({ ...prev, [e.target.name]: e.target.value }));
@@ -19,6 +21,7 @@ const ResetPassword = () => {
   async function handleResetPassword(e) {
     e.preventDefault();
     setEnviando(true);
+    setErro("");
     const { error } = await supabase.auth.resetPasswordForEmail(
       formData.email,
       {
@@ -27,10 +30,18 @@ const ResetPassword = () => {
     );
     setEnviando(false);
     if (error) {
-      console.error("Error resetting password:", error);
+      setErro(
+        mensagemErroPerfil(error, "Não foi possível enviar o link. Tente novamente."),
+      );
       return;
     }
-    navigate("/");
+    // A tela de login mostra o aviso (authPage.jsx)
+    navigate("/", {
+      state: {
+        aviso:
+          "Se esse e-mail tiver conta no A Par, enviamos um link para criar uma senha nova. Confira também a caixa de spam.",
+      },
+    });
   }
 
   return (
@@ -40,17 +51,22 @@ const ResetPassword = () => {
           onSubmit={handleResetPassword}
           className="flex flex-col gap-4 p-10"
         >
-          <h1 className="mb-7 text-center text-3xl">Redefinição de Senha</h1>
+          <h1 className="text-center text-3xl">Redefinir senha</h1>
+          <p className="mb-3 text-center text-sm text-muda">
+            Informe o e-mail da sua conta. Enviamos um link para você criar uma
+            senha nova.
+          </p>
           <Input
-            label="Email"
+            label="E-mail"
             type="email"
             name="email"
             value={formData.email}
             onChange={handleChange}
             required
+            erro={erro}
           />
           <Button type="submit" carregando={enviando}>
-            Redefinir Senha
+            Enviar link
           </Button>
           <a href="/" className="my-2 text-sm text-ardosia hover:underline">
             Voltar para o login

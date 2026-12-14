@@ -4,7 +4,9 @@
 
 A ideia deste projeto é desenvolver um sistema de gestão financeira pessoal, que traga transparência e organização.
 
-No momento, o sistema possui seis abas: Dashboard, Transações, Carteira, Orçamento, Economia e Investimentos, e Configurações.
+No momento, o sistema possui seis abas: Início, Transações, Carteira, Orçamento, Metas e investimentos, e Configurações. No computador, elas ficam na barra lateral. No celular, ficam numa barra de abas embaixo da tela: Início, Transações, Carteira e Orçamento aparecem direto, e o botão Mais abre o menu completo, com as outras abas, o tutorial e o botão de sair.
+
+O círculo com a inicial, no canto de cada tela, abre o menu da conta: Meu perfil, Família e a escolha entre o tema claro e o escuro.
 
 ## Acesso
 
@@ -14,21 +16,25 @@ Quem esquecer a senha pode pedir a redefinição na tela de login. O sistema env
 
 ## Tutorial
 
-Cada aba tem um tour guiado, que aparece sozinho na primeira vez que a pessoa a abre e destaca as principais partes da tela. O do Dashboard também apresenta o menu, a troca de mês e o menu da conta. Os tours podem ser pulados a qualquer momento, e o da tela aberta pode ser revisto pelo menu, em Outros › Ver tutorial. Cada um aparece sozinho só uma vez por pessoa, mesmo em outro aparelho.
+Cada aba tem um tour guiado, que aparece sozinho na primeira vez que a pessoa a abre e destaca as principais partes da tela. O do Início também apresenta o menu, a troca de mês, o olho de ocultar valores e o menu da conta. Os tours podem ser pulados a qualquer momento, e o da tela aberta pode ser revisto pelo menu, em Ver tutorial (no celular, em Mais › Ver tutorial). Cada um aparece sozinho só uma vez por pessoa, mesmo em outro aparelho.
 
-## Dashboard
+## Ocultar valores
 
-A aba Dashboard tem como objetivo apresentar as principais informações ao usuário, como o saldo, o total de entradas e o total de saídas, comparando-os com o que foi orçado.
+O olho no alto de cada tela esconde todos os valores em reais do app, inclusive os números dos gráficos, até ser tocado de novo. A escolha fica guardada no aparelho. Continuam aparecendo os campos em que a pessoa digita um valor, o valor da parcela calculado enquanto ela digita, a configuração inicial e os arquivos do Exportar.
+
+## Início
+
+A aba Início tem como objetivo apresentar as principais informações ao usuário, como o saldo, o total de entradas e o total de saídas, comparando-os com o que foi orçado.
 
 A tela possui 3 cards principais. O primeiro traz o saldo total da conta-corrente e dos benefícios, se houver, e a sobra do mês. O segundo e o terceiro apresentam o total de entradas e o total de saídas do mês. O valor investido aparece à parte, abaixo das saídas, pois investir não é gastar.
 
 Em seguida, há 3 gráficos principais. O primeiro é um gráfico de cascata, que parte do total de entradas e desce até a sobra, passando pelos gastos fixos, essenciais e supérfluos, e termina com o valor investido. O segundo compara o gasto de cada categoria com o orçado, destacando as que já passaram do limite e as que estão perto de passar. Por fim, o terceiro mostra o ritmo de gastos do usuário, comparando o gasto do mês com a mediana dos últimos 6 meses.
 
-Além disso, é possível visualizar outros meses, adicionar novas transações por meio de um modal e ocultar os valores exibidos na tela.
+Além disso, é possível visualizar outros meses e adicionar novas transações por meio de um modal. O endereço antigo da aba (`/home/dashboard`) leva para o novo (`/home/inicio`).
 
 ## Transações
 
-A aba Transações tem as mesmas opções do Dashboard, com exceção da opção de ocultar os valores.
+A aba Transações tem as mesmas opções do Início: trocar o mês e adicionar novas transações.
 
 O objetivo dela é listar todos os lançamentos do mês selecionado. A tela traz 3 cards, com as entradas, as saídas e a sobra do mês.
 
@@ -56,13 +62,13 @@ Em seguida, mostramos quais categorias são pagas por cada benefício, indicando
 
 Por fim, aparecem todas as categorias planejadas, divididas entre entradas e saídas. As saídas são classificadas como fixas, essenciais ou supérfluas. Para cada categoria, definimos um valor, que é sempre comparado com os lançamentos do mês selecionado, mostrando quais categorias passaram do orçado e quanto falta para as outras passarem.
 
-As metas criadas na aba Economia e Investimentos aparecem automaticamente na seção de investimentos do orçamento. O orçado de cada meta é quanto é preciso guardar por mês para chegar no prazo (metas sem prazo não têm orçado), e o realizado é a soma dos aportes do mês feitos para ela. Os aportes que não pertencem a nenhuma meta aparecem na linha "Aportes sem meta". Essas linhas não são editadas no Orçamento, e sim na aba Economia e Investimentos.
+As metas criadas na aba Metas e investimentos aparecem automaticamente na seção de investimentos do orçamento. O orçado de cada meta é quanto é preciso guardar por mês para chegar no prazo (metas sem prazo não têm orçado), e o realizado é a soma dos aportes do mês feitos para ela. Os aportes que não pertencem a nenhuma meta aparecem na linha "Aportes sem meta". Essas linhas não são editadas no Orçamento, e sim na aba Metas e investimentos.
 
 Todas as categorias podem ser editadas, alterando o nome e a classificação. Na tela, também é possível trocar o mês para ver os gastos e o orçado, além de adicionar novas categorias.
 
-## Economia e Investimentos
+## Metas e investimentos
 
-A aba Economia e Investimentos possui duas seções. A primeira é a de metas, onde o usuário define quanto quer juntar e, se quiser, um prazo. Com isso, o sistema informa quanto é preciso guardar por mês para chegar lá. Há dois tipos de meta: a de valor e a de reserva de emergência, cujo alvo é definido em meses de gasto, com base na média dos últimos 6 meses fechados. Novas metas são criadas por meio de um modal.
+A aba Metas e investimentos possui duas seções. A primeira é a de metas, onde o usuário define quanto quer juntar e, se quiser, um prazo. Com isso, o sistema informa quanto é preciso guardar por mês para chegar lá. Há dois tipos de meta: a de valor e a de reserva de emergência, cujo alvo é definido em meses de gasto, com base na média dos últimos 6 meses fechados. Novas metas são criadas por meio de um modal.
 
 A segunda seção é destinada aos investimentos. Nela, é possível registrar novas aplicações, de renda fixa ou de renda variável. Como o rendimento da renda fixa varia de acordo com o tipo de aplicação, o saldo pode ser atualizado a qualquer momento, para que o sistema calcule quanto ela rendeu.
 
@@ -70,9 +76,13 @@ Em ambas as seções, é possível registrar novos aportes.
 
 ## Configurações
 
-Na aba Configurações, o usuário pode alterar o próprio perfil: nome, e-mail e senha. A troca de e-mail só passa a valer depois que o usuário confirma pelos links enviados ao endereço atual e ao novo; até lá, o login continua com o e-mail antigo. Para trocar a senha, é preciso informar a senha atual.
+Por enquanto, a aba Configurações tem a Família: a pessoa cria um espaço a mais, para dividir as finanças da casa, e convida quem mora com ela por um link. As finanças pessoais de cada um continuam só suas. O item Família do menu da conta também leva para cá.
 
-A aba também reúne todas as categorias do sistema, agrupadas pela classificação. É possível criar novas categorias, editar o nome e a classificação e desativar as que não são mais usadas. Os lançamentos antigos continuam com a categoria desativada, que pode ser reativada a qualquer momento. Uma categoria também pode ser marcada como privada: no modo casal, os lançamentos dela só aparecem para quem os registrou.
+## Meu perfil
+
+Em Meu perfil, no menu da conta, o usuário pode alterar o próprio perfil: nome, e-mail e senha. A troca de e-mail só passa a valer depois que o usuário confirma pelos links enviados ao endereço atual e ao novo; até lá, o login continua com o e-mail antigo. Para trocar a senha, é preciso informar a senha atual.
+
+As categorias ficam no Orçamento, no botão Categorias, agrupadas pela classificação. É possível criar novas categorias, editar o nome e a classificação e desativar as que não são mais usadas. Os lançamentos antigos continuam com a categoria desativada, que pode ser reativada a qualquer momento. Uma categoria também pode ser marcada como privada: no modo casal, os lançamentos dela só aparecem para quem os registrou.
 
 ## Privacidade e LGPD
 

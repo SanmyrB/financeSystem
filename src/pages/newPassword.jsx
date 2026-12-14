@@ -52,9 +52,9 @@ const NewPassword = ({ onSenhaAlterada }) => {
     <div className="flex min-h-screen items-center justify-center p-4">
       <div className="relative min-h-[416px] w-full max-w-3xl overflow-hidden rounded-2xl bg-cartao shadow-lg">
         <form className="flex flex-col gap-4 p-10" onSubmit={handleNewPassword}>
-          <h1 className="mb-7 text-center text-3xl">Redefinição de Senha</h1>
+          <h1 className="mb-7 text-center text-3xl">Crie uma senha nova</h1>
           <Input
-            label="Senha"
+            label="Senha nova"
             type="password"
             name="password"
             value={formData.password}
@@ -67,7 +67,7 @@ const NewPassword = ({ onSenhaAlterada }) => {
             }
           />
           <Input
-            label="Confirmar Senha"
+            label="Confirmar senha"
             type="password"
             name="confirmPassword"
             value={formData.confirmPassword}
@@ -81,7 +81,7 @@ const NewPassword = ({ onSenhaAlterada }) => {
             }
           />
           <Button type="submit" carregando={enviando}>
-            Redefinir Senha
+            Salvar senha nova
           </Button>
           <button
             type="button"

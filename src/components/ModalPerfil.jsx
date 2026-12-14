@@ -66,7 +66,15 @@ function Formulario({ secaoInicial }) {
         setNome(p.nome);
         setEmail(p.email);
       })
-      .catch((err) => setAviso({ tipo: "erro", texto: mensagemErroPerfil(err) }));
+      .catch((err) =>
+        setAviso({
+          tipo: "erro",
+          texto: mensagemErroPerfil(
+            err,
+            "Não foi possível carregar o seu perfil. Feche e abra de novo.",
+          ),
+        }),
+      );
   }, []);
 
   async function executar(qual, acao, ok) {

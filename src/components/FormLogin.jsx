@@ -21,7 +21,7 @@ export default function FormLogin() {
     const { error } = await supabase.auth.signInWithPassword(formData);
     setEnviando(false);
     if (error) {
-      setErro("Email ou senha inválidos");
+      setErro("E-mail ou senha inválidos.");
       return;
     }
     navigate("/home");
@@ -39,7 +39,7 @@ export default function FormLogin() {
     >
       <h1 className="mb-4 text-3xl">Entrar</h1>
       <Input
-        label="Email"
+        label="E-mail"
         type="email"
         name="email"
         required

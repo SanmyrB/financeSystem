@@ -9,6 +9,7 @@ const SettingsPage = ({ session }) => (
     <Cabecalho
       titulo="Configurações"
       subtitulo="A Família: quem participa, o convite e o nome."
+      semValores
       session={session}
     />
     <div className="w-full max-w-2xl">

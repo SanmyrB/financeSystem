@@ -1,15 +1,10 @@
 import { lazy, Suspense, useState, useEffect, useMemo } from "react";
-import {
-  TrendingUp,
-  TrendingDown,
-  Eye,
-  EyeOff,
-  AlertTriangle,
-} from "lucide-react";
+import { TrendingUp, TrendingDown, AlertTriangle } from "lucide-react";
 import ModalTransacao from "../components/ModalTransacao";
 import Cabecalho from "../components/Cabecalho";
 import TutorialDaPagina from "../components/TutorialDaPagina";
 import Esqueleto from "../components/Esqueleto";
+import useMoeda from "../hooks/useMoeda";
 import SeletorMes from "../components/selectMonth";
 import {
   buscarLancamentos,
@@ -52,12 +47,6 @@ const COR_BARRA = {
   atencao: "bg-amber-400",
   estourou: "bg-erro",
 };
-
-const brl = (v) =>
-  (Number(v) || 0).toLocaleString("pt-BR", {
-    style: "currency",
-    currency: "BRL",
-  });
 
 // Datas das leituras do mês: as mesmas no useEffect e na consulta ao cache
 function datasDoMes({ ano, mes }) {
@@ -103,9 +92,8 @@ function Vazio({ altura = "h-52", texto = "Sem lançamentos neste mês" }) {
 }
 
 export default function DashboardPage({ session }) {
-  const [oculto, setOculto] = useState(
-    () => localStorage.getItem("saldoOculto") === "true",
-  );
+  // Valores em reais, ou escondidos pelo olho do cabeçalho
+  const { brl: mostrar, compacto } = useMoeda();
 
   const hoje = new Date();
   const [periodo, setPeriodo] = useState({
@@ -136,15 +124,6 @@ export default function DashboardPage({ session }) {
   const esperando = !(carregado ?? "").startsWith(
     `${periodo.ano}-${periodo.mes}-`,
   );
-
-  function alternar() {
-    setOculto((v) => {
-      localStorage.setItem("saldoOculto", !v);
-      return !v;
-    });
-  }
-
-  const mostrar = (v) => (oculto ? "R$ ••••••" : brl(v));
 
   useEffect(() => {
     buscarLimitesDeData().then(setLimites).catch(console.error);
@@ -219,7 +198,8 @@ export default function DashboardPage({ session }) {
   return (
     <div className="mx-auto flex w-full max-w-screen-2xl flex-col gap-6 p-4 md:p-6 lg:p-8 2xl:p-12">
       <Cabecalho
-        titulo="Dashboard"
+        titulo="Início"
+        saudacao
         session={session}
         rotuloAcao="Nova transação"
         Modal={ModalTransacao}
@@ -242,18 +222,9 @@ export default function DashboardPage({ session }) {
         className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:gap-6 2xl:grid-cols-4"
       >
         <Card className="sm:col-span-2">
-          <div className="mb-4 flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-grafite">Saldo total</h2>
-            <button
-              type="button"
-              onClick={alternar}
-              aria-label={oculto ? "Mostrar valores" : "Ocultar valores"}
-              data-tour="ocultar"
-              className="rounded-full p-2 text-muda transition hover:bg-nevoa hover:text-ardosia"
-            >
-              {oculto ? <EyeOff size={20} /> : <Eye size={20} />}
-            </button>
-          </div>
+          <h2 className="mb-4 text-sm font-semibold text-grafite">
+            Saldo total
+          </h2>
           <p className="text-3xl font-bold text-ardosia lg:text-4xl">
             {esperando ? (
               <Esqueleto className="h-9 w-56 lg:h-10" />
@@ -352,6 +323,7 @@ export default function DashboardPage({ session }) {
                 dados={dadosCascata}
                 comOrcado={!!orcGrupo}
                 mostrar={mostrar}
+                eixo={compacto}
               />
             </Suspense>
           )}
@@ -476,6 +448,7 @@ export default function DashboardPage({ session }) {
               diaHoje={diaHoje}
               pontoHoje={pontoHoje}
               mostrar={mostrar}
+              eixo={compacto}
             />
           </Suspense>
         )}

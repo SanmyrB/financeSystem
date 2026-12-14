@@ -16,9 +16,9 @@ import {
   mensagemDeErro,
   paraNumero,
   podeSerReserva,
-  preco,
   qtd,
 } from "../utils/investimentos";
+import useMoeda from "../hooks/useMoeda";
 
 // Mesmo visual do ModalCarteira
 const CAMPO =
@@ -58,6 +58,9 @@ export default function ModalMovimento({
   carteiras,
   inicial,
 }) {
+  // O que vem do banco some com o olho fechado (hooks/useMoeda.js); o total
+  // calculado do que a pessoa digita continua com brl
+  const moeda = useMoeda();
   const [form, setForm] = useState(() => vazio(inicial, aplicacoes));
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState("");
@@ -248,7 +251,7 @@ export default function ModalMovimento({
                   <Campo
                     label="Preço da cota (R$)"
                     dica={
-                      apl.precoAtual ? `Último: ${preco(apl.precoAtual)}` : null
+                      apl.precoAtual ? `Último: ${moeda.preco(apl.precoAtual)}` : null
                     }
                   >
                     <input
@@ -263,7 +266,7 @@ export default function ModalMovimento({
                 ) : (
                   <Campo
                     label="Quanto vale hoje (R$)"
-                    dica={`Hoje o app calcula ${brl(apl.valor)}`}
+                    dica={`Hoje o app calcula ${moeda.brl(apl.valor)}`}
                   >
                     <input
                       name="valor"
@@ -389,7 +392,7 @@ export default function ModalMovimento({
                         <option key={m.id} value={m.id}>
                           {m.icone ? `${m.icone} ` : ""}
                           {m.nome}
-                          {m.falta > 0 ? ` · faltam ${brl(m.falta)}` : ""}
+                          {m.falta > 0 ? ` · faltam ${moeda.brl(m.falta)}` : ""}
                         </option>
                       ))}
                     </Seletor>

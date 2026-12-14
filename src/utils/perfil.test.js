@@ -42,6 +42,9 @@ describe("mensagemErroPerfil", () => {
     expect(mensagemErroPerfil({ code: "email_exists" })).toMatch(/já está em uso/);
     expect(mensagemErroPerfil({ code: "over_email_send_rate_limit" })).toMatch(/Muitas tentativas/);
     expect(mensagemErroPerfil({ code: "qualquer" })).toBe("Não foi possível salvar. Tente novamente.");
+    // Quem não está salvando (carregar, criar a conta) passa o próprio texto
+    expect(mensagemErroPerfil({ code: "qualquer" }, "Não foi possível carregar.")).toBe("Não foi possível carregar.");
+    expect(mensagemErroPerfil({ code: "same_password" }, "outro")).toBe("A nova senha precisa ser diferente da atual.");
   });
 
   it("regras do banco (apagar a conta) chegam com a mensagem delas", () => {
