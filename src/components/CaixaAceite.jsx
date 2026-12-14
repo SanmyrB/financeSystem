@@ -9,7 +9,7 @@ export default function CaixaAceite({ marcado, onMudar }) {
       href={para}
       target="_blank"
       rel="noopener noreferrer"
-      className="text-ardosia underline-offset-2 hover:underline"
+      className="text-secundaria underline-offset-2 hover:underline"
     >
       {texto}
     </a>

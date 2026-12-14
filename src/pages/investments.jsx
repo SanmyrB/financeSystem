@@ -83,7 +83,7 @@ function ComSinal({ v, className = "" }) {
   const neg = v < -0.004;
   return (
     <span
-      className={`tabular-nums ${neg ? "text-erro" : "text-green-700 dark:text-green-400"} ${className}`}
+      className={`tabular-nums ${neg ? "text-erro" : "text-entrada"} ${className}`}
     >
       {neg ? "− " : "+ "}
       {brl(Math.abs(v))}
@@ -183,7 +183,7 @@ const Investments = ({ session }) => {
   function cardMeta(m) {
     const reserva = m.tipo === "reserva";
     const largura = `${Math.min((m.pct ?? 0) * 100, 100)}%`;
-    const cor = m.concluida ? "bg-green-600" : "bg-ardosia";
+    const cor = m.concluida ? "bg-entrada" : "bg-ardosia";
     return (
       <article
         key={m.id}

@@ -139,7 +139,7 @@ export default function ModalTransacao({ aberto, onFechar, onSalvo }) {
 
   const alternador = (ativo, cor = "bg-ardosia") =>
     `flex-1 rounded-lg py-2 text-sm font-semibold transition ${
-      ativo ? `${cor} text-white` : "text-muda hover:bg-nevoa"
+      ativo ? `${cor} text-cartao` : "text-muda hover:bg-nevoa"
     }`;
 
   return (
@@ -170,7 +170,7 @@ export default function ModalTransacao({ aberto, onFechar, onSalvo }) {
           <div className="flex gap-2 rounded-xl bg-superficie p-1">
             <button
               type="button"
-              className={alternador(form.tipo === "entrada", "bg-green-600")}
+              className={alternador(form.tipo === "entrada", "bg-entrada")}
               onClick={() =>
                 set({
                   tipo: "entrada",
@@ -183,7 +183,7 @@ export default function ModalTransacao({ aberto, onFechar, onSalvo }) {
             </button>
             <button
               type="button"
-              className={alternador(form.tipo === "saida", "bg-red-500")}
+              className={alternador(form.tipo === "saida", "bg-saida")}
               onClick={() => set({ tipo: "saida", categoria_id: "" })}
             >
               Saída
@@ -327,7 +327,7 @@ export default function ModalTransacao({ aberto, onFechar, onSalvo }) {
             </Campo>
           )}
 
-          {erro && <p className="text-sm text-red-500 dark:text-red-400">{erro}</p>}
+          {erro && <p className="text-sm text-erro">{erro}</p>}
 
           <div className="mt-2 flex gap-3">
             <Button type="button" variante="secundario" onClick={onFechar}>

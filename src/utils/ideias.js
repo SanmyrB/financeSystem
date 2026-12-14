@@ -20,8 +20,8 @@ async function mudarMetas(novas) {
 
 const COR_PARTE = {
   necessidades: "bg-ardosia",
-  superfluos: "bg-amber-400",
-  investimentos: "bg-green-600",
+  superfluos: "bg-celeste",
+  investimentos: "bg-secundaria",
 };
 
 function FaixaRegra({ regra, metas, onSalvarMetas }) {
@@ -63,7 +63,7 @@ function FaixaRegra({ regra, metas, onSalvarMetas }) {
     p.situacao === "estourou"
       ? "text-erro font-semibold"
       : p.situacao === "meta_ok"
-        ? "text-green-600 dark:text-green-400 font-semibold"
+        ? "text-entrada font-semibold"
         : "text-muda";
 
   return (

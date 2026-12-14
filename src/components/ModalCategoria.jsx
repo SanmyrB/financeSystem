@@ -166,7 +166,7 @@ export default function ModalCategoria({
             </span>
           </label>
 
-          {erro && <p className="text-sm text-red-500 dark:text-red-400">{erro}</p>}
+          {erro && <p className="text-sm text-erro">{erro}</p>}
 
           {editando &&
             (!categoria.ativa ? (
@@ -174,7 +174,7 @@ export default function ModalCategoria({
                 type="button"
                 onClick={() => gravar({ ativa: true })}
                 disabled={salvando}
-                className="self-start text-sm font-medium text-ardosia hover:underline"
+                className="self-start text-sm font-medium text-secundaria hover:underline"
               >
                 Reativar categoria
               </button>

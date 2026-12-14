@@ -23,6 +23,11 @@ export default {
         borda: cor("borda"),
         muda: cor("muda"),
         erro: { DEFAULT: cor("erro"), fundo: cor("erro-fundo") },
+        secundaria: cor("secundaria"),
+        // dinheiro que entra e que sai, e o aviso de perto do limite
+        entrada: cor("entrada"),
+        saida: cor("saida"),
+        alerta: cor("alerta"),
       },
       fontFamily: {
         titulo: ['"Bricolage Grotesque"', "system-ui", "sans-serif"],

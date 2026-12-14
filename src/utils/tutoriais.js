@@ -63,6 +63,21 @@ export const TUTORIAIS = {
         "Vai abrir o app perto de outras pessoas? Toque no olho para esconder os valores. Vale para todas as telas, até você tocar de novo.",
     },
     {
+      id: "ninho",
+      alvo: ["ninho"],
+      se: "jogo",
+      titulo: "O ninho do Renato",
+      texto:
+        "Cada dia em que você abre o Início vira uma bolinha de barro no ninho do Renato, o joão-de-barro. Abrindo em 3 dias diferentes da semana, ela entra na sequência. Conta só o olhar, nunca quanto você gastou. Se preferir sem o ninho, desligue em Configurações.",
+    },
+    {
+      id: "revisao",
+      alvo: ["revisao"],
+      titulo: "A revisão da semana",
+      texto:
+        "Todo domingo, às 15h, fica pronta a revisão da semana que passou: quanto entrou, quanto saiu e a categoria que mais se afastou da média das semanas anteriores.",
+    },
+    {
       id: "graficos",
       alvo: ["graficos"],
       titulo: "Para onde vai o dinheiro",
@@ -241,7 +256,7 @@ export const TUTORIAIS = {
       id: "inicio",
       titulo: "Configurações",
       texto:
-        "Aqui você monta a sua Família, para organizar as finanças da casa junto com outras pessoas.",
+        "Aqui você monta a sua Família, para organizar as finanças da casa junto com outras pessoas, e escolhe se quer o ninho do Renato no Início.",
     },
     {
       id: "familia",
@@ -249,6 +264,13 @@ export const TUTORIAIS = {
       titulo: "A Família",
       texto:
         "Crie a Família e convide alguém pelo link. Quem participa passa a escolher no menu entre as próprias finanças e as da Família.",
+    },
+    {
+      id: "jogo",
+      alvo: ["jogo"],
+      titulo: "O ninho do Renato",
+      texto:
+        "Desligue aqui se preferir o Início sem o ninho. O barro que você já juntou fica guardado para quando quiser religar.",
     },
   ],
 };

@@ -37,7 +37,7 @@ export const CLASSES = {
     cor: "rgb(var(--cor-salvia))",
   },
   etf: { rotulo: "ETF", modo: "cotas", provento: null, cor: "rgb(var(--cor-classe-etf))" },
-  cripto: { rotulo: "Cripto", modo: "cotas", provento: null, cor: "rgb(var(--cor-grafite))" },
+  cripto: { rotulo: "Cripto", modo: "cotas", provento: null, cor: "rgb(var(--cor-secundaria))" },
 };
 export const ORDEM_CLASSES = Object.keys(CLASSES);
 

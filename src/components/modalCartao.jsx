@@ -225,7 +225,7 @@ export default function ModalCartao({ aberto, onFechar, onSalvo, cartao }) {
             </select>
           </Campo>
 
-          {erro && <p className="text-sm text-red-500 dark:text-red-400">{erro}</p>}
+          {erro && <p className="text-sm text-erro">{erro}</p>}
 
           {editando &&
             (confirmarDesativar ? (

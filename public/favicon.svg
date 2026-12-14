@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
   <!-- Provisório: o mesmo círculo com "A" da barra lateral, até a marca ficar pronta -->
-  <circle cx="16" cy="16" r="16" fill="#5B7690"/>
-  <path fill="#FFFFFF" fill-rule="evenodd" d="M14.1 7.5h3.8l6.3 17h-3.6l-1.4-4h-6.4l-1.4 4H7.8zM16 11.6l-2.2 6.2h4.4z"/>
+  <circle cx="16" cy="16" r="16" fill="#3A2318"/>
+  <path fill="#FBE38E" fill-rule="evenodd" d="M14.1 7.5h3.8l6.3 17h-3.6l-1.4-4h-6.4l-1.4 4H7.8zM16 11.6l-2.2 6.2h4.4z"/>
 </svg>

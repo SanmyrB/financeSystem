@@ -91,7 +91,7 @@ export function GraficoCascata({ dados, comOrcado, mostrar, eixo }) {
                             d.situacao === "estourou"
                               ? "font-semibold text-erro"
                               : d.situacao === "atencao"
-                                ? "text-amber-700 dark:text-amber-300"
+                                ? "text-alerta"
                                 : "text-muda"
                           }
                         >
@@ -125,7 +125,7 @@ export function GraficoCascata({ dados, comOrcado, mostrar, eixo }) {
                   d.tipo === "total"
                     ? "rgb(var(--cor-grafico-total))"
                     : d.tipo === "aporte"
-                      ? "rgb(var(--cor-ardosia))"
+                      ? "rgb(var(--cor-secundaria))"
                       : COR_CASCATA[d.situacao]
                 }
               />

@@ -336,7 +336,7 @@ export default function ModalMeta({
                   onClick={() =>
                     setForm((p) => ({ ...p, prazo_mes: "", prazo_ano: "" }))
                   }
-                  className="text-xs font-medium text-ardosia hover:underline"
+                  className="text-xs font-medium text-secundaria hover:underline"
                 >
                   Tirar prazo
                 </button>
@@ -376,7 +376,7 @@ export default function ModalMeta({
             </span>
           </div>
 
-          {erro && <p className="text-sm text-red-500 dark:text-red-400">{erro}</p>}
+          {erro && <p className="text-sm text-erro">{erro}</p>}
 
           {confirmar && (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-erro-fundo px-3 py-2 text-sm text-erro">
