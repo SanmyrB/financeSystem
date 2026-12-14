@@ -28,11 +28,13 @@ A aba Início tem como objetivo apresentar as principais informações ao usuár
 
 A tela possui 3 cards principais. O primeiro traz o saldo total da conta-corrente e dos benefícios, se houver, e a sobra do mês. O segundo e o terceiro apresentam o total de entradas e o total de saídas do mês. O valor investido aparece à parte, abaixo das saídas, pois investir não é gastar.
 
+Nos totais do mês (Início, Transações e Orçamento), a compra no crédito conta no mês em que a fatura dela vence, que é quando o dinheiro sai da conta. Assim, as saídas de janeiro batem com a fatura que vence em janeiro, mesmo que parte das compras dela tenha sido feita em dezembro. O resto (débito, Pix, dinheiro, entradas) conta pela data. Se o cartão não tiver os dias de fechamento e vencimento cadastrados, a compra conta pela data. A regra fica em `src/utils/competencia.js`.
+
 Logo abaixo fica o ninho do Renato, o joão-de-barro. É a gamificação do app, que premia só o hábito de olhar as finanças, nunca valor ou gasto. Cada dia em que a pessoa abre o Início vira uma bolinha de barro no ninho, que passa por galho, base, paredes e ninho pronto a cada 40 bolinhas. A semana vai de domingo às 15h ao domingo seguinte às 15h (horário de Brasília) e conta quando a pessoa abre o Início em pelo menos 3 dias diferentes. Semanas contadas uma atrás da outra formam a sequência, e uma semana perdida não tira barro do ninho. O estado fica no cadastro do login, com no máximo uma gravação por dia. Os desenhos são provisórios. O jogo pode ser desligado em Configurações.
 
 Ao lado do ninho fica a revisão da semana. Ela fica pronta todo domingo às 15h e mostra a semana de domingo a sábado que acabou de fechar: quanto entrou, quanto saiu, quanto foi investido e a categoria cujo gasto mais se afastou da média das 4 semanas anteriores. Os gastos fixos, como o aluguel, ficam fora dessa comparação, porque caem uma vez por mês. Quem começou a usar o app há menos tempo compara com as semanas que já tem. A revisão aparece mesmo com o jogo desligado e segue o espaço escolhido (pessoal ou Família).
 
-Em seguida, há 3 gráficos principais. O primeiro é um gráfico de cascata, que parte do total de entradas e desce até a sobra, passando pelos gastos fixos, essenciais e supérfluos, e termina com o valor investido. O segundo compara o gasto de cada categoria com o orçado, destacando as que já passaram do limite e as que estão perto de passar. Por fim, o terceiro mostra o ritmo de gastos do usuário, comparando o gasto do mês com a mediana dos últimos 6 meses.
+Em seguida, há 3 gráficos principais. O primeiro é um gráfico de cascata, que parte do total de entradas e desce até a sobra, passando pelos gastos fixos, essenciais e supérfluos, e termina com o valor investido. O segundo compara o gasto de cada categoria com o orçado, destacando as que já passaram do limite e as que estão perto de passar. Por fim, o terceiro mostra o ritmo de gastos do usuário, comparando o gasto do mês com a mediana dos últimos 6 meses. O ritmo segue a mesma regra das saídas do mês: a compra no crédito entra de uma vez no dia do vencimento da fatura, tanto no mês escolhido quanto no mês típico, e o total do gráfico bate com as saídas do mês. Já a revisão da semana segue a data da compra.
 
 Além disso, é possível visualizar outros meses e adicionar novas transações por meio de um modal. O endereço antigo da aba (`/home/dashboard`) leva para o novo (`/home/inicio`).
 
@@ -41,6 +43,8 @@ Além disso, é possível visualizar outros meses e adicionar novas transações
 A aba Transações tem as mesmas opções do Início: trocar o mês e adicionar novas transações.
 
 O objetivo dela é listar todos os lançamentos do mês selecionado. A tela traz 3 cards, com as entradas, as saídas e a sobra do mês.
+
+As compras no crédito aparecem no mês em que a fatura vence, como no Início. Uma compra de um mês anterior que caiu na fatura deste mês vem com a etiqueta "fatura de" e o mês. Embaixo da tabela, um aviso mostra quantas compras no crédito feitas no mês ficaram para a fatura seguinte, com o total e um botão para ver esse mês.
 
 Em seguida, há uma tabela com todos os lançamentos do mês. É possível buscá-los pela descrição, pela categoria ou pela conta, filtrá-los por tipo (entrada ou saída), categoria, forma de pagamento e conta. O botão Exportar baixa a tabela do mês (com os filtros) ou todos os lançamentos em CSV, ou uma cópia de todos os dados da conta em JSON (LGPD: acesso e portabilidade).
 
@@ -54,7 +58,7 @@ A Carteira é a aba destinada à gestão dos cartões de crédito. Nela, é poss
 
 A aba também mostra o saldo atual de cada carteira, seja ela conta-corrente, VA, VR, VT ou outra cadastrada, além do total disponível.
 
-Por fim, a tela apresenta uma tabela com as próximas faturas. Ao clicar em uma delas, são exibidos todos os lançamentos daquele mês, e é possível registrar o pagamento da fatura, informando o valor e a carteira de onde o dinheiro sai. As faturas já pagas também podem ser consultadas.
+Por fim, a tela apresenta uma tabela com as próximas faturas. A referência de cada fatura é o mês do vencimento, o mesmo mês em que as compras dela contam nas outras abas. Ao clicar em uma delas, são exibidos todos os lançamentos daquele mês, e é possível registrar o pagamento da fatura, informando o valor e a carteira de onde o dinheiro sai. As faturas já pagas também podem ser consultadas.
 
 Os cartões e as carteiras podem ser editados nos próprios cards.
 

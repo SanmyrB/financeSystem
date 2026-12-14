@@ -4,14 +4,18 @@ import { hojeISO } from "../utils/cartao";
 import { espacoAtivo } from "./espacoAtivo";
 import { lerEmPaginas } from "../utils/paginacao";
 import { comCache, gravacao } from "./cache";
+import { diasDosCartoes, lerPeloMesQueConta } from "./mesQueConta";
+import { inicioDaLeitura, ultimaData } from "../utils/competencia";
 
 // Leituras: comCache(nome, tabelas de que dependem, consulta). Gravações:
 // gravacao(tabelas em que mexem, função). Veja services/cache.js.
 
 const realeases = "lancamentos";
 
-// Lançamentos do mês, lidos em páginas (utils/paginacao.js). O id desempata
-// os do mesmo dia, para a ordem ser estável entre as páginas.
+// Lançamentos com data entre inicio e fim (fim exclusivo), lidos em páginas
+// (utils/paginacao.js). O id desempata os do mesmo dia, para a ordem ser
+// estável entre as páginas. Usado pela revisão da semana, que segue a data
+// da compra.
 export const buscarLancamentos = comCache(
   "lancamentos",
   ["lancamentos", "categorias"],
@@ -26,6 +30,26 @@ export const buscarLancamentos = comCache(
         .eq("espaco_id", espaco)
         .gte("data", inicio)
         .lt("data", fim)
+        .order("data", { ascending: false })
+        .order("id", { ascending: false }),
+    ),
+);
+
+// Início: o que conta no mês (lista: a compra no crédito pelo mês em que a
+// fatura vence, veja services/mesQueConta.js). Também devolve porData (o
+// que tem data no mês), que o Início não usa hoje.
+export const buscarLancamentosDoMes = comCache(
+  "lancamentosDoMes",
+  ["lancamentos", "categorias", "cartoes"],
+  (espaco, inicio, fim) =>
+    lerPeloMesQueConta(espaco, inicio, fim, (opcoes) =>
+      supabase
+        .from(realeases)
+        .select(
+          "id, data, descricao, tipo, valor, forma_pagamento, categoria_id, carteira_id, cartao_id, parcela, categorias(nome, grupo)",
+          opcoes,
+        )
+        .eq("espaco_id", espaco)
         .order("data", { ascending: false })
         .order("id", { ascending: false }),
     ),
@@ -138,9 +162,13 @@ export const excluirLancamento = gravacao(
   },
 );
 
+// Primeira e última data para navegar entre os meses. A última leva em conta
+// a fatura: a compra no crédito de hoje pode contar no mês em que a fatura
+// vence (utils/competencia.js), então lê também as compras no crédito dos
+// últimos meses e os dias dos cartões.
 export const buscarLimitesDeData = comCache(
   "limitesDeData",
-  ["lancamentos"],
+  ["lancamentos", "cartoes"],
   async (espaco) => {
     const [primeiro, ultimo] = await Promise.all([
       supabase
@@ -160,7 +188,24 @@ export const buscarLimitesDeData = comCache(
     ]);
     if (primeiro.error) throw primeiro.error;
     if (ultimo.error) throw ultimo.error;
-    return { min: primeiro.data?.data, max: ultimo.data?.data };
+    const maisNova = ultimo.data?.data;
+    if (!maisNova) return { min: primeiro.data?.data, max: maisNova };
+
+    const [cartoes, recentes] = await Promise.all([
+      diasDosCartoes(espaco),
+      supabase
+        .from(realeases)
+        .select("data, tipo, forma_pagamento, cartao_id")
+        .eq("espaco_id", espaco)
+        .eq("tipo", "saida")
+        .eq("forma_pagamento", "credito")
+        .gte("data", inicioDaLeitura(`${maisNova.slice(0, 7)}-01`)),
+    ]);
+    if (recentes.error) throw recentes.error;
+    return {
+      min: primeiro.data?.data,
+      max: ultimaData(maisNova, recentes.data ?? [], cartoes),
+    };
   },
 );
 
@@ -205,34 +250,42 @@ export const buscarSaldoAte = comCache(
   },
 );
 
-// Gastos (só tipo "saida") entre inicio e fim (fim exclusivo), para
-// comparar o ritmo do mês com os meses anteriores. Lido em páginas.
+// Gastos (só tipo "saida") que contam entre inicio e fim (fim exclusivo),
+// para comparar o ritmo do mês com os meses anteriores. Mesma regra do mês
+// escolhido: a compra no crédito conta no vencimento da fatura (veja
+// services/mesQueConta.js). Lido em páginas.
 export const buscarGastosEntre = comCache(
   "gastosEntre",
-  ["lancamentos", "categorias"],
-  (espaco, inicio, fim) =>
-    lerEmPaginas((opcoes) =>
-      supabase
-        .from(realeases)
-        .select("data, tipo, valor, categorias(grupo)", opcoes)
-        .eq("espaco_id", espaco)
-        .eq("tipo", "saida")
-        .gte("data", inicio)
-        .lt("data", fim)
-        .order("id"),
-    ),
+  ["lancamentos", "categorias", "cartoes"],
+  async (espaco, inicio, fim) =>
+    (
+      await lerPeloMesQueConta(espaco, inicio, fim, (opcoes) =>
+        supabase
+          .from(realeases)
+          .select(
+            "data, tipo, valor, forma_pagamento, cartao_id, categorias(grupo)",
+            opcoes,
+          )
+          .eq("espaco_id", espaco)
+          .eq("tipo", "saida")
+          .order("id"),
+      )
+    ).lista,
 );
 
 // ---------- Página Transações ----------
 
 // Lançamentos do mês para a tabela (todos os tipos), com o nome e o grupo
-// da categoria (o grupo separa investimento de gasto na sobra) e o total de parcelas quando for compra parcelada.
-// Lida em páginas (utils/paginacao.js)
+// da categoria (o grupo separa investimento de gasto na sobra) e o total de
+// parcelas quando for compra parcelada. Devolve { lista, porData }: lista é
+// o que conta no mês (a compra no crédito pelo mês em que a fatura vence,
+// veja services/mesQueConta.js); porData é o que tem data no mês, para
+// avisar das compras que ficaram para a fatura seguinte.
 export const buscarTransacoes = comCache(
   "transacoes",
-  ["lancamentos", "categorias", "compras_parceladas"],
+  ["lancamentos", "categorias", "compras_parceladas", "cartoes"],
   (espaco, inicio, fim) =>
-    lerEmPaginas((opcoes) =>
+    lerPeloMesQueConta(espaco, inicio, fim, (opcoes) =>
       supabase
         .from(realeases)
         .select(
@@ -240,8 +293,6 @@ export const buscarTransacoes = comCache(
           opcoes,
         )
         .eq("espaco_id", espaco)
-        .gte("data", inicio)
-        .lt("data", fim)
         .order("data", { ascending: false })
         .order("id", { ascending: false }),
     ),

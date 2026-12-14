@@ -127,7 +127,9 @@ export function proximasFaturas(
         chave,
         cartaoId: cartao.id,
         cartao: cartao.nome,
-        mesReferencia: fechamento.slice(0, 7), // "AAAA-MM" do fechamento
+        // "AAAA-MM" do vencimento: o mês em que as compras dela contam nos
+        // totais do mês (utils/competencia.js)
+        mesReferencia: vencimento.slice(0, 7),
         fechamento,
         vencimento,
         valor: 0,
