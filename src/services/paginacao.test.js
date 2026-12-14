@@ -17,7 +17,10 @@ const searchCategory = await import("./searchCategory");
 const investimentos = await import("./investimentos");
 
 const TOTAL = 2345;
-const muitas = () => Array.from({ length: TOTAL }, (_, i) => ({ id: 3000 - i }));
+// data: dentro do período da leitura (as leituras do mês filtram pela data,
+// veja services/mesQueConta.js)
+const muitas = (data = "2026-12-10") =>
+  Array.from({ length: TOTAL }, (_, i) => ({ id: 3000 - i, data }));
 const TRES_PAGINAS = [
   [0, 999],
   [1000, 1999],
@@ -30,25 +33,31 @@ beforeEach(() => {
   banco.tabelas.lancamentos = muitas();
 });
 
-// [nome, como chamar, ordem esperada]
+// As leituras do mês também leem os dias dos cartões (services/mesQueConta.js)
+const doLancamento = () =>
+  banco.consultas.filter((q) => q.tabela === "lancamentos");
+const ids = (linhas) => linhas.map((l) => l.id);
+
+// [nome, como chamar (devolve a lista), ordem esperada, data das linhas]
 const LEITURAS = [
-  ["buscarLancamentos (Dashboard)", () => searchData.buscarLancamentos("2026-12-01", "2027-01-01"), [["data", false], ["id", false]]],
-  ["buscarTransacoes (Transações)", () => searchData.buscarTransacoes("2026-12-01", "2027-01-01"), [["data", false], ["id", false]]],
-  ["buscarGastosEntre (Dashboard, ritmo)", () => searchData.buscarGastosEntre("2026-06-01", "2026-12-01"), [["id", true]]],
+  ["buscarLancamentos (Revisão da semana)", () => searchData.buscarLancamentos("2026-12-01", "2027-01-01"), [["data", false], ["id", false]]],
+  ["buscarLancamentosDoMes (Dashboard)", async () => (await searchData.buscarLancamentosDoMes("2026-12-01", "2027-01-01")).lista, [["data", false], ["id", false]]],
+  ["buscarTransacoes (Transações)", async () => (await searchData.buscarTransacoes("2026-12-01", "2027-01-01")).lista, [["data", false], ["id", false]]],
+  ["buscarGastosEntre (Dashboard, ritmo)", () => searchData.buscarGastosEntre("2026-06-01", "2026-12-01"), [["id", true]], "2026-07-10"],
   ["buscarComprasNoCredito (Carteira)", () => searchCards.buscarComprasNoCredito("2026-09-01"), [["id", true]]],
   ["buscarMovimentosDasCarteiras (Carteira, saldo)", () => searchCards.buscarMovimentosDasCarteiras("2026-12-13"), [["id", true]]],
   ["buscarRealizado (Orçamento)", () => searchCategory.buscarRealizado("2026-12-01", "2027-01-01"), [["id", true]]],
-  ["buscarHistorico (Orçamento)", () => searchCategory.buscarHistorico("2026-06-01", "2026-12-01"), [["id", true]]],
+  ["buscarHistorico (Orçamento)", () => searchCategory.buscarHistorico("2026-06-01", "2026-12-01"), [["id", true]], "2026-07-10"],
 ];
 
 describe("listas com mais de 1000 linhas vêm inteiras", () => {
-  it.each(LEITURAS)("%s", async (_, buscar) => {
-    expect(await buscar()).toEqual(banco.tabelas.lancamentos);
-    expect(banco.consultas.map((q) => q.faixa)).toEqual(TRES_PAGINAS);
-    // Todas as páginas na mesma tabela, com os mesmos filtros, no espaço ativo
-    for (const q of banco.consultas) {
-      expect(q.tabela).toBe("lancamentos");
-      expect(q.filtros).toEqual(banco.consultas[0].filtros);
+  it.each(LEITURAS)("%s", async (_, buscar, _ordem, data) => {
+    banco.tabelas.lancamentos = muitas(data);
+    expect(ids(await buscar())).toEqual(ids(banco.tabelas.lancamentos));
+    expect(doLancamento().map((q) => q.faixa)).toEqual(TRES_PAGINAS);
+    // Todas as páginas com os mesmos filtros, no espaço ativo
+    for (const q of doLancamento()) {
+      expect(q.filtros).toEqual(doLancamento()[0].filtros);
       expect(q.filtros).toContainEqual(["eq", "espaco_id", "eu"]);
     }
   });
@@ -97,14 +106,19 @@ describe("listas com mais de 1000 linhas vêm inteiras", () => {
 describe("ordem estável entre as páginas (termina numa coluna única)", () => {
   it.each(LEITURAS)("%s", async (_, buscar, ordem) => {
     await buscar();
-    expect(banco.consultas[0].ordem).toEqual(ordem);
+    expect(doLancamento()[0].ordem).toEqual(ordem);
   });
 });
 
 it("mês pequeno continua sendo uma consulta só", async () => {
-  banco.tabelas.lancamentos = [{ id: 1 }, { id: 2 }];
-  expect(
-    await searchData.buscarTransacoes("2026-12-01", "2027-01-01"),
-  ).toHaveLength(2);
-  expect(banco.consultas).toHaveLength(1);
+  banco.tabelas.lancamentos = [
+    { id: 1, data: "2026-12-05" },
+    { id: 2, data: "2026-12-06" },
+  ];
+  const { lista } = await searchData.buscarTransacoes(
+    "2026-12-01",
+    "2027-01-01",
+  );
+  expect(lista).toHaveLength(2);
+  expect(doLancamento()).toHaveLength(1);
 });

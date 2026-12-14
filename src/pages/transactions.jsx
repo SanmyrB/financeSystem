@@ -9,6 +9,7 @@ import {
   ChevronsUpDown,
   Download,
   X,
+  CalendarClock,
 } from "lucide-react";
 import Cabecalho from "../components/Cabecalho";
 import TutorialDaPagina from "../components/TutorialDaPagina";
@@ -30,6 +31,7 @@ import {
   excluirVariosLancamentos,
 } from "../services/searchData";
 import { periodoDoMes } from "../utils/data";
+import { nomeDoMes, paraFaturasSeguintes } from "../utils/competencia";
 import {
   FORMAS,
   diaMes,
@@ -95,6 +97,12 @@ const nomeCategoria = (l) =>
       ? "Transferência"
       : "—");
 
+// Compra no crédito de um mês anterior que conta neste, porque a fatura
+// vence neste mês (utils/competencia.js)
+const deOutroMes = (l) => l.mes && l.mes !== l.data.slice(0, 7);
+
+const SEM_DADOS = { lista: [], porData: [] };
+
 function Campo({ label, children, className = "" }) {
   return (
     <div className={`flex min-w-0 flex-col gap-1 ${className}`}>
@@ -121,7 +129,10 @@ const Transactions = ({ session }) => {
   const [limites, setLimites] = useState(
     () => buscarLimitesDeData.agora() ?? {},
   );
-  const [lista, setLista] = useState(doCache ?? []);
+  // lista: o que conta no mês (a compra no crédito pelo mês em que a fatura
+  // vence); porData: o que tem data no mês (services/searchData.js)
+  const [dados, setDados] = useState(doCache ?? SEM_DADOS);
+  const lista = dados.lista;
   const [contas, setContas] = useState(
     () => buscarContas.agora() ?? { carteiras: [], cartoes: [] },
   );
@@ -164,7 +175,7 @@ const Transactions = ({ session }) => {
     let ativo = true;
     const { inicio, fim } = periodoDoMes(periodo.ano, periodo.mes);
     buscarTransacoes(inicio, fim)
-      .then((dados) => ativo && setLista(dados ?? []))
+      .then((lidos) => ativo && setDados(lidos ?? SEM_DADOS))
       .catch(console.error)
       .finally(() => ativo && setCarregado(chave));
     return () => {
@@ -181,6 +192,15 @@ const Transactions = ({ session }) => {
   );
 
   const t = useMemo(() => totais(visiveis), [visiveis]);
+  // Compras no crédito deste mês que contam num mês seguinte
+  const seguintes = useMemo(
+    () =>
+      paraFaturasSeguintes(
+        dados.porData,
+        periodoDoMes(periodo.ano, periodo.mes).fim,
+      ),
+    [dados.porData, periodo],
+  );
   const mes = useMemo(() => totais(lista), [lista]);
   const temFiltro =
     filtros.busca ||
@@ -198,6 +218,12 @@ const Transactions = ({ session }) => {
 
   const recarregar = () => setVersao((v) => v + 1);
   const mudarFiltro = (campos) => setFiltros((f) => ({ ...f, ...campos }));
+
+  function irParaMes(ano, mes) {
+    fechar();
+    limparSelecao();
+    setPeriodo({ ano, mes });
+  }
 
   function limparSelecao() {
     setMarcados(new Set());
@@ -387,6 +413,14 @@ const Transactions = ({ session }) => {
             {l.parcela && (
               <span className="shrink-0 rounded-md bg-celeste/30 px-1.5 py-0.5 text-xs font-semibold text-ardosia">
                 {textoParcela(l)}
+              </span>
+            )}
+            {deOutroMes(l) && (
+              <span
+                title={`Compra de ${diaMes(l.data)} que conta em ${nomeDoMes(l.mes)}, o mês em que a fatura vence`}
+                className="shrink-0 rounded-md bg-latte px-1.5 py-0.5 text-xs font-semibold text-ardosia"
+              >
+                fatura de {nomeDoMes(l.mes, true)}
               </span>
             )}
           </span>
@@ -647,11 +681,7 @@ const Transactions = ({ session }) => {
           mes={periodo.mes}
           min={limites.min}
           max={limites.max}
-          onChange={(ano, mes) => {
-            fechar();
-            limparSelecao();
-            setPeriodo({ ano, mes });
-          }}
+          onChange={irParaMes}
         />
       </Cabecalho>
 
@@ -967,6 +997,30 @@ const Transactions = ({ session }) => {
                 de uma vez
               </p>
             </>
+          )}
+          {!esperando && seguintes && (
+            <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-superficie px-4 py-3 text-sm text-grafite">
+              <CalendarClock size={16} className="shrink-0 text-muda" />
+              <p className="min-w-0 flex-1">
+                {seguintes.quantidade === 1
+                  ? "1 compra no crédito deste mês"
+                  : `${seguintes.quantidade} compras no crédito deste mês`}{" "}
+                ({brl(seguintes.total)}){" "}
+                {seguintes.variosMeses
+                  ? "contam nos meses em que as faturas vencem."
+                  : `${seguintes.quantidade === 1 ? "conta" : "contam"} em ${nomeDoMes(seguintes.mes)}, quando a fatura vence.`}
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  const [ano, mes] = seguintes.mes.split("-").map(Number);
+                  irParaMes(ano, mes);
+                }}
+                className="shrink-0 rounded text-sm font-semibold text-secundaria hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-celeste"
+              >
+                Ver {nomeDoMes(seguintes.mes)}
+              </button>
+            </div>
           )}
         </div>
       </section>

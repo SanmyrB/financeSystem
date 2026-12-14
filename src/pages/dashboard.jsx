@@ -10,7 +10,7 @@ import Esqueleto from "../components/Esqueleto";
 import useMoeda from "../hooks/useMoeda";
 import SeletorMes from "../components/selectMonth";
 import {
-  buscarLancamentos,
+  buscarLancamentosDoMes,
   buscarLimitesDeData,
   buscarSaldoAte,
   buscarGastosEntre,
@@ -61,10 +61,10 @@ function datasDoMes({ ano, mes }) {
 // O mês que já está no cache (services/cache.js), ou null se falta algo
 function mesDoCache(periodo) {
   const { inicio, fim, inicioAntes } = datasDoMes(periodo);
-  const lista = buscarLancamentos.agora(inicio, fim);
+  const doMes = buscarLancamentosDoMes.agora(inicio, fim);
   const saldo = buscarSaldoAte.agora(fim);
   const anteriores = buscarGastosEntre.agora(inicioAntes, inicio);
-  return lista && saldo && anteriores ? { lista, saldo, anteriores } : null;
+  return doMes && saldo && anteriores ? { doMes, saldo, anteriores } : null;
 }
 
 function Card({ titulo, children, className = "" }) {
@@ -110,7 +110,9 @@ export default function DashboardPage({ session }) {
   const [limites, setLimites] = useState(
     () => buscarLimitesDeData.agora() ?? {},
   );
-  const [lancamentos, setLancamentos] = useState(doCache?.lista ?? []);
+  // O que conta no mês: a compra no crédito pelo mês em que a fatura vence
+  // (utils/competencia.js), inclusive no ritmo de gastos
+  const [lancamentos, setLancamentos] = useState(doCache?.doMes.lista ?? []);
   const [saldo, setSaldo] = useState(
     doCache?.saldo ?? { total: 0, porCarteira: {} },
   );
@@ -139,13 +141,13 @@ export default function DashboardPage({ session }) {
     let ativo = true;
     const { inicio, fim, inicioAntes } = datasDoMes(periodo);
     Promise.all([
-      buscarLancamentos(inicio, fim),
+      buscarLancamentosDoMes(inicio, fim),
       buscarSaldoAte(fim),
       buscarGastosEntre(inicioAntes, inicio),
     ])
-      .then(([lista, saldoAte, anteriores]) => {
+      .then(([doMes, saldoAte, anteriores]) => {
         if (!ativo) return;
-        setLancamentos(lista ?? []);
+        setLancamentos(doMes.lista);
         setSaldo(saldoAte);
         setGastosAntes(anteriores ?? []);
       })

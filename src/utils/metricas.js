@@ -171,13 +171,17 @@ export function cascata(r, orc = null) {
 }
 
 // Gasto acumulado dia a dia (sem investimento): [valor do dia 1, dia 2, ...]
+// Cada gasto entra no dia em que conta (dataQueConta: a compra no crédito,
+// no vencimento da fatura; veja utils/competencia.js). Sem ela, na data.
 function acumulado(lanc, ano, mes) {
   const dias = new Date(ano, mes, 0).getDate();
   const porDia = Array(dias).fill(0);
   lanc
     .filter((x) => ehGasto(x) && grupo(x) !== "investimento")
     .forEach((x) => {
-      const [a, m, d] = String(x.data).split("-").map(Number);
+      const [a, m, d] = String(x.dataQueConta ?? x.data)
+        .split("-")
+        .map(Number);
       if (a === ano && m === mes && d >= 1 && d <= dias)
         porDia[d - 1] += num(x.valor);
     });

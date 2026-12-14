@@ -49,6 +49,7 @@ const LEITURAS_SEM_CACHE = [
 const DEZ = ["2026-12-01", "2027-01-01"];
 const ARGUMENTOS = {
   buscarLancamentos: DEZ,
+  buscarLancamentosDoMes: DEZ,
   buscarTransacoes: DEZ,
   buscarGastosEntre: ["2026-06-01", "2026-12-01"],
   buscarSaldoAte: ["2027-01-01"],
@@ -163,23 +164,18 @@ describe("chave: usuário + espaço ativo + mês", () => {
 
   it("Eu e Família não se misturam", async () => {
     banco.tabelas.lancamentos = [
-      { id: 1, espaco_id: "eu" },
-      { id: 2, espaco_id: "familia" },
+      { id: 1, espaco_id: "eu", data: "2026-12-10" },
+      { id: 2, espaco_id: "familia", data: "2026-12-10" },
     ];
-    expect(await searchData.buscarTransacoes(...DEZ)).toEqual([
-      { id: 1, espaco_id: "eu" },
-    ]);
+    const ids = (r) => r?.lista.map((l) => l.id);
+    expect(ids(await searchData.buscarTransacoes(...DEZ))).toEqual([1]);
 
     banco.espaco = "familia"; // trocou no seletor
     expect(searchData.buscarTransacoes.agora(...DEZ)).toBeUndefined();
-    expect(await searchData.buscarTransacoes(...DEZ)).toEqual([
-      { id: 2, espaco_id: "familia" },
-    ]);
+    expect(ids(await searchData.buscarTransacoes(...DEZ))).toEqual([2]);
 
     banco.espaco = "eu"; // voltou: o do Eu continua lá, só ele
-    expect(searchData.buscarTransacoes.agora(...DEZ)).toEqual([
-      { id: 1, espaco_id: "eu" },
-    ]);
+    expect(ids(searchData.buscarTransacoes.agora(...DEZ))).toEqual([1]);
     expect(consultasA("lancamentos")).toHaveLength(2);
   });
 
@@ -239,7 +235,8 @@ describe("gravações invalidam o que mudou", () => {
     await lerTudo();
     await searchData.criarLancamento({ descricao: "Mercado", valor: 10 });
     for (const nome of [
-      "buscarLancamentos", // Dashboard
+      "buscarLancamentos", // Revisão da semana
+      "buscarLancamentosDoMes", // Dashboard
       "buscarSaldoAte",
       "buscarGastosEntre",
       "buscarLimitesDeData",

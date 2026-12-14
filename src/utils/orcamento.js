@@ -124,7 +124,9 @@ export function medianaPorCategoria(lancamentos) {
   const porMes = {}; // { categoria_id: { "AAAA-MM": total } }
   for (const l of lancamentos) {
     if (l.categoria_id == null) continue;
-    const mes = String(l.data).slice(0, 7);
+    // "mes": o mês em que conta (a compra no crédito, o da fatura; veja
+    // utils/competencia.js). Sem ele, o mês da data.
+    const mes = l.mes ?? String(l.data).slice(0, 7);
     porMes[l.categoria_id] ??= {};
     porMes[l.categoria_id][mes] =
       (porMes[l.categoria_id][mes] ?? 0) + (Number(l.valor) || 0);

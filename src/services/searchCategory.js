@@ -1,7 +1,7 @@
 import { supabase } from "../services/connectionLogin";
 import { espacoAtivo } from "./espacoAtivo";
-import { lerEmPaginas } from "../utils/paginacao";
 import { comCache, gravacao } from "./cache";
+import { lerPeloMesQueConta } from "./mesQueConta";
 
 // Toda categoria e orçamento é de um espaço: o que está em uso.
 // Leituras: comCache(nome, tabelas de que dependem, consulta). Gravações:
@@ -63,44 +63,49 @@ export const salvarOrcado = gravacao(
 );
 
 // ---------- Realizado ----------
-// Entradas e saídas do mês (fim exclusivo). Crédito conta pela data da
-// compra, igual ao Dashboard. Transferência e pagamento de fatura ficam fora.
+// Entradas e saídas que contam no mês (fim exclusivo). A compra no crédito
+// conta no mês em que a fatura vence, igual ao Início e a Transações (veja
+// services/mesQueConta.js). Transferência e pagamento de fatura ficam fora.
 // Aportes entram (com a meta) para o realizado de Investimentos.
 // carteira_id separa o que foi pago com benefício do que saiu da conta.
 // Lido em páginas (utils/paginacao.js).
 export const buscarRealizado = comCache(
   "realizado",
-  ["lancamentos"],
-  (espaco, inicio, fim) =>
-    lerEmPaginas((opcoes) =>
-      supabase
-        .from("lancamentos")
-        .select("categoria_id, carteira_id, tipo, valor, meta_id", opcoes)
-        .eq("espaco_id", espaco)
-        .in("tipo", ["entrada", "saida", "aporte"])
-        .gte("data", inicio)
-        .lt("data", fim)
-        .order("id"),
-    ),
+  ["lancamentos", "cartoes"],
+  async (espaco, inicio, fim) =>
+    (
+      await lerPeloMesQueConta(espaco, inicio, fim, (opcoes) =>
+        supabase
+          .from("lancamentos")
+          .select(
+            "categoria_id, carteira_id, tipo, valor, meta_id, data, forma_pagamento, cartao_id",
+            opcoes,
+          )
+          .eq("espaco_id", espaco)
+          .in("tipo", ["entrada", "saida", "aporte"])
+          .order("id"),
+      )
+    ).lista,
 );
 
 // ---------- Histórico ----------
-// Entradas e saídas entre inicio e fim (fim exclusivo), com a data, para a
-// mediana dos meses anteriores. Lido em páginas.
+// Entradas e saídas que contam entre inicio e fim (fim exclusivo), cada uma
+// com "mes" (o mês em que conta), para a mediana dos meses anteriores.
+// Lido em páginas.
 export const buscarHistorico = comCache(
   "historico",
-  ["lancamentos"],
-  (espaco, inicio, fim) =>
-    lerEmPaginas((opcoes) =>
-      supabase
-        .from("lancamentos")
-        .select("categoria_id, tipo, valor, data", opcoes)
-        .eq("espaco_id", espaco)
-        .in("tipo", ["entrada", "saida"])
-        .gte("data", inicio)
-        .lt("data", fim)
-        .order("id"),
-    ),
+  ["lancamentos", "cartoes"],
+  async (espaco, inicio, fim) =>
+    (
+      await lerPeloMesQueConta(espaco, inicio, fim, (opcoes) =>
+        supabase
+          .from("lancamentos")
+          .select("categoria_id, tipo, valor, data, forma_pagamento, cartao_id", opcoes)
+          .eq("espaco_id", espaco)
+          .in("tipo", ["entrada", "saida"])
+          .order("id"),
+      )
+    ).lista,
 );
 
 // ---------- Regra 50/30/20 ----------

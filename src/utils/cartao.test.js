@@ -121,6 +121,21 @@ describe("proximasFaturas", () => {
     expect(r[1].mesReferencia).toBe("2026-12");
   });
 
+  it("a referência é o mês do vencimento, mesmo quando fecha no mês anterior", () => {
+    const fimDoMes = [{ id: 9, nome: "Azul", dia_fechamento: 28, dia_vencimento: 5 }];
+    const [f] = proximasFaturas(
+      fimDoMes,
+      [{ id: 1, cartao_id: 9, data: "2026-12-29", valor: "10" }],
+      [],
+      "2026-12-29",
+    );
+    expect([f.fechamento, f.vencimento, f.mesReferencia]).toEqual([
+      "2027-01-28",
+      "2027-02-05",
+      "2027-02",
+    ]);
+  });
+
   it("lista as compras da fatura em ordem de data", () => {
     const fechada = proximasFaturas(cartoes, lancamentos, [], "2026-12-11")[1];
     expect(fechada.compras).toBe(2);

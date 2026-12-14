@@ -132,6 +132,21 @@ describe("ritmoComparado", () => {
     expect(r.diaRef).toBe(2);
     expect(r.diferenca).toBe(-50);
   });
+
+  it("compra no crédito entra no dia em que conta (vencimento da fatura)", () => {
+    const fatura = ritmoComparado(
+      [
+        { ...gasto("2026-11-20", 300), dataQueConta: "2026-12-12" },
+        gasto("2026-12-01", 100),
+      ],
+      [],
+      2026,
+      12,
+    );
+    expect(fatura.pontos[10].gasto).toBe(100); // dia 11
+    expect(fatura.pontos[11].gasto).toBe(400); // dia 12: a fatura
+    expect(fatura.pontos[30].gasto).toBe(400);
+  });
 });
 
 describe("porCategoria", () => {
