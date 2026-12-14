@@ -3,6 +3,9 @@ import { TrendingUp, TrendingDown, AlertTriangle } from "lucide-react";
 import ModalTransacao from "../components/ModalTransacao";
 import Cabecalho from "../components/Cabecalho";
 import TutorialDaPagina from "../components/TutorialDaPagina";
+import NinhoDoRenato from "../components/NinhoDoRenato";
+import RevisaoDaSemana from "../components/RevisaoDaSemana";
+import { jogoLigado } from "../utils/ninho";
 import Esqueleto from "../components/Esqueleto";
 import useMoeda from "../hooks/useMoeda";
 import SeletorMes from "../components/selectMonth";
@@ -43,8 +46,8 @@ const GraficoRitmo = lazy(() =>
 
 const COR_BARRA = {
   ok: "bg-ardosia",
-  meta_ok: "bg-green-600",
-  atencao: "bg-amber-400",
+  meta_ok: "bg-entrada",
+  atencao: "bg-alerta",
   estourou: "bg-erro",
 };
 
@@ -94,6 +97,7 @@ function Vazio({ altura = "h-52", texto = "Sem lançamentos neste mês" }) {
 export default function DashboardPage({ session }) {
   // Valores em reais, ou escondidos pelo olho do cabeçalho
   const { brl: mostrar, compacto } = useMoeda();
+  const jogo = jogoLigado(session);
 
   const hoje = new Date();
   const [periodo, setPeriodo] = useState({
@@ -238,7 +242,7 @@ export default function DashboardPage({ session }) {
               <Esqueleto className="h-4 w-24" />
             ) : (
               <span
-                className={`font-semibold ${r.sobra < 0 ? "text-red-500 dark:text-red-400" : "text-green-600 dark:text-green-400"}`}
+                className={`font-semibold ${r.sobra < 0 ? "text-saida" : "text-entrada"}`}
               >
                 {mostrar(r.sobra)}
               </span>
@@ -248,7 +252,7 @@ export default function DashboardPage({ session }) {
             <p className="text-xs text-muda">
               depois dos aportes:{" "}
               <strong
-                className={r.sobraDepois < 0 ? "text-red-400" : "text-muda"}
+                className={r.sobraDepois < 0 ? "text-saida" : "text-muda"}
               >
                 {mostrar(r.sobraDepois)}
               </strong>
@@ -269,7 +273,7 @@ export default function DashboardPage({ session }) {
         </Card>
 
         <Card titulo="Entradas do mês">
-          <p className="flex items-center gap-2 text-2xl font-bold text-green-600 dark:text-green-400 lg:text-3xl">
+          <p className="flex items-center gap-2 text-2xl font-bold text-entrada lg:text-3xl">
             <TrendingUp className="size-5 shrink-0 lg:size-6" />
             {esperando ? (
               <Esqueleto className="h-8 w-40" />
@@ -282,7 +286,7 @@ export default function DashboardPage({ session }) {
         </Card>
 
         <Card titulo="Saídas do mês">
-          <p className="flex items-center gap-2 text-2xl font-bold text-red-500 dark:text-red-400 lg:text-3xl">
+          <p className="flex items-center gap-2 text-2xl font-bold text-saida lg:text-3xl">
             <TrendingDown className="size-5 shrink-0 lg:size-6" />
             {esperando ? (
               <Esqueleto className="h-8 w-40" />
@@ -298,6 +302,17 @@ export default function DashboardPage({ session }) {
             </p>
           )}
         </Card>
+      </div>
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        {/* Abrir o Início é a olhada do dia (gamificação, utils/ninho.js);
+            o jogo pode ser desligado em Configurações */}
+        {jogo && <NinhoDoRenato session={session} />}
+        <RevisaoDaSemana
+          desde={limites.min}
+          versao={versao}
+          className={jogo ? "" : "lg:col-span-2"}
+        />
       </div>
 
       <div data-tour="graficos" className="grid grid-cols-1 gap-6 lg:grid-cols-2">
@@ -335,7 +350,7 @@ export default function DashboardPage({ session }) {
               Gastos por categoria
             </h2>
             {qtdAlerta > 0 && (
-              <span className="rounded-full bg-amber-100 dark:bg-amber-900/40 px-2.5 py-0.5 text-xs font-medium text-amber-800 dark:text-amber-200">
+              <span className="rounded-full bg-alerta/15 px-2.5 py-0.5 text-xs font-medium text-alerta">
                 {qtdAlerta} perto ou acima do orçado
               </span>
             )}
@@ -379,13 +394,13 @@ export default function DashboardPage({ session }) {
                             className={`shrink-0 ${
                               c.situacao === "estourou"
                                 ? "text-erro"
-                                : "text-amber-500"
+                                : "text-alerta"
                             }`}
                           />
                         )}
                       </span>
                       <span className="shrink-0 text-right">
-                        <span className="font-semibold text-red-500 dark:text-red-400">
+                        <span className="font-semibold text-saida">
                           {mostrar(c.gasto)}
                         </span>
                         {c.orcado ? (
@@ -418,7 +433,7 @@ export default function DashboardPage({ session }) {
           <p className="mb-4 mt-1 text-sm text-muda">
             <strong
               className={
-                ritmo.diferenca > 0 ? "text-red-500 dark:text-red-400" : "text-green-600 dark:text-green-400"
+                ritmo.diferenca > 0 ? "text-saida" : "text-entrada"
               }
             >
               {mostrar(Math.abs(ritmo.diferenca))}
@@ -454,7 +469,12 @@ export default function DashboardPage({ session }) {
         )}
       </Card>
 
-      <TutorialDaPagina nome="dashboard" session={session} pronto={!esperando} />
+      <TutorialDaPagina
+        nome="dashboard"
+        session={session}
+        pronto={!esperando}
+        condicoes={{ jogo }}
+      />
     </div>
   );
 }

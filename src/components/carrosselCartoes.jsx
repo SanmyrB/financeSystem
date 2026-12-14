@@ -3,8 +3,8 @@ import { ChevronLeft, ChevronRight, Nfc, Pencil } from "lucide-react";
 // Cada cartão ganha uma cor, na ordem. Cores fixas (não seguem o tema
 // claro/escuro): o desenho imita o cartão de plástico.
 const CORES = [
-  "from-[#5B7690] to-[#2B3138]",
-  "from-[#7FA3C0] to-[#5B7690]",
+  "from-[#5C3A26] to-[#3A2318]",
+  "from-[#245BFF] to-[#1A3FB0]",
   "from-[#2B3138] to-[#46525E]",
   "from-[#9C8B76] to-[#6E604F]",
 ];

@@ -16,7 +16,7 @@ Quem esquecer a senha pode pedir a redefinição na tela de login. O sistema env
 
 ## Tutorial
 
-Cada aba tem um tour guiado, que aparece sozinho na primeira vez que a pessoa a abre e destaca as principais partes da tela. O do Início também apresenta o menu, a troca de mês, o olho de ocultar valores e o menu da conta. Os tours podem ser pulados a qualquer momento, e o da tela aberta pode ser revisto pelo menu, em Ver tutorial (no celular, em Mais › Ver tutorial). Cada um aparece sozinho só uma vez por pessoa, mesmo em outro aparelho.
+Cada aba tem um tour guiado, que aparece sozinho na primeira vez que a pessoa a abre e destaca as principais partes da tela. O do Início também apresenta o menu, a troca de mês, o olho de ocultar valores, o ninho do Renato, a revisão da semana e o menu da conta. Os tours podem ser pulados a qualquer momento, e o da tela aberta pode ser revisto pelo menu, em Ver tutorial (no celular, em Mais › Ver tutorial). Cada um aparece sozinho só uma vez por pessoa, mesmo em outro aparelho.
 
 ## Ocultar valores
 
@@ -27,6 +27,10 @@ O olho no alto de cada tela esconde todos os valores em reais do app, inclusive 
 A aba Início tem como objetivo apresentar as principais informações ao usuário, como o saldo, o total de entradas e o total de saídas, comparando-os com o que foi orçado.
 
 A tela possui 3 cards principais. O primeiro traz o saldo total da conta-corrente e dos benefícios, se houver, e a sobra do mês. O segundo e o terceiro apresentam o total de entradas e o total de saídas do mês. O valor investido aparece à parte, abaixo das saídas, pois investir não é gastar.
+
+Logo abaixo fica o ninho do Renato, o joão-de-barro. É a gamificação do app, que premia só o hábito de olhar as finanças, nunca valor ou gasto. Cada dia em que a pessoa abre o Início vira uma bolinha de barro no ninho, que passa por galho, base, paredes e ninho pronto a cada 40 bolinhas. A semana vai de domingo às 15h ao domingo seguinte às 15h (horário de Brasília) e conta quando a pessoa abre o Início em pelo menos 3 dias diferentes. Semanas contadas uma atrás da outra formam a sequência, e uma semana perdida não tira barro do ninho. O estado fica no cadastro do login, com no máximo uma gravação por dia. Os desenhos são provisórios. O jogo pode ser desligado em Configurações.
+
+Ao lado do ninho fica a revisão da semana. Ela fica pronta todo domingo às 15h e mostra a semana de domingo a sábado que acabou de fechar: quanto entrou, quanto saiu, quanto foi investido e a categoria cujo gasto mais se afastou da média das 4 semanas anteriores. Os gastos fixos, como o aluguel, ficam fora dessa comparação, porque caem uma vez por mês. Quem começou a usar o app há menos tempo compara com as semanas que já tem. A revisão aparece mesmo com o jogo desligado e segue o espaço escolhido (pessoal ou Família).
 
 Em seguida, há 3 gráficos principais. O primeiro é um gráfico de cascata, que parte do total de entradas e desce até a sobra, passando pelos gastos fixos, essenciais e supérfluos, e termina com o valor investido. O segundo compara o gasto de cada categoria com o orçado, destacando as que já passaram do limite e as que estão perto de passar. Por fim, o terceiro mostra o ritmo de gastos do usuário, comparando o gasto do mês com a mediana dos últimos 6 meses.
 
@@ -76,7 +80,9 @@ Em ambas as seções, é possível registrar novos aportes.
 
 ## Configurações
 
-Por enquanto, a aba Configurações tem a Família: a pessoa cria um espaço a mais, para dividir as finanças da casa, e convida quem mora com ela por um link. As finanças pessoais de cada um continuam só suas. O item Família do menu da conta também leva para cá.
+A aba Configurações tem a Família: a pessoa cria um espaço a mais, para dividir as finanças da casa, e convida quem mora com ela por um link. As finanças pessoais de cada um continuam só suas. O item Família do menu da conta também leva para cá.
+
+Também é aqui que se liga e desliga o ninho do Renato. Desligado, o ninho sai do Início e as olhadas param de contar; o barro já juntado fica guardado para quando a pessoa religar.
 
 ## Meu perfil
 
@@ -115,8 +121,50 @@ A **Content-Security-Policy** deixa rodar só scripts do próprio site e só per
 - **Se o endereço do Supabase mudar** (projeto novo, outra região), troque-o também no `connect-src` da política. Senão, com a política valendo, o app não consegue falar com o banco.
 - **Script novo** precisa estar num arquivo do projeto, como o `public/tema.js`. Script escrito dentro do HTML é bloqueado.
 
+## Ideias mapeadas
+
+Ideias já discutidas e anotadas, mas ainda não implementadas. A ordem não é de prioridade.
+
+### Gamificação
+
+- **Lembrete por e-mail** para olhar as finanças, já que o app ainda não tem versão para celular. Depende de um envio de e-mails próprio (veja Infraestrutura).
+- **Cartas de conceito:** cada descoberta da revisão da semana abre uma carta que explica uma ideia em palavras simples. Primeiras cartas pensadas: saldo não é sobra; os três números do Início; fixos, essenciais e supérfluos (Epicuro); a reserva de emergência (os estoicos); gastar na medida (Aristóteles).
+- **Selo do mês:** ao fechar o mês, comparar o planejado com o realizado.
+- **Retrospectiva do ano** e um **álbum** com os ninhos já prontos.
+- **Desenhos definitivos** do Renato e do ninho, que entram com a identidade visual.
+
+### Identidade visual e telas
+
+- **Identidade própria:** a paleta nova já está aplicada, no claro e no escuro (fundo amarelo, marrom, azul e celeste, em `src/theme/tailwind.css`). Faltam a marca, o logo e o favicon definitivos.
+- **Páginas menos repetitivas:** hoje várias páginas repetem fileiras de números.
+- **Um vermelho para cada coisa:** hoje o mesmo vermelho marca gasto e alerta.
+- **Hierarquia de texto mais clara:** hoje há muito texto pequeno.
+- **Tela de login:** mais própria do A Par, e com as duas metades uma embaixo da outra no celular, onde hoje fica apertada.
+- **Outros modos em Configurações**, além da Família.
+
+### Contas e acesso
+
+- **Entrar com o Google:** é gratuito e dispensa o e-mail de confirmação. Antes, apagar a conta precisa de outra confirmação para quem entrou sem senha.
+- **Códigos de recuperação da verificação em duas etapas**, quando o Supabase oferecer fora do modo experimental.
+
+### Infraestrutura e qualidade
+
+- **Domínio próprio** (fiqueapar.com.br), quando o projeto puder ter custo.
+- **Envio de e-mails próprio** (SMTP), para os e-mails de confirmação e de troca de senha saírem do A Par e não do remetente padrão do Supabase.
+- **Content-Security-Policy valendo:** trocar o modo só observando pelo que bloqueia, depois de usar o app com o console aberto sem nenhum aviso.
+- **Projeto Supabase separado para desenvolvimento,** que também serve para testar a restauração de um backup.
+- **Testes a cada envio ao GitHub** (integração contínua).
+- **Monitoramento de erros** no site publicado.
+- **Atualizar as dependências** com correções de segurança.
+- **Instalar o app no celular** (PWA) e **prévia do link** ao compartilhar (Open Graph).
+
+### Legal e negócio
+
+- **Revisão dos Termos de Uso e da Política de Privacidade** por um advogado.
+- **Se o app passar a ser cobrado:** planos pagos da hospedagem e do banco (o plano gratuito da Vercel é só para uso não comercial), registro da marca e um meio de pagamento.
+
 ## Perspectivas do sistema
 
 A ideia é, futuramente, adicionar módulos em que seja possível criar uma família e fazer a gestão financeira dela, além de módulos para pequenos comércios e condomínios, sempre com foco em transparência e gestão financeira.
 
-Atualizado em: 07/12/2026
+Atualizado em: 14/12/2026

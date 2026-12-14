@@ -255,7 +255,7 @@ export default function ModalAplicacao({
             </p>
           )}
 
-          {erro && <p className="text-sm text-red-500 dark:text-red-400">{erro}</p>}
+          {erro && <p className="text-sm text-erro">{erro}</p>}
 
           {confirmar && (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-erro-fundo px-3 py-2 text-sm text-erro">

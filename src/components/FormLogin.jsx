@@ -58,7 +58,7 @@ export default function FormLogin() {
       <a
         href="#"
         onClick={handleForgotPassword}
-        className="my-2 text-sm text-ardosia hover:underline"
+        className="my-2 text-sm text-secundaria hover:underline"
       >
         Esqueceu a senha?
       </a>

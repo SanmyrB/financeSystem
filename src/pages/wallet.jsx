@@ -537,7 +537,7 @@ const Wallet = ({ session }) => {
                 <p className="mt-2 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muda">
                   <span>
                     Entradas no mês:{" "}
-                    <span className="text-green-600 dark:text-green-400">{brl(c.entradasMes)}</span>
+                    <span className="text-entrada">{brl(c.entradasMes)}</span>
                   </span>
                   <span>
                     Saídas no mês:{" "}
@@ -773,7 +773,7 @@ const Wallet = ({ session }) => {
                         </p>
                       </div>
                       <div className="flex items-center gap-3">
-                        <span className="rounded-full bg-green-50 dark:bg-green-950/40 px-2 py-0.5 text-xs font-medium text-green-700 dark:text-green-400">
+                        <span className="rounded-full bg-entrada/10 px-2 py-0.5 text-xs font-medium text-entrada">
                           Paga
                         </span>
                         <span className="font-semibold tabular-nums text-grafite">

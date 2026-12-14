@@ -80,7 +80,7 @@ const FILTROS_VAZIOS = {
 const ORDEM_INICIAL = { campo: "data", dir: "desc" };
 
 const corDoValor = (l) =>
-  sinal(l) > 0 ? "text-green-600 dark:text-green-400" : sinal(l) < 0 ? "text-red-500 dark:text-red-400" : "text-muda";
+  sinal(l) > 0 ? "text-entrada" : sinal(l) < 0 ? "text-saida" : "text-muda";
 
 // brl: de useMoeda (esconde o valor com o olho fechado)
 const valorComSinal = (l, brl) =>
@@ -339,7 +339,7 @@ const Transactions = ({ session }) => {
 
   const alternador = (ativo, cor) =>
     `flex-1 rounded-md py-1.5 text-sm font-semibold transition ${
-      ativo ? `${cor} text-white` : "text-muda hover:bg-nevoa"
+      ativo ? `${cor} text-cartao` : "text-muda hover:bg-nevoa"
     }`;
 
   function linha(l) {
@@ -488,14 +488,14 @@ const Transactions = ({ session }) => {
                 <button
                   type="button"
                   onClick={() => mudar({ tipo: "entrada" })}
-                  className={alternador(r.tipo === "entrada", "bg-green-600")}
+                  className={alternador(r.tipo === "entrada", "bg-entrada")}
                 >
                   Entrada
                 </button>
                 <button
                   type="button"
                   onClick={() => mudar({ tipo: "saida" })}
-                  className={alternador(r.tipo === "saida", "bg-red-500")}
+                  className={alternador(r.tipo === "saida", "bg-saida")}
                 >
                   Saída
                 </button>
@@ -667,7 +667,7 @@ const Transactions = ({ session }) => {
           {esperando ? (
             <Esqueleto className="h-6 w-28 sm:mt-1 md:h-7" />
           ) : (
-            <p className="truncate font-semibold sm:mt-1 text-green-600 dark:text-green-400 md:text-xl">
+            <p className="truncate font-semibold sm:mt-1 text-entrada md:text-xl">
               {brl(t.entradas)}
             </p>
           )}
@@ -686,7 +686,7 @@ const Transactions = ({ session }) => {
           {esperando ? (
             <Esqueleto className="h-6 w-28 sm:mt-1 md:h-7" />
           ) : (
-            <p className="truncate font-semibold sm:mt-1 text-red-500 dark:text-red-400 md:text-xl">
+            <p className="truncate font-semibold sm:mt-1 text-saida md:text-xl">
               {brl(t.gastos)}
             </p>
           )}
@@ -710,7 +710,7 @@ const Transactions = ({ session }) => {
           ) : (
             <p
               className={`truncate font-semibold sm:mt-1 md:text-xl ${
-                mes.antes < 0 ? "text-red-500 dark:text-red-400" : "text-green-600 dark:text-green-400"
+                mes.antes < 0 ? "text-saida" : "text-entrada"
               }`}
             >
               {brl(mes.antes)}
@@ -721,7 +721,7 @@ const Transactions = ({ session }) => {
               depois dos aportes:{" "}
               <span
                 className={`font-semibold ${
-                  mes.depois < 0 ? "text-red-500 dark:text-red-400" : "text-grafite"
+                  mes.depois < 0 ? "text-saida" : "text-grafite"
                 }`}
               >
                 {brl(mes.depois)}

@@ -62,8 +62,8 @@ const MESES_HISTORICO = 6;
 
 const COR_BARRA = {
   ok: "bg-ardosia",
-  meta_ok: "bg-green-600",
-  atencao: "bg-amber-400",
+  meta_ok: "bg-entrada",
+  atencao: "bg-alerta",
   estourou: "bg-erro",
   sem_orcamento: "bg-erro",
 };
@@ -147,7 +147,7 @@ function Andamento({ item, modo }) {
             situacao === "estourou"
               ? "font-semibold text-erro"
               : situacao === "meta_ok"
-                ? "font-semibold text-green-600 dark:text-green-400"
+                ? "font-semibold text-entrada"
                 : "text-muda"
           }`}
         >
@@ -236,7 +236,7 @@ function CardBeneficio({ b, categorias, onCredito, onLigar, onTrocarEntrada }) {
     planoCor = "font-semibold text-erro";
   } else if (b.sobraOrcada > 0) {
     planoTexto = `Sobra ${brl(b.sobraOrcada)} no benefício`;
-    planoCor = "font-semibold text-green-600 dark:text-green-400";
+    planoCor = "font-semibold text-entrada";
   } else {
     planoTexto = "Cabe no crédito";
     planoCor = "text-muda";
@@ -254,7 +254,7 @@ function CardBeneficio({ b, categorias, onCredito, onLigar, onTrocarEntrada }) {
         <button
           type="button"
           onClick={() => setAjustando((a) => !a)}
-          className="flex shrink-0 items-center gap-1 text-xs font-medium text-ardosia hover:underline"
+          className="flex shrink-0 items-center gap-1 text-xs font-medium text-secundaria hover:underline"
         >
           <Settings2 size={14} /> Ajustar
         </button>
@@ -820,7 +820,7 @@ const Budget = ({ session }) => {
           titulo="Entradas"
           orcado={resumo.entradas.orcado}
           realizado={resumo.entradas.realizado}
-          corRealizado="text-green-600 dark:text-green-400"
+          corRealizado="text-entrada"
           esperando={esperando}
           nota={
             resumo.temBeneficios
@@ -858,7 +858,7 @@ const Budget = ({ session }) => {
           realizado={resumo.sobra.realizado}
           esperando={esperando}
           corRealizado={
-            resumo.sobra.realizado < 0 ? "text-erro" : "text-green-600 dark:text-green-400"
+            resumo.sobra.realizado < 0 ? "text-erro" : "text-entrada"
           }
         >
           <p className="mt-1 border-t border-borda/50 pt-1 text-xs text-muda">

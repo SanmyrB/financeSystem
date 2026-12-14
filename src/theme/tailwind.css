@@ -15,64 +15,81 @@
 @tailwind utilities;
 
 /* Cores do tema em "R G B" (o Tailwind usa em rgb(... / opacidade)).
-   O claro é a paleta original; o escuro vale quando o <html> tem "dark". */
+   O escuro vale quando o <html> tem "dark".
+
+   Paleta (dez/2026): fundo amarelo #FBE38E, texto e cor principal marrom
+   #3A2318, secundária azul #245BFF e destaque celeste #00BFFF. Os nomes
+   antigos dos tokens ficaram (ardosia = cor principal, celeste = destaque,
+   latte = neutro dos botões secundários e etiquetas), para não mexer em
+   todas as telas.
+   Contraste medido (WCAG, mínimo 4,5:1 para texto pequeno): os cartões
+   são creme (#FFF8DC), e não amarelos, porque no amarelo o azul fica em
+   4,1:1. Verde, vermelho e âmbar são mais escuros que os do Tailwind, que
+   no amarelo ficavam abaixo de 3:1. O celeste não serve para texto nem
+   ícone sobre o amarelo (1,7:1): só como fundo, com texto marrom em cima.
+   O escuro inverte: fundo marrom e texto amarelo. */
 @layer base {
   :root {
     color-scheme: light;
-    --cor-celeste: 169 200 224; /* #A9C8E0 */
-    --cor-grafite: 43 49 56; /* #2B3138 */
-    --cor-nevoa: 242 244 246; /* #F2F4F6 */
-    --cor-ardosia: 91 118 144; /* #5B7690 */
-    --cor-ardosia-forte: 43 49 56; /* hover do botão principal */
-    --cor-latte: 231 217 199; /* #E7D9C7 */
-    --cor-latte-forte: 220 202 179; /* hover do botão secundário */
-    --cor-salvia: 199 213 193; /* #C7D5C1 */
-    --cor-cartao: 255 255 255;
-    --cor-superficie: 250 251 252; /* #FAFBFC */
-    --cor-borda: 195 203 211; /* #C3CBD3 */
-    /* muda e erro um pouco mais escuros que a paleta original (#6B757F e
-       #B5473F), para o texto passar de 4,5:1 sobre o fundo da página e
-       sobre o fundo de erro (mínimo do WCAG para texto pequeno) */
-    --cor-muda: 100 110 120; /* #646E78 */
-    --cor-erro: 169 69 61; /* #A9453D */
-    --cor-erro-fundo: 246 227 225; /* #F6E3E1 */
+    --cor-celeste: 0 191 255; /* #00BFFF: destaque (fundos, foco) */
+    --cor-grafite: 58 35 24; /* #3A2318: texto */
+    --cor-nevoa: 251 227 142; /* #FBE38E: fundo da página */
+    --cor-ardosia: 58 35 24; /* #3A2318: cor principal (botões, títulos) */
+    --cor-ardosia-forte: 92 58 38; /* #5C3A26: hover do botão principal */
+    --cor-secundaria: 36 91 255; /* #245BFF: 4,9:1 no creme */
+    --cor-latte: 240 210 124; /* #F0D27C: botão secundário, etiquetas */
+    --cor-latte-forte: 230 194 94; /* #E6C25E: hover do botão secundário */
+    --cor-salvia: 207 227 181; /* #CFE3B5 */
+    --cor-cartao: 255 248 220; /* #FFF8DC: cartões (creme) */
+    --cor-superficie: 252 239 196; /* #FCEFC4 */
+    --cor-borda: 176 141 69; /* #B08D45 */
+    --cor-muda: 110 80 64; /* #6E5040: 6,8:1 no creme, 5,7:1 no amarelo */
+    --cor-erro: 143 58 51; /* #8F3A33: 7,0:1 no creme */
+    --cor-erro-fundo: 249 221 208; /* #F9DDD0 */
+    --cor-entrada: 22 101 52; /* #166534: 6,7:1 no creme */
+    --cor-saida: 185 28 28; /* #B91C1C: 6,1:1 no creme */
+    --cor-alerta: 154 91 5; /* #9A5B05: 5,1:1 no creme */
 
     /* Gráficos (usadas no código como rgb(var(--cor-...))) */
-    --cor-grafico-linha: 59 110 158; /* #3B6E9E */
-    --cor-grafico-apoio: 203 213 225; /* #CBD5E1 */
-    --cor-grafico-eixo: 156 163 175; /* #9CA3AF */
-    --cor-grafico-total: 75 85 99; /* #4B5563 */
-    --cor-grafico-gasto: 198 90 85; /* #C65A55 */
-    --cor-grafico-alerta: 245 158 11; /* #F59E0B */
+    --cor-grafico-linha: 36 91 255; /* #245BFF */
+    --cor-grafico-apoio: 184 150 76; /* #B8964C: linha do mês típico */
+    --cor-grafico-eixo: 122 90 72; /* #7A5A48: 5,8:1 no creme */
+    --cor-grafico-total: 58 35 24; /* #3A2318 */
+    --cor-grafico-gasto: 200 85 61; /* #C8553D */
+    --cor-grafico-alerta: 217 119 6; /* #D97706 */
     --cor-grafico-estouro: 127 29 29; /* #7F1D1D */
-    --cor-classe-etf: 154 165 177; /* #9AA5B1 */
+    --cor-classe-etf: 168 146 118; /* #A89276 */
   }
 
   .dark {
     color-scheme: dark;
-    --cor-celeste: 79 115 148; /* #4F7394 */
-    --cor-grafite: 228 232 236; /* #E4E8EC: texto principal */
-    --cor-nevoa: 20 24 29; /* #14181D: fundo da página */
-    --cor-ardosia: 142 169 195; /* #8EA9C3 */
-    --cor-ardosia-forte: 181 201 220; /* #B5C9DC */
-    --cor-latte: 75 65 54; /* #4B4136 */
-    --cor-latte-forte: 92 80 67; /* #5C5043 */
-    --cor-salvia: 61 75 60; /* #3D4B3C */
-    --cor-cartao: 29 35 41; /* #1D2329 */
-    --cor-superficie: 36 43 51; /* #242B33 */
-    --cor-borda: 74 85 97; /* #4A5561 */
-    --cor-muda: 152 163 174; /* #98A3AE */
+    --cor-celeste: 0 191 255; /* #00BFFF: 7,7:1 no cartão escuro */
+    --cor-grafite: 243 227 179; /* #F3E3B3: texto principal */
+    --cor-nevoa: 31 21 16; /* #1F1510: fundo da página */
+    --cor-ardosia: 251 227 142; /* #FBE38E: botões e títulos */
+    --cor-ardosia-forte: 255 241 191; /* #FFF1BF */
+    --cor-secundaria: 138 165 255; /* #8AA5FF: 6,9:1 no cartão */
+    --cor-latte: 74 53 38; /* #4A3526 */
+    --cor-latte-forte: 92 67 48; /* #5C4330 */
+    --cor-salvia: 54 74 44; /* #364A2C */
+    --cor-cartao: 43 29 21; /* #2B1D15 */
+    --cor-superficie: 52 36 26; /* #34241A */
+    --cor-borda: 94 69 53; /* #5E4535 */
+    --cor-muda: 201 180 138; /* #C9B48A: 7,3:1 na superfície */
     --cor-erro: 232 133 123; /* #E8857B */
-    --cor-erro-fundo: 61 36 33; /* #3D2421 */
+    --cor-erro-fundo: 74 38 32; /* #4A2620 */
+    --cor-entrada: 74 222 128; /* #4ADE80 */
+    --cor-saida: 248 113 113; /* #F87171 */
+    --cor-alerta: 245 176 65; /* #F5B041 */
 
-    --cor-grafico-linha: 120 165 210; /* #78A5D2 */
-    --cor-grafico-apoio: 84 97 112; /* #546170 */
-    --cor-grafico-eixo: 128 138 150; /* #808A96 */
-    --cor-grafico-total: 154 165 177; /* #9AA5B1 */
+    --cor-grafico-linha: 138 165 255; /* #8AA5FF */
+    --cor-grafico-apoio: 138 112 86; /* #8A7056 */
+    --cor-grafico-eixo: 184 162 122; /* #B8A27A */
+    --cor-grafico-total: 201 180 138; /* #C9B48A */
     --cor-grafico-gasto: 224 122 114; /* #E07A72 */
     --cor-grafico-alerta: 245 176 65; /* #F5B041 */
     --cor-grafico-estouro: 255 82 82; /* #FF5252 */
-    --cor-classe-etf: 110 121 133; /* #6E7985 */
+    --cor-classe-etf: 138 117 96; /* #8A7560 */
   }
 
   body {

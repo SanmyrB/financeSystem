@@ -414,7 +414,7 @@ export default function ModalMovimento({
               </>
             )}
 
-            {erro && <p className="text-sm text-red-500 dark:text-red-400">{erro}</p>}
+            {erro && <p className="text-sm text-erro">{erro}</p>}
 
             <div className="mt-2 flex gap-3">
               <Button type="button" variante="secundario" onClick={onFechar}>
