@@ -3,13 +3,13 @@ import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { supabase } from "../services/connectionLogin";
 import { adiantarPagina } from "../pages/carregadores";
 import Button from "./button";
+import BarraDeAbas from "./BarraDeAbas";
 import SeletorEspaco from "./SeletorEspaco";
 import {
-  LayoutDashboard,
+  House,
   Wallet,
   Settings,
   LogOut,
-  Menu,
   X,
   DiagramSankey,
   HandCoins,
@@ -18,13 +18,15 @@ import {
 } from "lucide-react";
 
 // pagina: nome em pages/carregadores.js, para adiantar o download
+// Os quatro primeiros também ficam na barra de abas do celular (BarraDeAbas)
 const menuPrincipal = [
-  { to: "dashboard", pagina: "dashboard", label: "Dashboard", icon: LayoutDashboard },
+  { to: "inicio", pagina: "dashboard", label: "Início", icon: House },
   { to: "transações", pagina: "transactions", label: "Transações", icon: DiagramSankey },
   { to: "carteira", pagina: "wallet", label: "Carteira", icon: Wallet },
   { to: "orçamento", pagina: "budget", label: "Orçamento", icon: HandCoins },
-  { to: "investimentos", pagina: "investments", label: "Economia e Investimentos", icon: Landmark },
+  { to: "investimentos", pagina: "investments", label: "Metas e investimentos", icon: Landmark },
 ];
+const abasDoCelular = menuPrincipal.slice(0, 4);
 
 // Ajuda saiu do menu (não há página ainda); no lugar dela, "Ver tutorial"
 // abre o tutorial da página aberta
@@ -58,17 +60,14 @@ function Item({ to, pagina, label, icon: Icon, onNavegar }) {
 }
 
 // tour: marca usada pelo tutorial para destacar a seção
-function Secao({ titulo, itens, onNavegar, tour, children }) {
+function Secao({ rotulo, itens, onNavegar, tour, children }) {
   return (
-    <div className="mb-6" data-tour={tour}>
-      <p className="mb-2 px-4 text-xs text-muda">{titulo}</p>
-      <nav className="flex flex-col gap-1">
-        {itens.map((item) => (
-          <Item key={item.to} {...item} onNavegar={onNavegar} />
-        ))}
-        {children}
-      </nav>
-    </div>
+    <nav aria-label={rotulo} data-tour={tour} className="flex flex-col gap-1">
+      {itens.map((item) => (
+        <Item key={item.to} {...item} onNavegar={onNavegar} />
+      ))}
+      {children}
+    </nav>
   );
 }
 
@@ -98,18 +97,12 @@ export default function Sidebar({ espacos }) {
 
   return (
     <>
-      <button
-        type="button"
-        onClick={() => setAberto(true)}
-        aria-label="Abrir menu"
-        aria-expanded={aberto}
-        data-tour="menu-celular"
-        className={`fixed bottom-4 left-4 z-30 flex size-12 items-center justify-center rounded-full
-          bg-ardosia text-cartao shadow-lg transition hover:bg-ardosia-forte lg:hidden
-          ${aberto ? "pointer-events-none opacity-0" : "opacity-100"}`}
-      >
-        <Menu size={22} />
-      </button>
+      {/* No celular: as abas ficam embaixo, e "Mais" abre esta barra */}
+      <BarraDeAbas
+        itens={abasDoCelular}
+        menuAberto={aberto}
+        onMais={() => setAberto(true)}
+      />
 
       <div
         aria-hidden="true"
@@ -119,6 +112,7 @@ export default function Sidebar({ espacos }) {
       />
 
       <aside
+        id="menu-lateral"
         className={`fixed inset-y-0 left-0 z-50 flex h-screen w-64 shrink-0 flex-col bg-cartao p-6 shadow-md
           transition-transform duration-200
           ${aberto ? "translate-x-0" : "-translate-x-full"}
@@ -144,12 +138,13 @@ export default function Sidebar({ espacos }) {
         <div className="flex-1 overflow-y-auto">
           {espacos && <SeletorEspaco espacos={espacos} />}
           <Secao
-            titulo="Menu principal"
+            rotulo="Abas"
             itens={menuPrincipal}
             onNavegar={onFechar}
             tour="menu"
           />
-          <Secao titulo="Outros" itens={menuOutros} onNavegar={onFechar}>
+          <div className="mx-4 my-4 border-t border-borda/50" />
+          <Secao rotulo="Conta e ajuda" itens={menuOutros} onNavegar={onFechar}>
             {/* Abre o tutorial da página aberta (TutorialDaPagina.jsx) */}
             <button
               type="button"

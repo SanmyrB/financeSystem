@@ -17,7 +17,6 @@ import {
   CLASSES,
   ERRO_CARREGAR,
   LIQUIDEZ,
-  brl,
   dataBR,
   diaMes,
   hojeISO,
@@ -26,9 +25,9 @@ import {
   montarPagina,
   nomeMes,
   pct,
-  preco,
   qtd,
 } from "../utils/investimentos";
+import useMoeda from "../hooks/useMoeda";
 
 // ---------------------------------------------------------------------
 // Peças da página
@@ -80,6 +79,7 @@ const Linha = ({ rotulo, valor, className = "" }) => (
 
 // + R$ 10,00 (verde) | − R$ 10,00 (vermelho)
 function ComSinal({ v, className = "" }) {
+  const { brl } = useMoeda();
   const neg = v < -0.004;
   return (
     <span
@@ -101,6 +101,8 @@ const ROTULO_MOV = {
 // ---------------------------------------------------------------------
 
 const Investments = ({ session }) => {
+  // Valores em reais, ou escondidos pelo olho do cabeçalho
+  const { brl, preco } = useMoeda();
   const hoje = hojeISO();
   const [aba, setAba] = useState(lerAba);
   // Voltando à página, o que já está no cache aparece na hora; a busca
@@ -767,7 +769,7 @@ const Investments = ({ session }) => {
   return (
     <div className="mx-auto flex w-full max-w-screen-2xl flex-col gap-6 p-4 md:p-6 lg:p-8 2xl:p-12">
       <Cabecalho
-        titulo="Economia e Investimentos"
+        titulo="Metas e investimentos"
         subtitulo="Suas metas e onde o dinheiro está aplicado."
         session={session}
       >

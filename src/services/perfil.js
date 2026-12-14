@@ -2,7 +2,7 @@ import { supabase } from "./connectionLogin";
 import { comConfirmacao, verificarCodigo } from "./doisFatores";
 import { temDoisFatores } from "../utils/doisFatores";
 
-// ---------- Perfil (página Configurações) ----------
+// ---------- Perfil (Meu perfil, no menu da conta) ----------
 
 // { id, email, nome, emailNovo, doisFatores } do usuário logado.
 // emailNovo: troca de e-mail pedida e ainda não confirmada.

@@ -31,7 +31,9 @@ const HomePage = ({ session }) => {
   return (
     <div className="flex min-h-screen">
       <Aside session={session} espacos={espacos} />
-      <main className="flex-1 overflow-y-auto bg-nevoa">
+      {/* Folga embaixo no celular: a barra de abas (e o "+" da página,
+          logo acima dela) não cobrem o fim da página */}
+      <main className="flex-1 overflow-y-auto bg-nevoa pb-[calc(9rem+env(safe-area-inset-bottom))] sm:pb-[calc(5rem+env(safe-area-inset-bottom))] lg:pb-0">
         {/* No celular a barra lateral fica escondida: avisa que é a Família */}
         {espacos.naFamilia && (
           <div className="flex items-center justify-between gap-3 bg-celeste/25 px-4 py-2 text-sm text-ardosia lg:hidden">

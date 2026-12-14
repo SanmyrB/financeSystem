@@ -16,6 +16,7 @@ import SeletorMes from "../components/selectMonth";
 import ModalCategoria from "../components/ModalCategoria";
 import JanelaCategorias from "../components/JanelaCategorias";
 import Button from "../components/button";
+import useMoeda from "../hooks/useMoeda";
 import {
   atualizarCategoria,
   buscarCategorias,
@@ -31,7 +32,6 @@ import {
 import { periodoDoMes } from "../utils/data";
 import {
   CLASSIFICACOES,
-  brl,
   camposDaClassificacao,
   classificacaoDe,
   mensagemDeErro,
@@ -108,6 +108,7 @@ function ValorOrcado({ valor, disabled, onSalvar }) {
 
 // Barra de andamento + "R$ X de R$ Y" e quanto resta
 function Andamento({ item, modo }) {
+  const { brl } = useMoeda();
   const { orcado, realizado, restante, pct, situacao } = item;
 
   if (situacao === "sem_orcamento")
@@ -173,6 +174,7 @@ function Indicador({
   className = "",
   children,
 }) {
+  const { brl } = useMoeda();
   return (
     <div
       className={`rounded-2xl bg-cartao px-4 py-3 shadow-sm md:p-5 ${className}`}
@@ -203,6 +205,7 @@ function Indicador({
 }
 
 function CardBeneficio({ b, categorias, onCredito, onLigar, onTrocarEntrada }) {
+  const { brl } = useMoeda();
   const [ajustando, setAjustando] = useState(false);
 
   const base = b.recebido > 0 ? b.recebido : b.credito;
@@ -410,6 +413,8 @@ function mesDoCache({ ano, mes }) {
 }
 
 const Budget = ({ session }) => {
+  // Valores em reais, ou escondidos pelo olho do cabeçalho
+  const { brl } = useMoeda();
   const hoje = new Date();
   const [periodo, setPeriodo] = useState({
     ano: hoje.getFullYear(),
@@ -599,7 +604,7 @@ const Budget = ({ session }) => {
   }
 
   // Meta ou "Aportes sem meta": o orçado vem do prazo da meta e se edita
-  // na página Economia e Investimentos
+  // na página Metas e investimentos
   function linhaSintetica(item, modo) {
     return (
       <div key={item.id} className={`flex flex-col gap-2 py-3 ${GRADE}`}>
@@ -613,7 +618,7 @@ const Budget = ({ session }) => {
           </p>
           <p
             className="flex h-10 items-center justify-end rounded-lg bg-nevoa px-3 text-sm tabular-nums text-grafite"
-            title="Calculado pelo prazo da meta. Ajuste em Economia e Investimentos."
+            title="Calculado pelo prazo da meta. Ajuste em Metas e investimentos."
           >
             {item.orcado != null ? brl(item.orcado) : "—"}
           </p>
@@ -621,7 +626,7 @@ const Budget = ({ session }) => {
         <Andamento item={item} modo={modo} />
         <Link
           to="/home/investimentos"
-          aria-label={`Abrir ${item.nome} em Economia e Investimentos`}
+          aria-label={`Abrir ${item.nome} em Metas e investimentos`}
           className="hidden size-9 items-center justify-center rounded-full text-ardosia transition hover:bg-celeste/25 lg:flex"
         >
           <ArrowUpRight size={16} />

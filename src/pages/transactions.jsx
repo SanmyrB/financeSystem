@@ -17,6 +17,7 @@ import SeletorMes from "../components/selectMonth";
 import ModalTransacao from "../components/ModalTransacao";
 import JanelaExportar from "../components/JanelaExportar";
 import Button from "../components/button";
+import useMoeda from "../hooks/useMoeda";
 import {
   buscarTransacoes,
   buscarContas,
@@ -31,7 +32,6 @@ import {
 import { periodoDoMes } from "../utils/data";
 import {
   FORMAS,
-  brl,
   diaMes,
   ehEditavel,
   motivoBloqueio,
@@ -82,7 +82,8 @@ const ORDEM_INICIAL = { campo: "data", dir: "desc" };
 const corDoValor = (l) =>
   sinal(l) > 0 ? "text-green-600 dark:text-green-400" : sinal(l) < 0 ? "text-red-500 dark:text-red-400" : "text-muda";
 
-const valorComSinal = (l) =>
+// brl: de useMoeda (esconde o valor com o olho fechado)
+const valorComSinal = (l, brl) =>
   `${sinal(l) > 0 ? "+ " : sinal(l) < 0 ? "− " : ""}${brl(l.valor)}`;
 
 // Nome da categoria, ou o que o lançamento é quando não tem categoria
@@ -104,6 +105,8 @@ function Campo({ label, children, className = "" }) {
 }
 
 const Transactions = ({ session }) => {
+  // Valores em reais, ou escondidos pelo olho do cabeçalho
+  const { brl } = useMoeda();
   const hoje = new Date();
   const [periodo, setPeriodo] = useState({
     ano: hoje.getFullYear(),
@@ -401,7 +404,7 @@ const Transactions = ({ session }) => {
         <span
           className={`whitespace-nowrap text-right font-semibold ${corDoValor(l)}`}
         >
-          {valorComSinal(l)}
+          {valorComSinal(l, brl)}
         </span>
         <ChevronDown
           size={18}
@@ -633,7 +636,7 @@ const Transactions = ({ session }) => {
     <div className="mx-auto flex w-full max-w-screen-2xl flex-col gap-6 p-4 md:p-6 lg:p-8 2xl:p-12">
       <Cabecalho
         titulo="Transações"
-        subtitulo="Veja o histórico de suas transações."
+        subtitulo="Os lançamentos do mês, com busca e filtros."
         session={session}
         rotuloAcao="Nova transação"
         Modal={ModalTransacao}

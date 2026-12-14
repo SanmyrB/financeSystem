@@ -9,9 +9,9 @@
 // Datas sempre "AAAA-MM-DD" (comparar texto = comparar datas).
 // criado_em = quando foi registrado no app (desempata o mesmo dia).
 // ---------------------------------------------------------------------
-import { brl } from "./orcamento";
-
-export { brl };
+// Valores em reais (utils/moeda.js). Nas telas, use o hook useMoeda, que
+// respeita o "ocultar valores"
+export { brl, preco } from "./moeda";
 
 // ---------- Classes ----------
 // cor: variável do tema (src/theme/tailwind.css), muda no modo escuro
@@ -85,15 +85,6 @@ export const pct = (v) =>
 
 export const qtd = (v) =>
   num(v).toLocaleString("pt-BR", { maximumFractionDigits: 8 });
-
-// R$ com até 8 casas (preço de cripto e de cota)
-export const preco = (v) =>
-  num(v).toLocaleString("pt-BR", {
-    style: "currency",
-    currency: "BRL",
-    minimumFractionDigits: 2,
-    maximumFractionDigits: num(v) < 1 ? 8 : 2,
-  });
 
 // "1.234,56" e "12.50" -> número | "" -> null | "abc" -> NaN (ver numero.js)
 export { paraNumero } from "./numero";

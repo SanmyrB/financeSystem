@@ -1,11 +1,22 @@
 import { useCallback, useState } from "react";
 import { Plus } from "lucide-react";
 import Button from "./button";
+import BotaoOlho from "./BotaoOlho";
 import MenuUsuario from "./MenuUsuario";
 
+// "Ana Maria Souza" -> "Ana"
+const primeiroNome = (session) =>
+  String(session?.user?.user_metadata?.Complete_Name ?? "")
+    .trim()
+    .split(/\s+/)[0];
+
+// saudacao: "Olá, Ana." no lugar do subtítulo (página Início)
+// semValores: página sem dinheiro na tela, sem o olho de ocultar valores
 export default function Cabecalho({
   titulo,
   subtitulo,
+  saudacao = false,
+  semValores = false,
   session,
   rotuloAcao,
   Modal,
@@ -14,17 +25,16 @@ export default function Cabecalho({
 }) {
   const [aberto, setAberto] = useState(false);
   const fechar = useCallback(() => setAberto(false), []);
-  const nome = session?.user?.user_metadata?.Complete_Name || "Usuário";
   const temAcao = Modal && rotuloAcao;
+  const nome = primeiroNome(session);
+  const texto = saudacao ? (nome ? `Olá, ${nome}.` : "Olá!") : subtitulo;
 
   return (
     <>
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-ardosia">{titulo}</h1>
-          <p className="text-sm text-muda">
-            {subtitulo ?? `Olá, ${nome}. Bem-vindo de volta.`}
-          </p>
+          {texto && <p className="text-sm text-muda">{texto}</p>}
         </div>
 
         <div className="flex items-center gap-4 lg:gap-7">
@@ -39,19 +49,23 @@ export default function Cabecalho({
               {rotuloAcao}
             </Button>
           )}
-          <MenuUsuario session={session} />
+          <div className="flex items-center gap-2">
+            {!semValores && <BotaoOlho />}
+            <MenuUsuario session={session} />
+          </div>
         </div>
       </header>
 
       {temAcao && (
         <>
-          {/* No celular o botão vira um "+" redondo no canto */}
+          {/* No celular o botão vira um "+" redondo no canto, logo acima
+              da barra de abas (components/BarraDeAbas.jsx) */}
           <button
             type="button"
             onClick={() => setAberto(true)}
             aria-label={rotuloAcao}
             data-tour="acao"
-            className="fixed bottom-6 right-6 z-30 flex size-14 items-center justify-center rounded-full bg-ardosia text-cartao shadow-lg sm:hidden"
+            className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] right-4 z-30 flex size-14 items-center justify-center rounded-full bg-ardosia text-cartao shadow-lg sm:hidden"
           >
             <Plus size={24} />
           </button>

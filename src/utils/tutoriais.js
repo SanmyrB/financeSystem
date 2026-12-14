@@ -3,9 +3,11 @@
 // "Ver tutorial".
 //
 // alvo: valores de data-tour="..." em ordem de preferência; vale o primeiro
-//   que estiver visível (no celular o menu lateral fica escondido e o botão
-//   principal da página vira o "+" redondo do canto). Sem alvo: balão no
-//   centro da tela.
+//   que estiver visível (no celular o menu lateral fica escondido, as abas
+//   ficam na barra de baixo e o botão principal da página vira o "+"
+//   redondo do canto). Sem alvo: balão no centro da tela.
+// A chave "dashboard" é o nome antigo do Início: fica assim porque a marca
+//   de "tutorial já visto" de cada pessoa usa esse nome (services/tutorial.js).
 // lado: onde o balão prefere ficar (o padrão é embaixo do elemento)
 // se: o passo só entra quando a página liga essa condição (ex.: as faturas
 //   só existem para quem tem cartão)
@@ -23,12 +25,12 @@ export const TUTORIAIS = {
       alvo: ["menu", "menu-celular"],
       lado: "direita",
       titulo: "As abas do app",
-      texto: "Pelo menu você chega a todas elas:",
+      texto: "Por aqui você chega a todas elas (no celular, algumas ficam em “Mais”):",
       lista: [
         ["Transações", "os lançamentos do mês, com busca e filtros"],
         ["Carteira", "cartões, faturas e o saldo de cada conta"],
         ["Orçamento", "quanto você planeja gastar em cada categoria"],
-        ["Economia e Investimentos", "suas metas e aplicações"],
+        ["Metas e investimentos", "juntar dinheiro com um objetivo e acompanhar as aplicações"],
         ["Configurações", "a Família, para dividir as finanças da casa"],
       ],
     },
@@ -58,7 +60,7 @@ export const TUTORIAIS = {
       alvo: ["ocultar"],
       titulo: "Esconda os valores",
       texto:
-        "Vai abrir o app perto de outras pessoas? Toque no olho para esconder os valores da tela.",
+        "Vai abrir o app perto de outras pessoas? Toque no olho para esconder os valores. Vale para todas as telas, até você tocar de novo.",
     },
     {
       id: "graficos",
@@ -78,7 +80,7 @@ export const TUTORIAIS = {
       id: "fim",
       titulo: "Tudo pronto!",
       texto:
-        "Cada aba tem um tutorial rápido, que aparece na primeira vez que você a abrir. Para rever o da tela em que você está, abra o menu e escolha “Ver tutorial”.",
+        "Cada aba tem um tutorial rápido, que aparece na primeira vez que você a abrir. Para rever o da tela em que você está, abra o menu (no celular, em “Mais”) e escolha “Ver tutorial”.",
     },
   ],
 
@@ -191,21 +193,21 @@ export const TUTORIAIS = {
       alvo: ["categorias"],
       titulo: "Suas categorias",
       texto:
-        "Crie, renomeie ou desative categorias por aqui. As metas de Economia e Investimentos entram sozinhas no orçamento.",
+        "Crie, renomeie ou desative categorias por aqui. As metas que você cria em Metas e investimentos entram sozinhas no orçamento.",
     },
   ],
 
   investimentos: [
     {
       id: "inicio",
-      titulo: "Economia e Investimentos",
+      titulo: "Metas e investimentos",
       texto:
         "Junte dinheiro com um objetivo e acompanhe onde ele está aplicado.",
     },
     {
       id: "abas",
       alvo: ["abas"],
-      titulo: "Metas e Investimentos",
+      titulo: "Duas partes",
       texto:
         "A tela tem duas partes: as metas, para juntar dinheiro com um objetivo, e as aplicações. Troque entre elas por aqui.",
     },

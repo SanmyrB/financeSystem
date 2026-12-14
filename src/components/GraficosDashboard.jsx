@@ -20,6 +20,11 @@ import {
 // da página, e assim os números aparecem sem esperar por ela.
 // ---------------------------------------------------------------------
 
+// Quem pediu ao sistema para reduzir os movimentos vê os gráficos já
+// desenhados (a animação do recharts é feita em JavaScript, e a regra de
+// CSS de theme/tailwind.css não chega nela)
+const animar = !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+
 const COR_CASCATA = {
   ok: "rgb(var(--cor-grafico-gasto))",
   meta_ok: "rgb(var(--cor-grafico-gasto))",
@@ -40,15 +45,10 @@ const marcaOrcado = ({ cx, cy }) =>
     />
   );
 
-const eixo = (v) =>
-  (Number(v) || 0).toLocaleString("pt-BR", {
-    notation: "compact",
-    maximumFractionDigits: 1,
-  });
-
 // "Da renda até a sobra". comOrcado: desenha a marca do orçado
-// mostrar: formata o valor (ou esconde, com "ocultar valores")
-export function GraficoCascata({ dados, comOrcado, mostrar }) {
+// mostrar e eixo: formatam o valor e os números do eixo (ou escondem, com o
+// olho do cabeçalho fechado; hooks/useMoeda.js)
+export function GraficoCascata({ dados, comOrcado, mostrar, eixo }) {
   return (
     <div className="h-64">
       <ResponsiveContainer width="100%" height="100%">
@@ -112,7 +112,12 @@ export function GraficoCascata({ dados, comOrcado, mostrar }) {
             fill="transparent"
             isAnimationActive={false}
           />
-          <Bar dataKey="valor" stackId="a" radius={[4, 4, 0, 0]}>
+          <Bar
+            dataKey="valor"
+            stackId="a"
+            radius={[4, 4, 0, 0]}
+            isAnimationActive={animar}
+          >
             {dados.map((d) => (
               <Cell
                 key={d.nome}
@@ -141,7 +146,7 @@ export function GraficoCascata({ dados, comOrcado, mostrar }) {
 
 // "Ritmo de gastos": gasto acumulado do mês contra o mês típico.
 // diaHoje e pontoHoje: marca de hoje sobre a linha do mês típico
-export function GraficoRitmo({ pontos, diaHoje, pontoHoje, mostrar }) {
+export function GraficoRitmo({ pontos, diaHoje, pontoHoje, mostrar, eixo }) {
   return (
     <div className="h-72">
       <ResponsiveContainer width="100%" height="100%">
@@ -193,6 +198,7 @@ export function GraficoRitmo({ pontos, diaHoje, pontoHoje, mostrar }) {
             strokeWidth={2}
             dot={false}
             connectNulls
+            isAnimationActive={animar}
           />
           <Line
             type="monotone"
@@ -201,6 +207,7 @@ export function GraficoRitmo({ pontos, diaHoje, pontoHoje, mostrar }) {
             stroke="rgb(var(--cor-grafico-linha))"
             strokeWidth={2.5}
             dot={false}
+            isAnimationActive={animar}
           />
           {/* Hoje sobre a linha do mês típico */}
           {diaHoje && pontoHoje?.tipico != null && (

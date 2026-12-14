@@ -30,8 +30,11 @@
     --cor-cartao: 255 255 255;
     --cor-superficie: 250 251 252; /* #FAFBFC */
     --cor-borda: 195 203 211; /* #C3CBD3 */
-    --cor-muda: 107 117 127; /* #6B757F */
-    --cor-erro: 181 71 63; /* #B5473F */
+    /* muda e erro um pouco mais escuros que a paleta original (#6B757F e
+       #B5473F), para o texto passar de 4,5:1 sobre o fundo da página e
+       sobre o fundo de erro (mínimo do WCAG para texto pequeno) */
+    --cor-muda: 100 110 120; /* #646E78 */
+    --cor-erro: 169 69 61; /* #A9453D */
     --cor-erro-fundo: 246 227 225; /* #F6E3E1 */
 
     /* Gráficos (usadas no código como rgb(var(--cor-...))) */
@@ -104,4 +107,18 @@
 }
 .dark .recharts-tooltip-cursor {
   fill: rgb(var(--cor-borda) / 0.3);
+}
+
+/* Quem pediu ao sistema para reduzir os movimentos: sem animações nem
+   transições (esqueletos, "Carregando...", menu do celular, tela de login).
+   O fim de cada animação continua valendo, só que na hora. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

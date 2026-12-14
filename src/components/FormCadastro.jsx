@@ -2,6 +2,7 @@ import { useState } from "react";
 import { supabase } from "../services/connectionLogin";
 import { avaliarSenha } from "../utils/passwordStrenght";
 import { dadosDoAceite } from "../utils/legal";
+import { mensagemErroPerfil } from "../utils/perfil";
 import Input from "./input";
 import Button from "./button";
 import CaixaAceite from "./CaixaAceite";
@@ -36,8 +37,8 @@ export default function FormCadastro() {
     setEnviando(false);
     setMensagem(
       error
-        ? error.message
-        : "Enviamos um link de confirmação para o seu email.",
+        ? mensagemErroPerfil(error, "Não foi possível criar a conta. Tente novamente.")
+        : "Enviamos um link de confirmação para o seu e-mail.",
     );
   }
 
@@ -55,7 +56,7 @@ export default function FormCadastro() {
         onChange={handleChange}
       />
       <Input
-        label="Email"
+        label="E-mail"
         type="email"
         name="email"
         required

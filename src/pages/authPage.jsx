@@ -60,8 +60,8 @@ export default function AuthPage({ inicioCadastro = false }) {
             className={`absolute inset-0 flex flex-col items-center justify-center gap-4 px-10 text-center ${ANIMACAO}
               ${modoCadastro ? "opacity-100" : "pointer-events-none opacity-0"}`}
           >
-            <h2 className="text-3xl text-cartao">Bem-vindo de volta</h2>
-            <p>Já tem conta? Entre para controlar visualizar suas finanças.</p>
+            <h2 className="text-3xl text-cartao">Já tem conta?</h2>
+            <p>Entre para acompanhar as suas finanças.</p>
             <Button variante="contorno" onClick={() => setModoCadastro(false)}>
               Entrar
             </Button>

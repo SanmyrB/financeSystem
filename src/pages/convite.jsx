@@ -77,7 +77,7 @@ function ConviteAceitar({ codigo }) {
 
   function irParaOApp() {
     limparConvitePendente();
-    navigate("/home/dashboard", { replace: true });
+    navigate("/home/inicio", { replace: true });
   }
 
   async function aceitar() {
@@ -85,7 +85,7 @@ function ConviteAceitar({ codigo }) {
     setErro("");
     try {
       await aceitarConvite(codigo);
-      navigate("/home/dashboard", { replace: true });
+      navigate("/home/inicio", { replace: true });
     } catch (err) {
       setErro(mensagemFamilia(err));
       setAceitando(false);
