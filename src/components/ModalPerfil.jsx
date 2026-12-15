@@ -183,7 +183,7 @@ function Formulario({ secaoInicial }) {
           carregando={salvando === "nome"}
           className="mb-1.5 !w-auto"
         >
-          Salvar
+          Salvar nome
         </Button>
       </form>
 
@@ -208,7 +208,7 @@ function Formulario({ secaoInicial }) {
           </Button>
         </div>
         {perfil.emailNovo && (
-          <p className="text-xs text-muda">
+          <p className="text-sm text-muda">
             Aguardando confirmação de{" "}
             <strong className="text-grafite">{perfil.emailNovo}</strong>: clique
             nos links enviados para os dois e-mails. Até lá o login continua

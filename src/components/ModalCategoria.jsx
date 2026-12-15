@@ -8,6 +8,7 @@ import {
   classificacaoDe,
   mensagemDeErro,
 } from "../utils/orcamento";
+import { avisar } from "../utils/avisos";
 
 // Mesmo visual do ModalCarteira
 const CAMPO =
@@ -69,12 +70,13 @@ export default function ModalCategoria({
     setForm((p) => ({ ...p, [name]: type === "checkbox" ? checked : value }));
   };
 
-  async function gravar(campos) {
+  async function gravar(campos, aviso) {
     setSalvando(true);
     setErro("");
     try {
       if (editando) await atualizarCategoria(categoria.id, campos);
       else await criarCategoria(campos);
+      avisar(aviso ?? (editando ? "Alterações salvas" : "Categoria criada"));
       onSalvo?.();
       onFechar();
     } catch (err) {
@@ -172,7 +174,7 @@ export default function ModalCategoria({
             (!categoria.ativa ? (
               <button
                 type="button"
-                onClick={() => gravar({ ativa: true })}
+                onClick={() => gravar({ ativa: true }, "Categoria reativada")}
                 disabled={salvando}
                 className="self-start text-sm font-medium text-secundaria hover:underline"
               >
@@ -193,7 +195,7 @@ export default function ModalCategoria({
                   </button>
                   <button
                     type="button"
-                    onClick={() => gravar({ ativa: false })}
+                    onClick={() => gravar({ ativa: false }, "Categoria desativada")}
                     disabled={salvando}
                     className="font-semibold"
                   >
@@ -216,7 +218,7 @@ export default function ModalCategoria({
               Cancelar
             </Button>
             <Button type="submit" carregando={salvando}>
-              Salvar
+              {editando ? "Salvar alterações" : "Criar categoria"}
             </Button>
           </div>
         </form>

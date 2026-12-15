@@ -9,7 +9,7 @@ function Item({ icone: Icone, children, ...props }) {
     <button
       type="button"
       role="menuitem"
-      className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm text-grafite transition hover:bg-nevoa hover:text-ardosia focus-visible:bg-nevoa focus-visible:outline-none"
+      className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm text-grafite transition hover:bg-nevoa hover:text-ardosia focus-visible:bg-nevoa focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-celeste"
       {...props}
     >
       <Icone size={18} className="shrink-0 text-muda" aria-hidden />

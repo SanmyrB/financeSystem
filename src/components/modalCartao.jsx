@@ -7,6 +7,8 @@ import {
   buscarCarteiras,
   criarCartao,
 } from "../services/searchCards";
+import { mensagemDoErro } from "../utils/erros";
+import { avisar } from "../utils/avisos";
 
 // Mesmo visual do ModalTransacao
 const CAMPO =
@@ -103,14 +105,15 @@ export default function ModalCartao({ aberto, onFechar, onSalvo, cartao }) {
       };
       if (editando) await atualizarCartao(cartao.id, campos);
       else await criarCartao(campos);
+      avisar(editando ? "Alterações salvas" : "Cartão criado");
       onSalvo?.();
       onFechar();
     } catch (err) {
       console.error(err);
       setErro(
-        err?.code === "23505"
-          ? "Já existe um cartão com esse nome."
-          : "Não foi possível salvar. Tente novamente.",
+        mensagemDoErro(err, "salvar", {
+          23505: "Já existe um cartão com esse nome.",
+        }),
       );
     } finally {
       setSalvando(false);
@@ -123,11 +126,12 @@ export default function ModalCartao({ aberto, onFechar, onSalvo, cartao }) {
     setErro("");
     try {
       await atualizarCartao(cartao.id, { ativo: false });
+      avisar("Cartão desativado");
       onSalvo?.();
       onFechar();
     } catch (err) {
       console.error(err);
-      setErro("Não foi possível desativar. Tente novamente.");
+      setErro(mensagemDoErro(err, "desativar"));
     } finally {
       setSalvando(false);
     }
@@ -264,7 +268,7 @@ export default function ModalCartao({ aberto, onFechar, onSalvo, cartao }) {
               Cancelar
             </Button>
             <Button type="submit" carregando={salvando}>
-              Salvar
+              {editando ? "Salvar alterações" : "Criar cartão"}
             </Button>
           </div>
         </form>

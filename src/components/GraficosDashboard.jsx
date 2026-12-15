@@ -25,11 +25,39 @@ import {
 // CSS de theme/tailwind.css não chega nela)
 const animar = !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
-const COR_CASCATA = {
-  ok: "rgb(var(--cor-grafico-gasto))",
-  meta_ok: "rgb(var(--cor-grafico-gasto))",
+// Cada grupo de gasto tem um tom da escala de marrons; âmbar e vermelho só
+// quando o grupo está perto ou acima do orçado (theme/tailwind.css)
+const COR_GRUPO = {
+  Fixos: "rgb(var(--cor-grafico-fixo))",
+  Essenciais: "rgb(var(--cor-grafico-essencial))",
+  Supérfluos: "rgb(var(--cor-grafico-superfluo))",
+};
+const COR_ALERTA = {
   atencao: "rgb(var(--cor-grafico-alerta))",
   estourou: "rgb(var(--cor-grafico-estouro))",
+};
+function corDaBarra(d) {
+  if (d.tipo === "aporte") return "rgb(var(--cor-secundaria))";
+  if (d.tipo === "total") return "rgb(var(--cor-grafico-total))";
+  return (
+    COR_ALERTA[d.situacao] ??
+    COR_GRUPO[d.nome] ??
+    "rgb(var(--cor-grafico-total))"
+  );
+}
+
+// Peças em comum: grade, números dos eixos e caixa do valor ao passar o mouse
+const GRADE = {
+  strokeDasharray: "3 3",
+  vertical: false,
+  stroke: "rgb(var(--cor-borda) / 0.45)",
+};
+const NUMEROS = { fontSize: 11, fill: "rgb(var(--cor-grafico-eixo))" };
+const CAIXA_DICA = {
+  background: "rgb(var(--cor-cartao))",
+  border: "1px solid rgb(var(--cor-borda) / 0.5)",
+  borderRadius: 8,
+  fontSize: 12,
 };
 
 const marcaOrcado = ({ cx, cy }) =>
@@ -48,17 +76,23 @@ const marcaOrcado = ({ cx, cy }) =>
 // "Da renda até a sobra". comOrcado: desenha a marca do orçado
 // mostrar e eixo: formatam o valor e os números do eixo (ou escondem, com o
 // olho do cabeçalho fechado; hooks/useMoeda.js)
-export function GraficoCascata({ dados, comOrcado, mostrar, eixo }) {
+export function GraficoCascata({
+  dados,
+  comOrcado,
+  mostrar,
+  eixo,
+  className = "h-64",
+}) {
   return (
-    <div className="h-64">
+    <div className={className}>
       <ResponsiveContainer width="100%" height="100%">
         <ComposedChart
           data={dados}
           margin={{ top: 8, right: 8, left: 0, bottom: 0 }}
         >
-          <CartesianGrid strokeDasharray="3 3" vertical={false} />
-          <XAxis dataKey="nome" tick={{ fontSize: 11 }} interval={0} />
-          <YAxis tick={{ fontSize: 11 }} tickFormatter={eixo} width={44} />
+          <CartesianGrid {...GRADE} />
+          <XAxis dataKey="nome" tick={NUMEROS} interval={0} />
+          <YAxis tick={NUMEROS} tickFormatter={eixo} width={44} />
           <Tooltip
             cursor={{ fill: "rgba(0,0,0,0.04)" }}
             content={({ active, payload }) => {
@@ -119,16 +153,7 @@ export function GraficoCascata({ dados, comOrcado, mostrar, eixo }) {
             isAnimationActive={animar}
           >
             {dados.map((d) => (
-              <Cell
-                key={d.nome}
-                fill={
-                  d.tipo === "total"
-                    ? "rgb(var(--cor-grafico-total))"
-                    : d.tipo === "aporte"
-                      ? "rgb(var(--cor-secundaria))"
-                      : COR_CASCATA[d.situacao]
-                }
-              />
+              <Cell key={d.nome} fill={corDaBarra(d)} />
             ))}
           </Bar>
           {comOrcado && (
@@ -154,10 +179,10 @@ export function GraficoRitmo({ pontos, diaHoje, pontoHoje, mostrar, eixo }) {
           data={pontos}
           margin={{ top: 8, right: 8, left: 8, bottom: 16 }}
         >
-          <CartesianGrid strokeDasharray="3 3" vertical={false} />
+          <CartesianGrid {...GRADE} />
           <XAxis
             dataKey="dia"
-            tick={{ fontSize: 11 }}
+            tick={NUMEROS}
             label={{
               value: "Dia do mês",
               position: "insideBottom",
@@ -167,7 +192,7 @@ export function GraficoRitmo({ pontos, diaHoje, pontoHoje, mostrar, eixo }) {
             }}
           />
           <YAxis
-            tick={{ fontSize: 11 }}
+            tick={NUMEROS}
             tickFormatter={eixo}
             width={52}
             label={{
@@ -180,6 +205,7 @@ export function GraficoRitmo({ pontos, diaHoje, pontoHoje, mostrar, eixo }) {
             }}
           />
           <Tooltip
+            contentStyle={CAIXA_DICA}
             formatter={(v, nome) => [mostrar(v), nome]}
             labelFormatter={(d) => `Dia ${d}`}
           />
@@ -196,6 +222,7 @@ export function GraficoRitmo({ pontos, diaHoje, pontoHoje, mostrar, eixo }) {
             name="Mês típico"
             stroke="rgb(var(--cor-grafico-apoio))"
             strokeWidth={2}
+            strokeDasharray="6 4"
             dot={false}
             connectNulls
             isAnimationActive={animar}
@@ -216,7 +243,7 @@ export function GraficoRitmo({ pontos, diaHoje, pontoHoje, mostrar, eixo }) {
               y={pontoHoje.tipico}
               r={4}
               fill="rgb(var(--cor-grafico-apoio))"
-              stroke="rgb(var(--cor-cartao))"
+              stroke="rgb(var(--cor-nevoa))"
             />
           )}
         </LineChart>

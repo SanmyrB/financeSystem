@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Bird } from "lucide-react";
 import { ligarJogo } from "../services/ninho";
 import { jogoLigado } from "../utils/ninho";
+import { mensagemDoErro } from "../utils/erros";
 
 // Seção de Configurações que liga e desliga o ninho do Renato (a
 // gamificação do Início). Desligado, o card some do Início e as olhadas
@@ -21,7 +22,7 @@ export default function SecaoJogo({ session }) {
     } catch (err) {
       console.error(err);
       setLigado(!novo);
-      setErro("Não foi possível salvar. Tente novamente.");
+      setErro(mensagemDoErro(err));
     } finally {
       setSalvando(false);
     }
@@ -31,7 +32,7 @@ export default function SecaoJogo({ session }) {
     <section
       data-tour="jogo"
       aria-labelledby="titulo-jogo"
-      className="flex flex-col gap-4 rounded-2xl bg-cartao p-4 shadow-sm md:p-6"
+      className="flex flex-col gap-4 rounded-2xl bg-cartao p-4 md:p-6"
     >
       <div className="flex items-start justify-between gap-4">
         <div>

@@ -105,7 +105,7 @@ function Opcoes({ onFechar, onTabela, linhasNaTabela }) {
         onClick={() => baixar("dados")}
       />
 
-      <p className="text-xs text-muda">
+      <p className="text-sm text-muda">
         Os arquivos levam o que você vê no app. Lançamentos privados de outras
         pessoas da Família ficam de fora.
       </p>

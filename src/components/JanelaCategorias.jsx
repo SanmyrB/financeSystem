@@ -117,7 +117,7 @@ function Conteudo({ onMudou, onModal }) {
           Nova categoria
         </Button>
       </div>
-      <p className="-mt-2 text-xs text-muda">
+      <p className="-mt-2 text-sm text-muda">
         Privada: os lançamentos dela só aparecem para quem lançou (vale na
         Família).
       </p>
@@ -138,7 +138,7 @@ function Conteudo({ onMudou, onModal }) {
         <div className="grid grid-cols-1 items-start gap-x-8 gap-y-5 md:grid-cols-2">
           {grupos.map((g) => (
             <div key={g.valor}>
-              <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-muda">
+              <h3 className="mb-1 text-sm font-semibold text-grafite">
                 {g.rotulo === "Supérfluo" ? "Supérfluos" : g.rotulo}{" "}
                 <span className="font-normal">({g.itens.length})</span>
               </h3>

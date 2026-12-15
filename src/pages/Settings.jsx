@@ -8,13 +8,9 @@ import TutorialDaPagina from "../components/TutorialDaPagina";
 // do círculo; categorias, no Orçamento.
 const SettingsPage = ({ session }) => (
   <div className="mx-auto flex w-full max-w-screen-2xl flex-col gap-6 p-4 md:p-6 lg:p-8 2xl:p-12">
-    <Cabecalho
-      titulo="Configurações"
-      subtitulo="A Família e o ninho do Renato."
-      semValores
-      session={session}
-    />
-    <div className="flex w-full max-w-2xl flex-col gap-6">
+    <Cabecalho titulo="Configurações" semValores session={session} />
+    {/* Em tela larga, as duas seções ficam lado a lado */}
+    <div className="grid w-full items-start gap-6 xl:grid-cols-2">
       <SecaoFamilia />
       <SecaoJogo session={session} />
     </div>

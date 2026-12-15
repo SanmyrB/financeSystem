@@ -15,7 +15,6 @@ import {
 } from "../services/investimentos";
 import {
   CLASSES,
-  ERRO_CARREGAR,
   LIQUIDEZ,
   dataBR,
   diaMes,
@@ -132,7 +131,10 @@ const Investments = ({ session }) => {
         setCarteiras(c);
         setErro("");
       })
-      .catch((err) => ativo && setErro(mensagemDeErro(err, ERRO_CARREGAR)));
+      .catch(
+        (err) =>
+          ativo && setErro(mensagemDeErro(err, "carregar seus investimentos")),
+      );
     return () => {
       ativo = false;
     };
@@ -155,7 +157,7 @@ const Investments = ({ session }) => {
       setExcluindo(null);
       recarregar();
     } catch (err) {
-      setErro(mensagemDeErro(err, "Não foi possível excluir. Tente novamente."));
+      setErro(mensagemDeErro(err, "excluir"));
     }
   }
 
@@ -187,7 +189,7 @@ const Investments = ({ session }) => {
     return (
       <article
         key={m.id}
-        className="flex flex-col gap-3 rounded-2xl bg-cartao p-5 shadow-sm"
+        className="flex flex-col gap-3 rounded-2xl bg-cartao p-5"
       >
         <div className="flex items-start justify-between gap-2">
           <h3 className="min-w-0 text-lg font-semibold leading-snug">
@@ -378,7 +380,7 @@ const Investments = ({ session }) => {
               </span>
               <span className="min-w-0 flex-1 truncate">
                 {ROTULO_MOV[h.tipo][modo]}
-                {h.quantidade ? ` · ${qtd(h.quantidade)}` : ""}
+                {h.quantidade ? `, ${qtd(h.quantidade)}` : ""}
               </span>
               <span className="tabular-nums">{valor}</span>
               {confirmando ? (
@@ -439,7 +441,7 @@ const Investments = ({ session }) => {
                   : ` − ${brl(-a.depoisDoSaldo)} de resgates depois`}
               </span>
             ) : null}
-            {" · "}
+            {". "}
             <button
               type="button"
               onClick={() =>
@@ -450,7 +452,7 @@ const Investments = ({ session }) => {
               }
               className="font-medium text-ardosia underline underline-offset-2"
             >
-              atualizar
+              Atualizar
             </button>
           </span>
         </div>
@@ -519,11 +521,11 @@ const Investments = ({ session }) => {
   function cardSaldo(a) {
     const sub = [CLASSES[a.classe].rotulo, a.rentabilidade, a.instituicao]
       .filter(Boolean)
-      .join(" · ");
+      .join(", ");
     return (
       <article
         key={a.id}
-        className="flex flex-col gap-3 rounded-2xl bg-cartao p-5 shadow-sm"
+        className="flex flex-col gap-3 rounded-2xl bg-cartao p-5"
       >
         {cabecaCard(
           a,
@@ -564,11 +566,11 @@ const Investments = ({ session }) => {
     const classe = CLASSES[a.classe];
     const sub = [classe.rotulo, a.codigo ? a.nome : null, a.instituicao]
       .filter(Boolean)
-      .join(" · ");
+      .join(", ");
     return (
       <article
         key={a.id}
-        className="flex flex-col gap-3 rounded-2xl bg-cartao p-5 shadow-sm"
+        className="flex flex-col gap-3 rounded-2xl bg-cartao p-5"
       >
         {cabecaCard(a, a.codigo || a.nome, sub)}
         <div>
@@ -635,14 +637,16 @@ const Investments = ({ session }) => {
       <div className="flex flex-col gap-8">
         <section
           data-tour="patrimonio"
-          className="grid grid-cols-1 items-center gap-6 rounded-2xl bg-cartao p-5 shadow-sm md:p-6 lg:grid-cols-[1fr_2fr_1fr]"
+          className="grid grid-cols-1 items-center gap-6 lg:grid-cols-[1fr_2fr_1fr]"
         >
           <div>
-            <p className="text-xs text-muda">Patrimônio investido</p>
-            <p className="text-3xl font-semibold tabular-nums">
+            <p className="text-sm text-muda">Patrimônio investido</p>
+            <p className="text-4xl font-semibold tracking-tight tabular-nums">
               {brl(r.patrimonio)}
             </p>
-            <p className="mt-1 text-xs text-muda">Aportado {brl(r.aportado)}</p>
+            <p className="mt-1 text-sm text-muda">
+              Aportado: {brl(r.aportado)}
+            </p>
           </div>
           <div>
             {r.porClasse.length > 0 ? (
@@ -669,9 +673,9 @@ const Investments = ({ session }) => {
                 ))}
               </Aviso>
             ) : (
-              <div className="h-3 rounded-full bg-nevoa" />
+              <div className="h-3 rounded-full bg-ardosia/15" />
             )}
-            <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-xs">
+            <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm">
               {r.porClasse.map((c) => (
                 <span key={c.classe}>
                   <i
@@ -684,11 +688,11 @@ const Investments = ({ session }) => {
             </div>
           </div>
           <div className="lg:text-right">
-            <p className="text-xs text-muda">Rendimento total</p>
+            <p className="text-sm text-muda">Rendimento total</p>
             <p className="text-2xl font-semibold">
               <ComSinal v={r.rendimento} />
             </p>
-            <p className="text-xs text-muda">
+            <p className="text-sm text-muda">
               Em {nomeMes(hoje)}: <ComSinal v={r.mes.total} />
               {r.mes.proventos > 0 && ` (proventos ${brl(r.mes.proventos)})`}
             </p>
@@ -696,7 +700,7 @@ const Investments = ({ session }) => {
         </section>
 
         {vazio && (
-          <p className="rounded-2xl bg-cartao p-6 text-sm text-muda shadow-sm">
+          <p className="rounded-2xl border border-dashed border-borda p-6 text-sm text-muda">
             Nenhuma aplicação ainda. Comece cadastrando a sua (ex.: CDB
             Santander) em “Nova aplicação”, depois registre os aportes.
           </p>
@@ -706,8 +710,8 @@ const Investments = ({ session }) => {
           <section>
             <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
               <h2 className="text-xl">Renda fixa e fundos</h2>
-              <span className="text-xs text-muda">
-                você aporta e atualiza o saldo
+              <span className="text-sm text-muda">
+                Você aporta e atualiza o saldo
               </span>
             </div>
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
@@ -720,8 +724,8 @@ const Investments = ({ session }) => {
           <section>
             <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
               <h2 className="text-xl">Renda variável</h2>
-              <span className="text-xs text-muda">
-                cotas · o preço muda todo dia
+              <span className="text-sm text-muda">
+                Em cotas: o preço muda todo dia
               </span>
             </div>
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
@@ -731,7 +735,7 @@ const Investments = ({ session }) => {
         )}
 
         {inv.desativadas.length > 0 && (
-          <details className="rounded-2xl bg-cartao p-5 text-sm shadow-sm">
+          <details className="border-t border-borda/40 pt-4 text-sm">
             <summary className="cursor-pointer text-muda">
               Aplicações desativadas ({inv.desativadas.length})
             </summary>
@@ -768,11 +772,7 @@ const Investments = ({ session }) => {
 
   return (
     <div className="mx-auto flex w-full max-w-screen-2xl flex-col gap-6 p-4 md:p-6 lg:p-8 2xl:p-12">
-      <Cabecalho
-        titulo="Metas e investimentos"
-        subtitulo="Suas metas e onde o dinheiro está aplicado."
-        session={session}
-      >
+      <Cabecalho titulo="Metas e investimentos" session={session}>
         {/* No celular o botão secundário fica só com o "+" para os dois
             caberem numa linha ao lado do avatar */}
         <div data-tour="botoes" className="flex gap-2">
@@ -802,7 +802,7 @@ const Investments = ({ session }) => {
 
       <div
         data-tour="abas"
-        className="flex w-fit gap-1 rounded-xl bg-cartao p-1 text-sm shadow-sm"
+        className="flex w-fit gap-1 rounded-xl bg-cartao p-1 text-sm"
       >
         {[
           ["metas", "Metas"],

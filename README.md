@@ -18,6 +18,10 @@ Quem esquecer a senha pode pedir a redefinição na tela de login. O sistema env
 
 Cada aba tem um tour guiado, que aparece sozinho na primeira vez que a pessoa a abre e destaca as principais partes da tela. O do Início também apresenta o menu, a troca de mês, o olho de ocultar valores, o ninho do Renato, a revisão da semana e o menu da conta. Os tours podem ser pulados a qualquer momento, e o da tela aberta pode ser revisto pelo menu, em Ver tutorial (no celular, em Mais › Ver tutorial). Cada um aparece sozinho só uma vez por pessoa, mesmo em outro aparelho.
 
+## Botões, confirmações e erros
+
+Os botões dizem o que fazem ("Criar cartão", "Salvar alterações", "Registrar aporte"), e cada ação termina com uma confirmação curta no canto da tela, com o mesmo verbo ("Cartão criado"). Quando algo dá errado, a mensagem diz o que aconteceu e o que fazer: sem internet, sessão encerrada, falta de permissão ou nome repetido (`src/utils/erros.js`). Um mês sem lançamentos indica onde registrar o primeiro.
+
 ## Ocultar valores
 
 O olho no alto de cada tela esconde todos os valores em reais do app, inclusive os números dos gráficos, até ser tocado de novo. A escolha fica guardada no aparelho. Continuam aparecendo os campos em que a pessoa digita um valor, o valor da parcela calculado enquanto ela digita, a configuração inicial e os arquivos do Exportar.
@@ -26,11 +30,13 @@ O olho no alto de cada tela esconde todos os valores em reais do app, inclusive 
 
 A aba Início tem como objetivo apresentar as principais informações ao usuário, como o saldo, o total de entradas e o total de saídas, comparando-os com o que foi orçado.
 
-A tela possui 3 cards principais. O primeiro traz o saldo total da conta-corrente e dos benefícios, se houver, e a sobra do mês. O segundo e o terceiro apresentam o total de entradas e o total de saídas do mês. O valor investido aparece à parte, abaixo das saídas, pois investir não é gastar.
+O alto da tela é um bloco marrom, o único que chama atenção na página. Ele abre com uma frase que diz quanto sobrou no mês (ou quanto saiu a mais do que entrou) e, embaixo, o que entrou, o que saiu, o que foi investido e o que está nas contas. O valor investido fica à parte, pois investir não é gastar. O resto da página fica direto no fundo, sem caixas: os gráficos, o ritmo de gastos e, no fim, o ninho e a revisão da semana.
+
+No mês atual, o mesmo bloco traz a previsão da sobra no fim do mês: as entradas esperadas, menos o que já saiu, menos os gastos fixos que ainda faltam. Para cada categoria de entrada e de gasto fixo, o esperado é o orçado ou, sem orçado, a mediana dos últimos 6 meses (mês sem lançamento conta como zero, para um 13º ou um IPVA não virar esperado todo mês). Até o valor real ser lançado, vale o esperado; se o real vier maior, vale o real. Os gastos variáveis não entram nesse número, que funciona como o teto do que ainda dá para gastar com eles; uma linha abaixo mostra a sobra se eles chegarem ao orçado. O botão "Como chegamos na previsão" abre a conta, com o que falta entrar e os fixos que faltam. A conta fica em `src/utils/previsao.js`.
 
 Nos totais do mês (Início, Transações e Orçamento), a compra no crédito conta no mês em que a fatura dela vence, que é quando o dinheiro sai da conta. Assim, as saídas de janeiro batem com a fatura que vence em janeiro, mesmo que parte das compras dela tenha sido feita em dezembro. O resto (débito, Pix, dinheiro, entradas) conta pela data. Se o cartão não tiver os dias de fechamento e vencimento cadastrados, a compra conta pela data. A regra fica em `src/utils/competencia.js`.
 
-Logo abaixo fica o ninho do Renato, o joão-de-barro. É a gamificação do app, que premia só o hábito de olhar as finanças, nunca valor ou gasto. Cada dia em que a pessoa abre o Início vira uma bolinha de barro no ninho, que passa por galho, base, paredes e ninho pronto a cada 40 bolinhas. A semana vai de domingo às 15h ao domingo seguinte às 15h (horário de Brasília) e conta quando a pessoa abre o Início em pelo menos 3 dias diferentes. Semanas contadas uma atrás da outra formam a sequência, e uma semana perdida não tira barro do ninho. O estado fica no cadastro do login, com no máximo uma gravação por dia. Os desenhos são provisórios. O jogo pode ser desligado em Configurações.
+No fim da página fica o ninho do Renato, o joão-de-barro. É a gamificação do app, que premia só o hábito de olhar as finanças, nunca valor ou gasto. Cada dia em que a pessoa abre o Início vira uma bolinha de barro no ninho, que passa por galho, base, paredes e ninho pronto a cada 40 bolinhas. A semana vai de domingo às 15h ao domingo seguinte às 15h (horário de Brasília) e conta quando a pessoa abre o Início em pelo menos 3 dias diferentes. Semanas contadas uma atrás da outra formam a sequência, e uma semana perdida não tira barro do ninho. O estado fica no cadastro do login, com no máximo uma gravação por dia. Os desenhos são provisórios. O jogo pode ser desligado em Configurações.
 
 Ao lado do ninho fica a revisão da semana. Ela fica pronta todo domingo às 15h e mostra a semana de domingo a sábado que acabou de fechar: quanto entrou, quanto saiu, quanto foi investido e a categoria cujo gasto mais se afastou da média das 4 semanas anteriores. Os gastos fixos, como o aluguel, ficam fora dessa comparação, porque caem uma vez por mês. Quem começou a usar o app há menos tempo compara com as semanas que já tem. A revisão aparece mesmo com o jogo desligado e segue o espaço escolhido (pessoal ou Família).
 
@@ -42,7 +48,7 @@ Além disso, é possível visualizar outros meses e adicionar novas transações
 
 A aba Transações tem as mesmas opções do Início: trocar o mês e adicionar novas transações.
 
-O objetivo dela é listar todos os lançamentos do mês selecionado. A tela traz 3 cards, com as entradas, as saídas e a sobra do mês.
+O objetivo dela é listar todos os lançamentos do mês selecionado. Logo abaixo do título ficam as entradas, as saídas e a sobra do mês, e a tabela fica numa folha de papel.
 
 As compras no crédito aparecem no mês em que a fatura vence, como no Início. Uma compra de um mês anterior que caiu na fatura deste mês vem com a etiqueta "fatura de" e o mês. Embaixo da tabela, um aviso mostra quantas compras no crédito feitas no mês ficaram para a fatura seguinte, com o total e um botão para ver esse mês.
 
@@ -51,6 +57,8 @@ Em seguida, há uma tabela com todos os lançamentos do mês. É possível busc�
 Ao selecionar um lançamento, é possível editá-lo, alterando a descrição, a data, o valor, o tipo, a categoria, a forma de pagamento e a carteira, ou excluí-lo.
 
 Também é possível selecionar vários lançamentos de uma vez para excluí-los ou mudar a categoria de todos. A troca de categoria só fica disponível quando a seleção tem apenas entradas ou apenas saídas.
+
+Quando a busca e os filtros não encontram nada, a tela traz um botão para limpar os filtros.
 
 ## Carteira
 
@@ -139,11 +147,7 @@ Ideias já discutidas e anotadas, mas ainda não implementadas. A ordem não é 
 
 ### Identidade visual e telas
 
-- **Identidade própria:** a paleta nova já está aplicada, no claro e no escuro (fundo amarelo, marrom, azul e celeste, em `src/theme/tailwind.css`). Faltam a marca, o logo e o favicon definitivos.
-- **Páginas menos repetitivas:** hoje várias páginas repetem fileiras de números.
-- **Um vermelho para cada coisa:** hoje o mesmo vermelho marca gasto e alerta.
-- **Hierarquia de texto mais clara:** hoje há muito texto pequeno.
-- **Tela de login:** mais própria do A Par, e com as duas metades uma embaixo da outra no celular, onde hoje fica apertada.
+- **Identidade própria:** a paleta está aplicada, no claro e no escuro (fundo amarelo, marrom, azul e celeste, em `src/theme/tailwind.css`). Caixa só para o que se mexe: tabelas, formulários e janelas ficam num "papel" tirado do próprio amarelo (#FDF2CC), sem sombra; o resto fica direto no fundo. Nos gráficos, os grupos de gasto são uma escala de marrons, e vermelho e âmbar ficam só para alerta. As telas de entrada (login, cadastro, pedir o link e criar a senha nova) abrem com o que o app faz e uma cascata em miniatura. Faltam a marca, o logo e o favicon definitivos.
 - **Outros modos em Configurações**, além da Família.
 
 ### Contas e acesso

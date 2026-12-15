@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { supabase } from "../services/connectionLogin";
 import Input from "../components/input";
 import Button from "../components/button";
+import TelaDeEntrada from "../components/TelaDeEntrada";
 import { mensagemErroPerfil } from "../utils/perfil";
 
 const ResetPassword = () => {
@@ -31,7 +32,10 @@ const ResetPassword = () => {
     setEnviando(false);
     if (error) {
       setErro(
-        mensagemErroPerfil(error, "Não foi possível enviar o link. Tente novamente."),
+        mensagemErroPerfil(
+          error,
+          "Não foi possível enviar o link. Tente de novo em alguns instantes.",
+        ),
       );
       return;
     }
@@ -45,35 +49,33 @@ const ResetPassword = () => {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center p-4">
-      <div className="relative min-h-[416px] w-full max-w-3xl overflow-hidden rounded-2xl bg-cartao shadow-lg">
-        <form
-          onSubmit={handleResetPassword}
-          className="flex flex-col gap-4 p-10"
+    <TelaDeEntrada>
+      <form onSubmit={handleResetPassword} className="flex flex-col gap-4">
+        <h1 className="text-[1.75rem] font-semibold">Redefinir senha</h1>
+        <p className="mb-2 text-sm text-muda">
+          Informe o e-mail da sua conta. Enviamos um link para você criar uma
+          senha nova.
+        </p>
+        <Input
+          label="E-mail"
+          type="email"
+          name="email"
+          value={formData.email}
+          onChange={handleChange}
+          required
+          erro={erro}
+        />
+        <Button type="submit" carregando={enviando}>
+          Enviar link
+        </Button>
+        <a
+          href="/"
+          className="mt-2 w-fit rounded text-sm font-semibold text-ardosia underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-celeste"
         >
-          <h1 className="text-center text-3xl">Redefinir senha</h1>
-          <p className="mb-3 text-center text-sm text-muda">
-            Informe o e-mail da sua conta. Enviamos um link para você criar uma
-            senha nova.
-          </p>
-          <Input
-            label="E-mail"
-            type="email"
-            name="email"
-            value={formData.email}
-            onChange={handleChange}
-            required
-            erro={erro}
-          />
-          <Button type="submit" carregando={enviando}>
-            Enviar link
-          </Button>
-          <a href="/" className="my-2 text-sm text-ardosia hover:underline">
-            Voltar para o login
-          </a>
-        </form>
-      </div>
-    </div>
+          Voltar para o login
+        </a>
+      </form>
+    </TelaDeEntrada>
   );
 };
 

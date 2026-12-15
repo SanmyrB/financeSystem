@@ -119,7 +119,7 @@ export default function SecaoFamilia({ embutida = false }) {
       className={
         embutida
           ? "flex flex-col gap-4"
-          : "flex flex-col gap-4 rounded-2xl bg-cartao p-4 shadow-sm md:p-6"
+          : "flex flex-col gap-4 rounded-2xl bg-cartao p-4 md:p-6"
       }
     >
       <div>
@@ -160,7 +160,7 @@ export default function SecaoFamilia({ embutida = false }) {
           <Button type="submit" carregando={ocupado === "criar"}>
             Criar a Família
           </Button>
-          <p className="text-xs text-muda">
+          <p className="text-sm text-muda">
             Vem com as categorias da casa e uma conta. Depois é só convidar
             quem mora com você.
           </p>
@@ -181,7 +181,7 @@ export default function SecaoFamilia({ embutida = false }) {
                 />
               </div>
               <Button type="submit" className="!w-auto" carregando={ocupado === "renomear"}>
-                Salvar
+                Salvar nome
               </Button>
               <button
                 type="button"
@@ -273,7 +273,7 @@ export default function SecaoFamilia({ embutida = false }) {
             </p>
           )}
 
-          <p className="text-xs text-muda">
+          <p className="text-sm text-muda">
             Na Família, todos veem os lançamentos, menos os de categorias
             privadas. Para ver ou lançar nela, escolha “Família” na barra
             lateral.

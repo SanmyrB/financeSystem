@@ -37,7 +37,7 @@ export default function FormCadastro() {
     setEnviando(false);
     setMensagem(
       error
-        ? mensagemErroPerfil(error, "Não foi possível criar a conta. Tente novamente.")
+        ? mensagemErroPerfil(error, "Não foi possível criar a conta. Tente de novo em alguns instantes.")
         : "Enviamos um link de confirmação para o seu e-mail.",
     );
   }
@@ -45,9 +45,9 @@ export default function FormCadastro() {
   return (
     <form
       onSubmit={handleSubmit}
-      className="flex h-full flex-col justify-center gap-2 px-10"
+      className="flex flex-col gap-2"
     >
-      <h1 className="mb-4 text-3xl">Criar conta</h1>
+      <h1 className="mb-4 text-[1.75rem] font-semibold">Criar conta</h1>
       <Input
         label="Nome completo"
         name="completeName"

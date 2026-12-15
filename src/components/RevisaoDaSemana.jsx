@@ -48,17 +48,17 @@ export default function RevisaoDaSemana({ desde, versao, className = "" }) {
     <section
       data-tour="revisao"
       aria-labelledby="titulo-revisao"
-      className={`flex min-w-0 flex-col gap-4 rounded-2xl bg-cartao p-4 shadow-sm sm:p-6 ${className}`}
+      className={`flex min-w-0 flex-col gap-4 ${className}`}
     >
       <div>
         <h2
           id="titulo-revisao"
-          className="flex items-center gap-2 text-sm font-semibold text-grafite"
+          className="flex items-center gap-2 text-base font-semibold"
         >
           <CalendarCheck size={16} className="text-ardosia" aria-hidden />
           Revisão da semana
         </h2>
-        <p className="text-xs text-muda">
+        <p className="text-sm text-muda">
           De {rotuloDaSemana(periodo)}. A próxima fica pronta no domingo, às
           15h.
         </p>
@@ -67,36 +67,38 @@ export default function RevisaoDaSemana({ desde, versao, className = "" }) {
       {!r ? (
         <Esqueleto className="block h-24 w-full rounded-xl" />
       ) : r.quantidade === 0 ? (
-        <p className="rounded-xl bg-superficie px-4 py-6 text-center text-sm text-muda">
+        <p className="text-sm text-muda">
           Nenhum lançamento nessa semana.
         </p>
       ) : (
         <>
           <dl className="flex flex-wrap gap-x-8 gap-y-2">
             <div>
-              <dt className="text-xs text-muda">Entrou</dt>
-              <dd className="text-lg font-semibold text-grafite">
+              <dt className="text-sm text-muda">Entrou</dt>
+              <dd className="text-base font-semibold tabular-nums text-grafite">
                 {brl(r.entradas)}
               </dd>
             </div>
             <div>
-              <dt className="text-xs text-muda">Saiu</dt>
-              <dd className="text-lg font-semibold text-grafite">
+              <dt className="text-sm text-muda">Saiu</dt>
+              <dd className="text-base font-semibold tabular-nums text-grafite">
                 {brl(r.saidas)}
               </dd>
             </div>
             {r.investiu > 0 && (
               <div>
-                <dt className="text-xs text-muda">Investiu</dt>
-                <dd className="text-lg font-semibold text-grafite">
+                <dt className="text-sm text-muda">Investiu</dt>
+                <dd className="text-base font-semibold tabular-nums text-grafite">
                   {brl(r.investiu)}
                 </dd>
               </div>
             )}
           </dl>
 
-          <div className="rounded-xl bg-superficie px-4 py-3">
-            <h3 className="text-xs text-muda">A categoria que mais mudou</h3>
+          <div className="flex flex-col gap-0.5">
+            <h3 className="font-sans text-sm font-normal text-muda">
+              A categoria que mais mudou
+            </h3>
             {r.categoria ? (
               <p className="text-sm text-grafite">
                 <strong className="font-semibold">{r.categoria.nome}</strong>:{" "}

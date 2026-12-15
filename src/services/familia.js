@@ -1,6 +1,7 @@
 import { supabase } from "./connectionLogin";
 import { espacoAtivo, espacoIndividual, escolherEspaco } from "./espacoAtivo";
 import { gravacao, TUDO } from "./cache";
+import { mensagemDoErro } from "../utils/erros";
 
 // ---------------------------------------------------------------------
 // Espaço "Família": criar, convidar por link, aceitar e sair.
@@ -21,9 +22,7 @@ export function mensagemFamilia(err) {
   console.error("Família:", err?.code, err?.message, err?.details ?? "", err?.hint ?? "");
   if (semSql(err))
     return "A Família ainda não está disponível. Falta rodar o SQL supabase/familia.sql.";
-  if (err?.code === "P0001" && err.message) return err.message;
-  if (err?.code) return `Não foi possível concluir (erro ${err.code} do banco).`;
-  return "Não foi possível concluir. Tente de novo em instantes.";
+  return mensagemDoErro(err, "concluir");
 }
 
 // { id, nome, membros: [{ id, nome, papel, eu }] } ou null se não houver

@@ -22,11 +22,16 @@
    antigos dos tokens ficaram (ardosia = cor principal, celeste = destaque,
    latte = neutro dos botões secundários e etiquetas), para não mexer em
    todas as telas.
-   Contraste medido (WCAG, mínimo 4,5:1 para texto pequeno): os cartões
-   são creme (#FFF8DC), e não amarelos, porque no amarelo o azul fica em
-   4,1:1. Verde, vermelho e âmbar são mais escuros que os do Tailwind, que
-   no amarelo ficavam abaixo de 3:1. O celeste não serve para texto nem
-   ícone sobre o amarelo (1,7:1): só como fundo, com texto marrom em cima.
+   Contraste medido (WCAG, mínimo 4,5:1 para texto pequeno e 3:1 para
+   barras e linhas de gráfico). Caixa só para o que se mexe (tabelas,
+   formulários, janelas): elas são de "papel" (#FDF2CC, tirado do próprio
+   amarelo), onde o azul fica em 4,7:1. O resto fica direto no amarelo,
+   onde o azul fica em 4,1:1: no amarelo, azul só em linha de gráfico,
+   nunca em texto. Verde, vermelho e âmbar passam de 5:1 no amarelo. O
+   celeste não serve para texto nem ícone sobre o amarelo (1,7:1): só como
+   fundo, com texto marrom em cima, e no anel de foco.
+   Gráficos: os grupos de gasto são uma escala de marrons (no escuro, de
+   areia); vermelho e âmbar ficam só para alerta.
    O escuro inverte: fundo marrom e texto amarelo. */
 @layer base {
   :root {
@@ -36,27 +41,29 @@
     --cor-nevoa: 251 227 142; /* #FBE38E: fundo da página */
     --cor-ardosia: 58 35 24; /* #3A2318: cor principal (botões, títulos) */
     --cor-ardosia-forte: 92 58 38; /* #5C3A26: hover do botão principal */
-    --cor-secundaria: 36 91 255; /* #245BFF: 4,9:1 no creme */
+    --cor-secundaria: 36 91 255; /* #245BFF: 4,7:1 no papel */
     --cor-latte: 240 210 124; /* #F0D27C: botão secundário, etiquetas */
     --cor-latte-forte: 230 194 94; /* #E6C25E: hover do botão secundário */
     --cor-salvia: 207 227 181; /* #CFE3B5 */
-    --cor-cartao: 255 248 220; /* #FFF8DC: cartões (creme) */
+    --cor-cartao: 253 242 204; /* #FDF2CC: papel (tabelas e formulários) */
     --cor-superficie: 252 239 196; /* #FCEFC4 */
     --cor-borda: 176 141 69; /* #B08D45 */
-    --cor-muda: 110 80 64; /* #6E5040: 6,8:1 no creme, 5,7:1 no amarelo */
-    --cor-erro: 143 58 51; /* #8F3A33: 7,0:1 no creme */
+    --cor-muda: 110 80 64; /* #6E5040: 6,5:1 no papel, 5,7:1 no amarelo */
+    --cor-erro: 143 58 51; /* #8F3A33: 5,8:1 no amarelo */
     --cor-erro-fundo: 249 221 208; /* #F9DDD0 */
-    --cor-entrada: 22 101 52; /* #166534: 6,7:1 no creme */
-    --cor-saida: 185 28 28; /* #B91C1C: 6,1:1 no creme */
-    --cor-alerta: 154 91 5; /* #9A5B05: 5,1:1 no creme */
+    --cor-entrada: 22 101 52; /* #166534: 5,6:1 no amarelo */
+    --cor-saida: 185 28 28; /* #B91C1C: 5,1:1 no amarelo */
+    --cor-alerta: 133 80 4; /* #855004: 5,2:1 no amarelo */
 
     /* Gráficos (usadas no código como rgb(var(--cor-...))) */
     --cor-grafico-linha: 36 91 255; /* #245BFF */
-    --cor-grafico-apoio: 184 150 76; /* #B8964C: linha do mês típico */
-    --cor-grafico-eixo: 122 90 72; /* #7A5A48: 5,8:1 no creme */
-    --cor-grafico-total: 58 35 24; /* #3A2318 */
-    --cor-grafico-gasto: 200 85 61; /* #C8553D */
-    --cor-grafico-alerta: 217 119 6; /* #D97706 */
+    --cor-grafico-apoio: 138 106 68; /* #8A6A44: mês típico, 3,9:1 no amarelo */
+    --cor-grafico-eixo: 122 90 72; /* #7A5A48: 4,9:1 no amarelo */
+    --cor-grafico-total: 58 35 24; /* #3A2318: entradas e sobra */
+    --cor-grafico-fixo: 92 58 38; /* #5C3A26: 7,9:1 no amarelo */
+    --cor-grafico-essencial: 122 78 51; /* #7A4E33: 5,6:1 no amarelo */
+    --cor-grafico-superfluo: 154 106 72; /* #9A6A48: 3,6:1 no amarelo */
+    --cor-grafico-alerta: 180 83 9; /* #B45309: 3,9:1 no amarelo */
     --cor-grafico-estouro: 127 29 29; /* #7F1D1D */
     --cor-classe-etf: 168 146 118; /* #A89276 */
   }
@@ -83,10 +90,12 @@
     --cor-alerta: 245 176 65; /* #F5B041 */
 
     --cor-grafico-linha: 138 165 255; /* #8AA5FF */
-    --cor-grafico-apoio: 138 112 86; /* #8A7056 */
+    --cor-grafico-apoio: 160 133 96; /* #A08560: 5,1:1 no fundo */
     --cor-grafico-eixo: 184 162 122; /* #B8A27A */
-    --cor-grafico-total: 201 180 138; /* #C9B48A */
-    --cor-grafico-gasto: 224 122 114; /* #E07A72 */
+    --cor-grafico-total: 243 227 179; /* #F3E3B3 */
+    --cor-grafico-fixo: 217 188 133; /* #D9BC85: 9,8:1 no fundo */
+    --cor-grafico-essencial: 184 150 95; /* #B8965F: 6,5:1 */
+    --cor-grafico-superfluo: 163 130 90; /* #A3825A: 5,0:1 */
     --cor-grafico-alerta: 245 176 65; /* #F5B041 */
     --cor-grafico-estouro: 255 82 82; /* #FF5252 */
     --cor-classe-etf: 138 117 96; /* #8A7560 */
@@ -94,6 +103,12 @@
 
   body {
     @apply bg-nevoa font-sans text-grafite antialiased;
+    accent-color: rgb(var(--cor-ardosia));
+    caret-color: rgb(var(--cor-ardosia));
+  }
+  ::selection {
+    background-color: rgb(var(--cor-celeste) / 0.45);
+    color: rgb(var(--cor-grafite));
   }
   h1,
   h2,
