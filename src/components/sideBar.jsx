@@ -21,17 +21,32 @@ import {
 // Os quatro primeiros também ficam na barra de abas do celular (BarraDeAbas)
 const menuPrincipal = [
   { to: "inicio", pagina: "dashboard", label: "Início", icon: House },
-  { to: "transações", pagina: "transactions", label: "Transações", icon: DiagramSankey },
+  {
+    to: "transações",
+    pagina: "transactions",
+    label: "Transações",
+    icon: DiagramSankey,
+  },
   { to: "carteira", pagina: "wallet", label: "Carteira", icon: Wallet },
   { to: "orçamento", pagina: "budget", label: "Orçamento", icon: HandCoins },
-  { to: "investimentos", pagina: "investments", label: "Metas e investimentos", icon: Landmark },
+  {
+    to: "investimentos",
+    pagina: "investments",
+    label: "Metas e investimentos",
+    icon: Landmark,
+  },
 ];
 const abasDoCelular = menuPrincipal.slice(0, 4);
 
 // Ajuda saiu do menu (não há página ainda); no lugar dela, "Ver tutorial"
 // abre o tutorial da página aberta
 const menuOutros = [
-  { to: "configuracoes", pagina: "settings", label: "Configurações", icon: Settings },
+  {
+    to: "configuracoes",
+    pagina: "settings",
+    label: "Configurações",
+    icon: Settings,
+  },
 ];
 
 function Item({ to, pagina, label, icon: Icon, onNavegar }) {
@@ -171,11 +186,19 @@ export default function Sidebar({ espacos }) {
           <p className="mt-4 flex flex-wrap gap-x-2 px-2 text-xs text-muda">
             <span>© A Par 2026</span>
             <span aria-hidden="true">·</span>
-            <NavLink to="/privacidade" onClick={onFechar} className="hover:text-ardosia hover:underline">
+            <NavLink
+              to="/privacidade"
+              onClick={onFechar}
+              className="hover:text-ardosia hover:underline"
+            >
               Privacidade
             </NavLink>
             <span aria-hidden="true">·</span>
-            <NavLink to="/termos" onClick={onFechar} className="hover:text-ardosia hover:underline">
+            <NavLink
+              to="/termos"
+              onClick={onFechar}
+              className="hover:text-ardosia hover:underline"
+            >
               Termos
             </NavLink>
           </p>
