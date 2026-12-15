@@ -485,6 +485,18 @@ export default function DashboardPage({ session }) {
         mostrar={mostrar}
       />
 
+      {/* Faixa de baixo, com menos peso: o hábito e a semana. Abrir o Início
+          é a olhada do dia (gamificação, utils/ninho.js); o jogo pode ser
+          desligado em Configurações */}
+      <div className="grid grid-cols-1 gap-12 lg:grid-cols-2 lg:gap-16">
+        {jogo && <NinhoDoRenato session={session} />}
+        <RevisaoDaSemana
+          desde={limites.min}
+          versao={versao}
+          className={jogo ? "" : "lg:col-span-2"}
+        />
+      </div>
+
       <div
         data-tour="graficos"
         className="grid grid-cols-1 gap-12 lg:grid-cols-2 lg:gap-16"
@@ -643,18 +655,6 @@ export default function DashboardPage({ session }) {
           </Suspense>
         )}
       </Secao>
-
-      {/* Faixa de baixo, com menos peso: o hábito e a semana. Abrir o Início
-          é a olhada do dia (gamificação, utils/ninho.js); o jogo pode ser
-          desligado em Configurações */}
-      <div className="grid grid-cols-1 gap-12 lg:grid-cols-2 lg:gap-16">
-        {jogo && <NinhoDoRenato session={session} />}
-        <RevisaoDaSemana
-          desde={limites.min}
-          versao={versao}
-          className={jogo ? "" : "lg:col-span-2"}
-        />
-      </div>
 
       <TutorialDaPagina
         nome="dashboard"
