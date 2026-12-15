@@ -5,6 +5,7 @@ import Seletor from "./Seletor";
 import { atualizarMeta, criarMeta } from "../services/investimentos";
 import { mensagemDeErro, paraNumero } from "../utils/investimentos";
 import useMoeda from "../hooks/useMoeda";
+import { avisar } from "../utils/avisos";
 
 const MESES = [
   "Janeiro",
@@ -127,6 +128,7 @@ export default function ModalMeta({
     try {
       if (editando) await atualizarMeta(meta.id, campos);
       else await criarMeta(campos);
+      avisar(editando ? "Alterações salvas" : "Meta criada");
       onSalvo?.();
       onFechar();
     } catch (err) {
@@ -140,6 +142,7 @@ export default function ModalMeta({
     setSalvando(true);
     try {
       await atualizarMeta(meta.id, { ativa: false });
+      avisar("Meta encerrada");
       onSalvo?.();
       onFechar();
     } catch (err) {
@@ -222,7 +225,7 @@ export default function ModalMeta({
                 </button>
               </div>
               {!podeReserva && (
-                <span className="text-xs text-muda">
+                <span className="text-sm text-muda">
                   Você já tem uma reserva de emergência ativa. Para criar outra,
                   encerre a atual.
                 </span>
@@ -306,7 +309,7 @@ export default function ModalMeta({
                     Ainda não há mês fechado com gastos para calcular o alvo.
                   </span>
                 )}
-                <p className="mt-1 text-xs text-muda">
+                <p className="mt-1 text-sm text-muda">
                   Inclui o que foi pago com VA/VR/VT. O alvo se recalcula todo
                   mês, com a média dos últimos 6 meses fechados.
                 </p>
@@ -370,7 +373,7 @@ export default function ModalMeta({
                 ))}
               </Seletor>
             </div>
-            <span className="text-xs text-muda">
+            <span className="text-sm text-muda">
               Com prazo, a meta sugere quanto aportar por mês e entra no orçado
               de Investimentos.
             </span>
@@ -416,7 +419,7 @@ export default function ModalMeta({
               Cancelar
             </Button>
             <Button type="submit" carregando={salvando}>
-              Salvar
+              {editando ? "Salvar alterações" : "Criar meta"}
             </Button>
           </div>
         </form>

@@ -3,6 +3,7 @@ import { supabase } from "../services/connectionLogin";
 import { dadosDoAceite } from "../utils/legal";
 import Button from "./button";
 import CaixaAceite from "./CaixaAceite";
+import { mensagemDoErro } from "../utils/erros";
 
 // Tela para quem já tinha conta (ou quando os textos mudam de versão): o
 // app só abre depois do aceite. Ao aceitar, o Supabase devolve a sessão
@@ -20,7 +21,7 @@ export default function AceiteTermos() {
     setEnviando(false);
     if (error) {
       console.error(error);
-      setErro("Não foi possível salvar. Tente de novo.");
+      setErro(mensagemDoErro(error));
     }
   }
 

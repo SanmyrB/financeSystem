@@ -10,6 +10,8 @@ import { buscarCarteiras, buscarCartoes } from "../services/searchCards";
 import { paraNumero as lerValor } from "../utils/numero";
 // Sem o olho de ocultar: o valor da parcela vem do que a pessoa digitou
 import { brl } from "../utils/moeda";
+import { mensagemDoErro } from "../utils/erros";
+import { avisar } from "../utils/avisos";
 
 const CAMPO =
   "h-11 w-full appearance-auto rounded-lg border border-borda bg-superficie px-3.5 text-grafite focus:outline-none focus:ring-4 focus:ring-celeste/60";
@@ -127,11 +129,12 @@ export default function ModalTransacao({ aberto, onFechar, onSalvo }) {
       } else {
         await criarLancamento({ ...base, valor: valorNum });
       }
+      avisar("Transação salva");
       onSalvo?.();
       onFechar();
     } catch (err) {
       console.error(err);
-      setErro("Não foi possível salvar. Tente novamente.");
+      setErro(mensagemDoErro(err));
     } finally {
       setSalvando(false);
     }
@@ -334,7 +337,7 @@ export default function ModalTransacao({ aberto, onFechar, onSalvo }) {
               Cancelar
             </Button>
             <Button type="submit" carregando={salvando}>
-              Salvar
+              Salvar transação
             </Button>
           </div>
         </form>

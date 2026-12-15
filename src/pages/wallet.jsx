@@ -24,6 +24,7 @@ import {
 import { saldosDasCarteiras } from "../utils/carteira";
 import { paraNumero } from "../utils/numero";
 import useMoeda from "../hooks/useMoeda";
+import { mensagemDoErro } from "../utils/erros";
 
 const dataCurta = (iso) =>
   new Date(iso + "T12:00").toLocaleDateString("pt-BR", {
@@ -65,14 +66,16 @@ function Prazo({ dias }) {
   if (dias < 0)
     return (
       <span className="text-xs font-semibold text-erro">
-        venceu há {-dias} dia(s)
+        venceu há {-dias} {dias === -1 ? "dia" : "dias"}
       </span>
     );
   if (dias === 0)
     return <span className="text-xs font-semibold text-erro">vence hoje</span>;
   if (dias <= 5)
     return (
-      <span className="text-xs font-semibold text-erro">em {dias} dia(s)</span>
+      <span className="text-xs font-semibold text-erro">
+        em {dias} {dias === 1 ? "dia" : "dias"}
+      </span>
     );
   return <span className="text-xs text-muda">em {dias} dias</span>;
 }
@@ -140,9 +143,9 @@ function PagarFatura({ fatura, cartao, carteiras, onFechar, onPago }) {
     } catch (falha) {
       console.error(falha);
       setErro(
-        falha?.code === "23505"
-          ? "Essa fatura já está marcada como paga."
-          : "Não foi possível registrar o pagamento.",
+        mensagemDoErro(falha, "registrar o pagamento", {
+          23505: "Essa fatura já está marcada como paga.",
+        }),
       );
     } finally {
       setSalvando(false);
@@ -173,8 +176,9 @@ function PagarFatura({ fatura, cartao, carteiras, onFechar, onPago }) {
         </div>
 
         <p className="mb-4 text-sm text-muda">
-          {fatura.cartao} · vence {dataBR(fatura.vencimento)} · {fatura.compras}{" "}
-          lançamento(s)
+          {fatura.cartao}, vence em {dataBR(fatura.vencimento)}.{" "}
+          {fatura.compras}{" "}
+          {fatura.compras === 1 ? "lançamento" : "lançamentos"}.
         </p>
 
         <form onSubmit={confirmar} className="flex flex-col gap-4">
@@ -229,7 +233,7 @@ function PagarFatura({ fatura, cartao, carteiras, onFechar, onPago }) {
               </select>
             </label>
           ) : (
-            <p className="-mt-2 text-xs text-muda">
+            <p className="-mt-2 text-sm text-muda">
               Só marca como paga. Use para faturas que você pagou antes de
               registrar no app.
             </p>
@@ -252,7 +256,7 @@ function PagarFatura({ fatura, cartao, carteiras, onFechar, onPago }) {
 }
 
 const CARD_SALDO =
-  "min-w-0 flex-1 basis-full rounded-2xl p-5 shadow-sm sm:basis-[calc(50%-0.5rem)] lg:basis-[calc(20%-0.8rem)]";
+  "min-w-0 flex-1 basis-full rounded-2xl p-5 sm:basis-[calc(50%-0.5rem)] lg:basis-[calc(20%-0.8rem)]";
 
 // Leituras da página, já no cache (services/cache.js), ou null se falta algo
 function carteiraDoCache() {
@@ -368,7 +372,7 @@ const Wallet = ({ session }) => {
       setVersao((v) => v + 1);
     } catch (e) {
       console.error(e);
-      setErroDesfazer("Não foi possível desfazer. Tente novamente.");
+      setErroDesfazer(mensagemDoErro(e, "desfazer o pagamento"));
     }
   }
 
@@ -382,7 +386,6 @@ const Wallet = ({ session }) => {
     <div className="mx-auto flex w-full max-w-screen-2xl flex-col gap-6 p-4 md:p-6 lg:p-8 2xl:p-12">
       <Cabecalho
         titulo="Carteira"
-        subtitulo="Seus cartões, limites e carteiras."
         session={session}
         rotuloAcao="Novo cartão"
         Modal={ModalCartao}
@@ -394,7 +397,7 @@ const Wallet = ({ session }) => {
       {!carregando && !erro && cartoes.length === 0 && (
         <p
           data-tour="cartoes"
-          className="rounded-2xl bg-cartao p-6 text-sm text-muda shadow-sm"
+          className="rounded-2xl border border-dashed border-borda p-6 text-sm text-muda"
         >
           Você ainda não tem cartões cadastrados.
         </p>
@@ -402,8 +405,8 @@ const Wallet = ({ session }) => {
 
       {cartao && (
         <div data-tour="cartoes" className="grid gap-6 lg:grid-cols-[3fr_2fr]">
-          <section className="rounded-2xl bg-cartao p-6 shadow-sm">
-            <h2 className="mb-5 text-base font-semibold">Meus cartões</h2>
+          <section className="min-w-0">
+            <h2 className="mb-5 text-xl font-semibold">Meus cartões</h2>
             <CarrosselCartoes
               cartoes={cartoes}
               selecionado={indice}
@@ -412,9 +415,9 @@ const Wallet = ({ session }) => {
             />
           </section>
 
-          <section className="flex flex-col rounded-2xl bg-cartao p-6 shadow-sm">
-            <h2 className="text-center text-base font-semibold">
-              Limite disponível ·{" "}
+          <section className="flex flex-col">
+            <h2 className="text-center text-xl font-semibold">
+              Limite disponível no{" "}
               <span className="text-muda">{cartao.nome}</span>
             </h2>
 
@@ -433,7 +436,7 @@ const Wallet = ({ session }) => {
             {!semLimite && (
               <div className="mt-5">
                 <div
-                  className="h-3 overflow-hidden rounded-full bg-nevoa"
+                  className="h-3 overflow-hidden rounded-full bg-ardosia/15"
                   role="progressbar"
                   aria-valuenow={Math.round(resumo.percentual)}
                   aria-valuemin={0}
@@ -452,26 +455,27 @@ const Wallet = ({ session }) => {
               </div>
             )}
 
-            <div className="mt-5 grid grid-cols-2 gap-3 rounded-xl bg-nevoa p-3">
-              <div className="rounded-lg bg-cartao p-3">
-                <p className="text-xs text-muda">
-                  Próxima fatura
-                  {resumo.proximaFatura &&
-                    ` · vence ${dataCurta(resumo.proximaFatura.vencimento)}`}
-                </p>
-                <p className="mt-1 font-semibold tabular-nums">
+            <dl className="mt-6 grid grid-cols-2 gap-6 border-t border-borda/40 pt-5">
+              <div>
+                <dt className="text-sm text-muda">Próxima fatura</dt>
+                <dd className="mt-1 text-xl font-semibold tabular-nums">
                   {brl(resumo.proximaFatura?.valor ?? 0)}
-                </p>
+                </dd>
+                {resumo.proximaFatura && (
+                  <dd className="text-sm text-muda">
+                    Vence {dataCurta(resumo.proximaFatura.vencimento)}
+                  </dd>
+                )}
               </div>
-              <div className="rounded-lg bg-cartao p-3">
-                <p className="text-xs text-muda">
+              <div>
+                <dt className="text-sm text-muda">
                   Parcelas das faturas seguintes
-                </p>
-                <p className="mt-1 font-semibold tabular-nums">
+                </dt>
+                <dd className="mt-1 text-xl font-semibold tabular-nums">
                   {brl(resumo.futuras)}
-                </p>
+                </dd>
               </div>
-            </div>
+            </dl>
           </section>
         </div>
       )}
@@ -480,11 +484,11 @@ const Wallet = ({ session }) => {
         <div data-tour="carteiras" className="flex flex-col gap-6">
         {!erro && (
           <div className="flex items-center justify-between gap-3">
-            <h2 className="text-base font-semibold">Minhas carteiras</h2>
+            <h2 className="text-xl font-semibold">Minhas carteiras</h2>
             <button
               type="button"
               onClick={() => abrirCarteira(null)}
-              className="flex h-9 items-center gap-1.5 rounded-lg bg-cartao px-3 text-sm font-medium text-ardosia shadow-sm transition hover:bg-nevoa"
+              className="flex h-9 items-center gap-1.5 rounded-lg border border-borda/60 px-3 text-sm font-medium text-ardosia transition hover:bg-cartao"
             >
               <Plus size={16} />
               Nova carteira
@@ -492,22 +496,19 @@ const Wallet = ({ session }) => {
           </div>
         )}
         {!erro && saldos.carteiras.length === 0 && (
-          <p className="rounded-2xl bg-cartao p-6 text-sm text-muda shadow-sm">
+          <p className="rounded-2xl border border-dashed border-borda p-6 text-sm text-muda">
             Você ainda não tem carteiras cadastradas.
           </p>
         )}
         {saldos.carteiras.length > 0 && (
           <div className="-mt-2 flex flex-wrap gap-4">
-            <section
-              className={`${CARD_SALDO} bg-ardosia text-cartao dark:bg-celeste dark:text-grafite`}
-            >
-              <p className="text-sm text-cartao/80 dark:text-grafite/80">
-                Total disponível
-              </p>
-              <p className="mt-1 text-2xl font-bold tabular-nums">
+            {/* O total fica sem caixa: as caixas são das carteiras, que abrem */}
+            <section className={`${CARD_SALDO} !pl-0`}>
+              <p className="text-sm text-muda">Total disponível</p>
+              <p className="mt-1 text-2xl font-bold tabular-nums text-ardosia">
                 {brl(saldos.total)}
               </p>
-              <p className="mt-2 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-cartao/80 dark:text-grafite/80">
+              <p className="mt-2 flex flex-wrap gap-x-3 gap-y-0.5 text-sm text-muda">
                 {saldos.grupos.map((g) => (
                   <span key={g.chave}>
                     {g.rotulo}: {brl(g.valor)}
@@ -554,10 +555,10 @@ const Wallet = ({ session }) => {
       {cartao && (
         <section
           data-tour="faturas"
-          className="rounded-2xl bg-cartao p-6 shadow-sm"
+          className="rounded-2xl bg-cartao p-6"
         >
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-base font-semibold">Próximas faturas</h2>
+            <h2 className="text-xl font-semibold">Próximas faturas</h2>
             <select
               aria-label="Filtrar faturas por cartão"
               value={filtroCartao}
@@ -641,7 +642,8 @@ const Wallet = ({ session }) => {
                             {brl(f.valor)}
                           </span>
                           <span className="block text-xs text-muda">
-                            {f.compras} lançamento(s)
+                            {f.compras}{" "}
+                            {f.compras === 1 ? "lançamento" : "lançamentos"}
                           </span>
                         </td>
                         <td className="py-3 pl-4 text-right">
@@ -818,7 +820,7 @@ const Wallet = ({ session }) => {
                 <p className="mt-2 text-sm text-erro">{erroDesfazer}</p>
               )}
               {verPagas && (
-                <p className="mt-2 text-xs text-muda">
+                <p className="mt-2 text-sm text-muda">
                   Desfazer apaga o pagamento: a fatura volta para a lista, o
                   valor volta para a carteira e o limite volta a ser usado.
                 </p>

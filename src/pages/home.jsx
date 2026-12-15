@@ -3,6 +3,7 @@ import { Outlet, useNavigate } from "react-router-dom";
 import { Users } from "lucide-react";
 import Aside from "../components/sideBar";
 import Carregando from "../components/Carregando";
+import Avisos from "../components/Avisos";
 import LembreteDoisFatores from "../components/LembreteDoisFatores";
 import useEspacos from "../hooks/useEspacos";
 import { lerConvitePendente } from "../services/familia";
@@ -59,6 +60,8 @@ const HomePage = ({ session }) => {
           <Outlet />
         </Suspense>
       </main>
+      {/* Confirmações curtas depois de salvar (components/Avisos.jsx) */}
+      <Avisos />
     </div>
   );
 };

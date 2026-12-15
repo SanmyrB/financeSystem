@@ -199,12 +199,12 @@ export default function NinhoDoRenato({ session }) {
     <section
       data-tour="ninho"
       aria-labelledby="titulo-ninho"
-      className="flex min-w-0 items-center gap-4 rounded-2xl bg-cartao p-4 shadow-sm sm:gap-6 sm:p-6"
+      className="flex min-w-0 items-center gap-4 sm:gap-6"
     >
       <Desenho etapa={etapa} descricao={frase} />
       <div className="flex min-w-0 flex-1 flex-col gap-2">
         <div>
-          <h2 id="titulo-ninho" className="text-sm font-semibold text-grafite">
+          <h2 id="titulo-ninho" className="text-base font-semibold">
             O ninho do Renato
           </h2>
           <p className="text-sm text-grafite">{frase}</p>
@@ -212,7 +212,7 @@ export default function NinhoDoRenato({ session }) {
 
         <div className="flex flex-col gap-1">
           <div
-            className="h-1.5 max-w-xs rounded-full bg-nevoa"
+            className="h-1.5 max-w-xs rounded-full bg-ardosia/15"
             role="progressbar"
             aria-label="Bolinhas de barro neste ninho"
             aria-valuemin={0}
@@ -227,7 +227,7 @@ export default function NinhoDoRenato({ session }) {
           <p className="text-xs text-muda">
             {bolinhas} de {BARRO_POR_NINHO} bolinhas de barro
             {prontos > 0 &&
-              ` · ${prontos} ${prontos === 1 ? "ninho pronto" : "ninhos prontos"}`}
+              `, ${prontos} ${prontos === 1 ? "ninho pronto" : "ninhos prontos"}`}
           </p>
         </div>
 
@@ -246,7 +246,7 @@ export default function NinhoDoRenato({ session }) {
           )}
         </div>
 
-        <p className="text-xs text-muda">
+        <p className="text-sm text-muda">
           Cada dia em que você abre o Início vira uma bolinha de barro. Com{" "}
           {DIAS_POR_SEMANA} dias diferentes até domingo, às 15h, a semana
           entra na sequência.

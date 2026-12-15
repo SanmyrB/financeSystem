@@ -89,7 +89,7 @@ export default function EscolhaTema({ compacto = false }) {
           );
         })}
       </div>
-      <p className="mt-3 text-xs text-muda">
+      <p className="mt-3 text-sm text-muda">
         A escolha fica guardada neste navegador. Em outro aparelho, escolha de
         novo.
       </p>

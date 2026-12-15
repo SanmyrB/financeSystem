@@ -7,6 +7,8 @@ import {
   cartoesPagosPelaCarteira,
   criarCarteira,
 } from "../services/searchCards";
+import { mensagemDoErro } from "../utils/erros";
+import { avisar } from "../utils/avisos";
 
 // Mesmo visual do ModalCartao
 const CAMPO =
@@ -95,14 +97,15 @@ export default function ModalCarteira({ aberto, onFechar, onSalvo, carteira }) {
       };
       if (editando) await atualizarCarteira(carteira.id, campos);
       else await criarCarteira(campos);
+      avisar(editando ? "Alterações salvas" : "Carteira criada");
       onSalvo?.();
       onFechar();
     } catch (err) {
       console.error(err);
       setErro(
-        err?.code === "23505"
-          ? "Já existe uma carteira com esse nome."
-          : "Não foi possível salvar. Tente novamente.",
+        mensagemDoErro(err, "salvar", {
+          23505: "Já existe uma carteira com esse nome.",
+        }),
       );
     } finally {
       setSalvando(false);
@@ -126,11 +129,12 @@ export default function ModalCarteira({ aberto, onFechar, onSalvo, carteira }) {
         return;
       }
       await atualizarCarteira(carteira.id, { ativa: false });
+      avisar("Carteira desativada");
       onSalvo?.();
       onFechar();
     } catch (err) {
       console.error(err);
-      setErro("Não foi possível desativar. Tente novamente.");
+      setErro(mensagemDoErro(err, "desativar"));
     } finally {
       setSalvando(false);
     }
@@ -242,7 +246,7 @@ export default function ModalCarteira({ aberto, onFechar, onSalvo, carteira }) {
               Cancelar
             </Button>
             <Button type="submit" carregando={salvando}>
-              Salvar
+              {editando ? "Salvar alterações" : "Criar carteira"}
             </Button>
           </div>
         </form>

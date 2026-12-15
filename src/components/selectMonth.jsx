@@ -23,7 +23,7 @@ export default function SeletorMes({ ano, mes, onChange, min, max }) {
     "rounded-full p-2 text-ardosia transition hover:bg-nevoa disabled:opacity-30 disabled:hover:bg-transparent";
 
   return (
-    <div className="flex items-center gap-1 rounded-xl bg-cartao px-2 py-1 shadow-sm">
+    <div className="flex items-center gap-1 rounded-xl bg-cartao px-2 py-1">
       <button
         type="button"
         onClick={() => mover(-1)}

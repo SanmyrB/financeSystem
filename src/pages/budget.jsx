@@ -177,7 +177,7 @@ function Indicador({
   const { brl } = useMoeda();
   return (
     <div
-      className={`rounded-2xl bg-cartao px-4 py-3 shadow-sm md:p-5 ${className}`}
+      className={`min-w-0 ${className}`}
     >
       <p className="text-sm text-muda">{titulo}</p>
       {esperando ? (
@@ -187,16 +187,16 @@ function Indicador({
         </div>
       ) : (
         <>
-          <p className="truncate font-semibold tabular-nums text-ardosia sm:mt-1 md:text-xl">
+          <p className="mt-0.5 truncate text-xl font-semibold tabular-nums text-ardosia">
             {brl(orcado)}
           </p>
-          <p className="mt-0.5 truncate text-xs text-muda">
+          <p className="mt-0.5 truncate text-sm text-muda">
             Realizado:{" "}
             <span className={`font-semibold tabular-nums ${corRealizado}`}>
               {brl(realizado)}
             </span>
           </p>
-          {nota && <p className="mt-0.5 text-xs text-muda">{nota}</p>}
+          {nota && <p className="mt-0.5 text-sm text-muda">{nota}</p>}
           {children}
         </>
       )}
@@ -726,9 +726,9 @@ const Budget = ({ session }) => {
       <section
         key={s.chave}
         data-tour={i === 0 ? "grupos" : undefined}
-        className={`rounded-2xl bg-cartao p-4 shadow-sm md:p-6 ${
-          aClassificar ? "ring-2 ring-latte" : ""
-        }`}
+        className={
+          aClassificar ? "-mx-2 rounded-xl bg-latte/40 px-2 py-3 md:-mx-3 md:px-3" : ""
+        }
       >
         <div className="mb-1 flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="text-lg font-semibold">
@@ -771,7 +771,6 @@ const Budget = ({ session }) => {
     <div className="mx-auto flex w-full max-w-screen-2xl flex-col gap-6 p-4 md:p-6 lg:p-8 2xl:p-12">
       <Cabecalho
         titulo="Orçamento"
-        subtitulo="Planeje o mês e acompanhe se está gastando na medida."
         session={session}
       >
         <SeletorMes
@@ -814,7 +813,7 @@ const Budget = ({ session }) => {
           Número principal = antes de investir; abaixo, depois dos aportes. */}
       <div
         data-tour="indicadores"
-        className="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-4"
+        className="grid grid-cols-2 gap-x-6 gap-y-6 lg:grid-cols-4"
       >
         <Indicador
           titulo="Entradas"
@@ -893,7 +892,7 @@ const Budget = ({ session }) => {
       </div>
 
       {resumo.semCategoria > 0 && (
-        <p className="-mt-3 text-xs text-muda">
+        <p className="-mt-3 text-sm text-muda">
           {brl(resumo.semCategoria)} em saídas sem categoria entram nas Saídas,
           mas em nenhum grupo. Dá para categorizar na página Transações.
         </p>
@@ -902,9 +901,9 @@ const Budget = ({ session }) => {
       {beneficios.lista.length > 0 && (
         <section
           data-tour="beneficios"
-          className="rounded-2xl bg-cartao p-4 shadow-sm md:p-6"
+          className="rounded-2xl bg-cartao p-4 md:p-6"
         >
-          <h2 className="mb-3 flex items-center gap-2 text-lg font-semibold">
+          <h2 className="mb-3 flex items-center gap-2 text-xl font-semibold">
             Benefícios
             <span
               title="Cada benefício só paga as categorias ligadas a ele. Se o orçado dessas categorias passar do crédito, a diferença sai da sobra livre."
@@ -942,7 +941,10 @@ const Budget = ({ session }) => {
         <div className="flex flex-wrap items-center gap-4 text-sm">
           {qtdPendentes > 0 && (
             <span className="rounded-full bg-latte px-3 py-1 font-medium text-grafite">
-              {qtdPendentes} categoria(s) a classificar
+              {qtdPendentes}{" "}
+              {qtdPendentes === 1
+                ? "categoria a classificar"
+                : "categorias a classificar"}
             </span>
           )}
           {temInativas && (
@@ -968,12 +970,15 @@ const Budget = ({ session }) => {
       ) : secoes.length === 0 ? (
         <p
           data-tour="grupos"
-          className="rounded-2xl bg-cartao p-6 text-sm text-muda shadow-sm"
+          className="rounded-2xl border border-dashed border-borda p-6 text-sm text-muda"
         >
           Nenhuma categoria ainda. Crie a primeira em "Categorias".
         </p>
       ) : (
-        <div className="flex flex-col gap-6">{secoes.map(secao)}</div>
+        // Uma folha só para todos os grupos: são o formulário do orçamento
+        <div className="flex flex-col gap-10 rounded-2xl bg-cartao p-4 md:p-6">
+          {secoes.map(secao)}
+        </div>
       )}
 
       <JanelaCategorias

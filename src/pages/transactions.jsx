@@ -57,6 +57,8 @@ import {
   gerarCSV,
   baixarArquivo,
 } from "../utils/transacoes";
+import { mensagemDoErro } from "../utils/erros";
+import { avisar } from "../utils/avisos";
 
 const CAMPO =
   "h-11 rounded-lg border border-borda bg-superficie px-3.5 text-sm text-grafite focus:outline-none focus:ring-4 focus:ring-celeste/60";
@@ -202,6 +204,7 @@ const Transactions = ({ session }) => {
     [dados.porData, periodo],
   );
   const mes = useMemo(() => totais(lista), [lista]);
+  const mesAberto = `${periodo.ano}-${String(periodo.mes).padStart(2, "0")}`;
   const temFiltro =
     filtros.busca ||
     filtros.tipo !== "todos" ||
@@ -259,12 +262,18 @@ const Transactions = ({ session }) => {
         await atualizarVariosLancamentos(ids, {
           categoria_id: Number(categoriaLote),
         });
+      const n = ids.length;
+      avisar(
+        acao === "excluir"
+          ? `${n} ${n === 1 ? "transação excluída" : "transações excluídas"}`
+          : `Categoria trocada em ${n} ${n === 1 ? "transação" : "transações"}`,
+      );
       limparSelecao();
       fechar();
       recarregar();
     } catch (err) {
       console.error(err);
-      setErroLote("Não foi possível concluir. Tente novamente.");
+      setErroLote(mensagemDoErro(err, "concluir"));
     } finally {
       setSalvando(false);
     }
@@ -286,7 +295,7 @@ const Transactions = ({ session }) => {
       <button
         type="button"
         onClick={() => setOrdem((o) => proximaOrdem(o, campo))}
-        className={`inline-flex items-center gap-1 uppercase tracking-wide transition hover:text-ardosia ${
+        className={`inline-flex items-center gap-1 transition hover:text-ardosia ${
           ativo ? "text-ardosia" : ""
         } ${className}`}
       >
@@ -323,11 +332,12 @@ const Transactions = ({ session }) => {
     setErro("");
     try {
       await atualizarLancamento(abertoId, paraBanco(rascunho));
+      avisar("Alterações salvas");
       fechar();
       recarregar();
     } catch (err) {
       console.error(err);
-      setErro("Não foi possível salvar. Tente novamente.");
+      setErro(mensagemDoErro(err));
     } finally {
       setSalvando(false);
     }
@@ -339,11 +349,12 @@ const Transactions = ({ session }) => {
     try {
       if (inteira) await excluirCompraParcelada(l.compra_parcelada_id);
       else await excluirLancamento(l.id);
+      avisar(inteira ? "Compra excluída" : "Transação excluída");
       fechar();
       recarregar();
     } catch (err) {
       console.error(err);
-      setErro("Não foi possível excluir. Tente novamente.");
+      setErro(mensagemDoErro(err, "excluir"));
     } finally {
       setSalvando(false);
     }
@@ -402,7 +413,7 @@ const Transactions = ({ session }) => {
           title={ehEditavel(l) ? "Selecionar" : motivoBloqueio(l)}
           className={CAIXA}
         />
-        <span className="whitespace-nowrap font-mono text-xs text-muda">
+        <span className="whitespace-nowrap text-sm tabular-nums text-muda">
           {diaMes(l.data)}
         </span>
         <span className="min-w-0">
@@ -657,7 +668,7 @@ const Transactions = ({ session }) => {
                 Cancelar
               </Button>
               <Button type="submit" carregando={salvando} className="!w-auto">
-                Salvar
+                Salvar alterações
               </Button>
             </div>
           </div>
@@ -670,7 +681,6 @@ const Transactions = ({ session }) => {
     <div className="mx-auto flex w-full max-w-screen-2xl flex-col gap-6 p-4 md:p-6 lg:p-8 2xl:p-12">
       <Cabecalho
         titulo="Transações"
-        subtitulo="Os lançamentos do mês, com busca e filtros."
         session={session}
         rotuloAcao="Nova transação"
         Modal={ModalTransacao}
@@ -686,82 +696,56 @@ const Transactions = ({ session }) => {
       </Cabecalho>
 
       {/* data-tour: elementos que o tutorial destaca (utils/tutoriais.js) */}
-      <div
+      <dl
         data-tour="totais"
-        className="grid grid-cols-1 gap-3 sm:grid-cols-3 md:gap-4"
+        className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3"
       >
-        <div className="rounded-2xl bg-cartao px-4 py-3 shadow-sm max-sm:flex max-sm:items-center max-sm:justify-between md:p-5">
-          <p className="text-sm text-muda">
-            Entradas{temFiltro ? " (filtradas)" : ""}
-          </p>
-          {esperando ? (
-            <Esqueleto className="h-6 w-28 sm:mt-1 md:h-7" />
-          ) : (
-            <p className="truncate font-semibold sm:mt-1 text-entrada md:text-xl">
-              {brl(t.entradas)}
-            </p>
-          )}
+        <div className="min-w-0">
+          <dt className="text-sm text-muda">
+            Entradas{temFiltro ? " filtradas" : ""}
+          </dt>
+          <dd className="mt-0.5 text-xl font-semibold tabular-nums text-entrada">
+            {esperando ? <Esqueleto className="h-7 w-28" /> : brl(t.entradas)}
+          </dd>
         </div>
-        <div className="rounded-2xl bg-cartao px-4 py-3 shadow-sm max-sm:flex max-sm:items-center max-sm:justify-between md:p-5">
-          <div>
-            <p className="text-sm text-muda">
-              Saídas{temFiltro ? " (filtradas)" : ""}
-            </p>
-            {!esperando && t.aportes > 0 && (
-              <p className="text-xs text-muda sm:hidden">
-                + {brl(t.aportes)} investidos
-              </p>
-            )}
-          </div>
-          {esperando ? (
-            <Esqueleto className="h-6 w-28 sm:mt-1 md:h-7" />
-          ) : (
-            <p className="truncate font-semibold sm:mt-1 text-saida md:text-xl">
-              {brl(t.gastos)}
-            </p>
-          )}
+        <div className="min-w-0">
+          <dt className="text-sm text-muda">
+            Saídas{temFiltro ? " filtradas" : ""}
+          </dt>
+          <dd className="mt-0.5 text-xl font-semibold tabular-nums text-saida">
+            {esperando ? <Esqueleto className="h-7 w-28" /> : brl(t.gastos)}
+          </dd>
           {!esperando && t.aportes > 0 && (
-            <p className="mt-0.5 hidden text-xs text-muda sm:block">
-              + {brl(t.aportes)} investidos (não é gasto)
-            </p>
+            <dd className="text-sm text-muda">
+              Mais {brl(t.aportes)} investidos, que não são gasto
+            </dd>
           )}
         </div>
-        <div className="rounded-2xl bg-cartao px-4 py-3 shadow-sm max-sm:flex max-sm:items-center max-sm:justify-between md:p-5">
-          <div>
-            <p className="text-sm text-muda">Sobra do mês</p>
-            {!esperando && mes.aportes > 0 && (
-              <p className="text-xs text-muda sm:hidden">
-                depois dos aportes: {brl(mes.depois)}
-              </p>
-            )}
-          </div>
-          {esperando ? (
-            <Esqueleto className="h-6 w-28 sm:mt-1 md:h-7" />
-          ) : (
-            <p
-              className={`truncate font-semibold sm:mt-1 md:text-xl ${
-                mes.antes < 0 ? "text-saida" : "text-entrada"
-              }`}
-            >
-              {brl(mes.antes)}
-            </p>
-          )}
+        <div className="min-w-0">
+          <dt className="text-sm text-muda">Sobra do mês</dt>
+          <dd
+            className={`mt-0.5 text-xl font-semibold tabular-nums ${
+              mes.antes < 0 ? "text-saida" : "text-entrada"
+            }`}
+          >
+            {esperando ? <Esqueleto className="h-7 w-28" /> : brl(mes.antes)}
+          </dd>
           {!esperando && mes.aportes > 0 && (
-            <p className="mt-0.5 hidden text-xs text-muda sm:block">
-              depois dos aportes:{" "}
+            <dd className="text-sm text-muda">
+              Depois dos aportes:{" "}
               <span
-                className={`font-semibold ${
+                className={`font-semibold tabular-nums ${
                   mes.depois < 0 ? "text-saida" : "text-grafite"
                 }`}
               >
                 {brl(mes.depois)}
               </span>
-            </p>
+            </dd>
           )}
         </div>
-      </div>
+      </dl>
 
-      <section className="flex min-w-0 flex-col rounded-2xl bg-cartao p-4 shadow-sm md:p-6">
+      <section className="flex min-w-0 flex-col rounded-2xl bg-cartao p-4 md:p-6">
         <div data-tour="busca" className="mb-3 flex gap-3">
           <label className="relative flex-1">
             <Search
@@ -900,7 +884,7 @@ const Transactions = ({ session }) => {
                       disabled={!categoriaLote || salvando}
                       className="rounded-md bg-cartao px-3 py-1.5 font-semibold text-ardosia hover:bg-celeste disabled:opacity-50"
                     >
-                      Aplicar
+                      Trocar categoria
                     </button>
                   </div>
                 ) : (
@@ -941,10 +925,22 @@ const Transactions = ({ session }) => {
               ))}
             </div>
           ) : visiveis.length === 0 ? (
-            <div className="flex h-40 items-center justify-center rounded-xl bg-superficie text-sm text-muda">
-              {temFiltro
-                ? "Nenhum lançamento com esses filtros"
-                : "Sem lançamentos neste mês"}
+            <div className="flex h-40 flex-col items-center justify-center gap-2 rounded-xl bg-superficie px-6 text-center text-sm text-muda">
+              {temFiltro ? (
+                <>
+                  Nenhum lançamento de {nomeDoMes(mesAberto)} combina com esses
+                  filtros.
+                  <button
+                    type="button"
+                    onClick={() => setFiltros(FILTROS_VAZIOS)}
+                    className="font-semibold text-ardosia underline underline-offset-2"
+                  >
+                    Limpar filtros
+                  </button>
+                </>
+              ) : (
+                `Nenhum lançamento em ${nomeDoMes(mesAberto)}. Registre o primeiro em “Nova transação”.`
+              )}
             </div>
           ) : (
             <>
@@ -954,7 +950,7 @@ const Transactions = ({ session }) => {
                 }`}
               >
                 <div
-                  className={`${GRADE} sticky top-0 z-10 border-b border-borda/50 bg-superficie py-3 text-xs font-semibold uppercase tracking-wide text-muda`}
+                  className={`${GRADE} sticky top-0 z-10 border-b border-borda/50 bg-superficie py-3 text-sm font-semibold text-grafite`}
                 >
                   <input
                     type="checkbox"
@@ -989,12 +985,10 @@ const Transactions = ({ session }) => {
                 ))}
               </div>
 
-              <p className="mt-3 text-xs text-muda">
+              <p className="mt-3 text-sm text-muda">
                 {visiveis.length}{" "}
                 {visiveis.length === 1 ? "lançamento" : "lançamentos"}
-                {temFiltro && ` de ${lista.length}`} · clique numa linha para
-                abrir e editar, ou marque várias para mudar a categoria ou excluir
-                de uma vez
+                {temFiltro && ` de ${lista.length}`}
               </p>
             </>
           )}

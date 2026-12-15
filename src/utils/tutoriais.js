@@ -53,7 +53,7 @@ export const TUTORIAIS = {
       alvo: ["resumo"],
       titulo: "O resumo do mês",
       texto:
-        "O saldo total (conta-corrente e benefícios), quanto sobrou no mês e o total de entradas e de saídas.",
+        "A frase do alto diz quanto sobrou no mês. No mês atual, a linha de baixo mostra como ele deve fechar, depois dos gastos fixos que ainda faltam. Embaixo, o que entrou, o que saiu e o que está nas contas.",
     },
     {
       id: "ocultar",
@@ -61,6 +61,13 @@ export const TUTORIAIS = {
       titulo: "Esconda os valores",
       texto:
         "Vai abrir o app perto de outras pessoas? Toque no olho para esconder os valores. Vale para todas as telas, até você tocar de novo.",
+    },
+    {
+      id: "graficos",
+      alvo: ["graficos"],
+      titulo: "Para onde vai o dinheiro",
+      texto:
+        "Os gráficos mostram o caminho da renda até a sobra e comparam o gasto de cada categoria com o orçado. Mais abaixo, o ritmo de gastos compara este mês com os anteriores.",
     },
     {
       id: "ninho",
@@ -76,13 +83,6 @@ export const TUTORIAIS = {
       titulo: "A revisão da semana",
       texto:
         "Todo domingo, às 15h, fica pronta a revisão da semana que passou: quanto entrou, quanto saiu e a categoria que mais se afastou da média das semanas anteriores.",
-    },
-    {
-      id: "graficos",
-      alvo: ["graficos"],
-      titulo: "Para onde vai o dinheiro",
-      texto:
-        "Os gráficos mostram o caminho da renda até a sobra e comparam o gasto de cada categoria com o orçado. Mais abaixo, o ritmo de gastos compara este mês com os anteriores.",
     },
     {
       id: "conta",

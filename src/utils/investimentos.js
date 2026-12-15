@@ -1,3 +1,4 @@
+import { mensagemDoErro } from "./erros";
 // ---------------------------------------------------------------------
 // Cálculos da página Economia e Investimentos (sem acesso ao banco)
 //
@@ -539,15 +540,9 @@ export const orcadoDasMetas = (metas) =>
 
 // Mensagem amigável para erros do Supabase (as regras do banco já vêm em português)
 // padrao: texto quando o erro não é uma regra conhecida (ex.: ao carregar)
-export function mensagemDeErro(
-  err,
-  padrao = "Não foi possível salvar. Tente novamente.",
-) {
+// acao: o que a pessoa tentou ("salvar", "excluir"...). Veja utils/erros.js.
+export function mensagemDeErro(err, acao = "salvar") {
   console.error(err);
-  if (err?.code === "23505") return "Já existe um item com esse nome.";
-  if (err?.code === "P0001" && err.message) return err.message;
-  return padrao;
+  return mensagemDoErro(err, acao);
 }
 
-export const ERRO_CARREGAR =
-  "Não foi possível carregar seus investimentos. Recarregue a página.";

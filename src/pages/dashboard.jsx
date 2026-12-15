@@ -1,5 +1,5 @@
 import { lazy, Suspense, useState, useEffect, useMemo } from "react";
-import { TrendingUp, TrendingDown, AlertTriangle } from "lucide-react";
+import { AlertTriangle } from "lucide-react";
 import ModalTransacao from "../components/ModalTransacao";
 import Cabecalho from "../components/Cabecalho";
 import TutorialDaPagina from "../components/TutorialDaPagina";
@@ -15,10 +15,11 @@ import {
   buscarSaldoAte,
   buscarGastosEntre,
 } from "../services/searchData";
-import { buscarCategorias } from "../services/searchCategory";
+import { buscarCategorias, buscarHistorico } from "../services/searchCategory";
 import { buscarMetasCalculadas } from "../services/investimentos";
 import { periodoDoMes } from "../utils/data";
-import { orcadosDasCategorias } from "../utils/orcamento";
+import { janelaHistorico, orcadosDasCategorias } from "../utils/orcamento";
+import { mesesDaJanela, previsaoDaSobra } from "../utils/previsao";
 import { orcadoDasMetas } from "../utils/investimentos";
 import {
   resumo,
@@ -30,6 +31,8 @@ import {
 } from "../utils/metricas";
 
 const MESES_TIPICO = 6;
+// Meses anteriores usados na previsão da sobra (mesma janela do Orçamento)
+const MESES_PREVISAO = 6;
 const MAX_CATEGORIAS = 7;
 
 // Os gráficos (e a biblioteca recharts, a maior parte do código desta
@@ -55,7 +58,21 @@ const COR_BARRA = {
 function datasDoMes({ ano, mes }) {
   const { inicio, fim } = periodoDoMes(ano, mes);
   const antes = mesAntes(ano, mes, MESES_TIPICO);
-  return { inicio, fim, inicioAntes: periodoDoMes(antes.ano, antes.mes).inicio };
+  return {
+    inicio,
+    fim,
+    inicioAntes: periodoDoMes(antes.ano, antes.mes).inicio,
+  };
+}
+
+// Janela da mediana da previsão: os meses antes do mês atual
+function janelaDaPrevisao() {
+  const hoje = new Date();
+  return janelaHistorico(
+    hoje.getFullYear(),
+    hoje.getMonth() + 1,
+    MESES_PREVISAO,
+  );
 }
 
 // O mês que já está no cache (services/cache.js), ou null se falta algo
@@ -67,15 +84,199 @@ function mesDoCache(periodo) {
   return doMes && saldo && anteriores ? { doMes, saldo, anteriores } : null;
 }
 
-function Card({ titulo, children, className = "" }) {
+// Seção direto no amarelo, sem caixa: só o título e o conteúdo
+function Secao({ titulo, extra, children, className = "", ...resto }) {
+  return (
+    <section className={`flex min-w-0 flex-col ${className}`} {...resto}>
+      <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="text-xl font-semibold">{titulo}</h2>
+        {extra}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+// O mês em relação a hoje: muda o tempo do verbo da frase do resumo
+function tempoDoMes({ ano, mes }, anoHoje, mesHoje) {
+  const a = ano * 12 + mes;
+  const b = anoHoje * 12 + mesHoje;
+  if (a < b) return "passado";
+  return a > b ? "futuro" : "atual";
+}
+
+const maiuscula = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+
+// A frase principal do Início: quanto sobra (ou falta) no mês
+function fraseDaSobra({ r, tempo, mes, vazio, mostrar }) {
+  if (vazio)
+    return tempo === "passado"
+      ? `Nenhum lançamento em ${mes}.`
+      : `Nenhum lançamento em ${mes} ainda.`;
+  if (tempo === "futuro")
+    return r.saidas > 0
+      ? `${maiuscula(mes)} já tem ${mostrar(r.saidas)} em saídas.`
+      : `${maiuscula(mes)} já tem ${mostrar(r.entradas)} em entradas.`;
+  if (r.sobra > 0)
+    return `${tempo === "passado" ? "Sobraram" : "Sobram"} ${mostrar(r.sobra)} em ${mes}.`;
+  if (r.sobra < 0)
+    return `Em ${mes}, saiu ${mostrar(-r.sobra)} a mais do que entrou.`;
+  return `Em ${mes}, entrou o mesmo que saiu.`;
+}
+
+// Como o mês deve fechar (só no mês atual; utils/previsao.js)
+function fraseDaPrevisao(p, mostrar) {
+  const fecha = (v) =>
+    v >= 0 ? `fecha com ${mostrar(v)}` : `fecha ${mostrar(-v)} no vermelho`;
+  let texto = `Pagando só os fixos que faltam, o mês ${fecha(p.sobra)}.`;
+  if (p.comOrcado != null)
+    texto += ` Com os gastos variáveis até o orçado, ${fecha(p.comOrcado)}.`;
+  return texto;
+}
+
+function fraseDosAportes(r, mostrar) {
+  return r.sobraDepois >= 0
+    ? `Depois dos aportes, ficam ${mostrar(r.sobraDepois)}.`
+    : `Depois dos aportes, faltam ${mostrar(-r.sobraDepois)}.`;
+}
+
+// Um valor da faixa de baixo do resumo
+function Valor({ rotulo, valor, esperando, mostrar, children }) {
+  return (
+    <div className="min-w-0">
+      <dt className="text-sm text-nevoa/75">{rotulo}</dt>
+      <dd className="mt-1 text-xl font-semibold tabular-nums">
+        {esperando ? <Esqueleto className="h-7 w-28" /> : mostrar(valor)}
+      </dd>
+      {children}
+    </div>
+  );
+}
+
+// A conta da previsão, aberta só para quem quer ver
+function ComoChegamos({ previsao: p, mostrar }) {
+  const linha = "flex justify-between gap-4";
+  const nomes = (lista) =>
+    lista.map((x) => `${x.nome} ${mostrar(x.valor)}`).join(", ");
+  return (
+    <details className="mt-6 max-w-xl text-sm text-nevoa/80 lg:col-start-1 lg:row-start-2">
+      <summary className="w-fit cursor-pointer rounded font-semibold text-nevoa underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nevoa focus-visible:ring-offset-2 focus-visible:ring-offset-ardosia">
+        Como chegamos na previsão
+      </summary>
+      <div className="mt-3 flex flex-col gap-1.5">
+        <p className={linha}>
+          <span>Entradas esperadas</span>
+          <strong className="tabular-nums text-nevoa">
+            {mostrar(p.entradas)}
+          </strong>
+        </p>
+        {p.faltaEntrar.length > 0 && (
+          <p className="pl-3">Ainda vão entrar: {nomes(p.faltaEntrar)}.</p>
+        )}
+        <p className={linha}>
+          <span>Já saiu no mês</span>
+          <strong className="tabular-nums text-nevoa">
+            − {mostrar(p.gastos)}
+          </strong>
+        </p>
+        <p className={linha}>
+          <span>Fixos que faltam</span>
+          <strong className="tabular-nums text-nevoa">
+            − {mostrar(p.fixos)}
+          </strong>
+        </p>
+        {p.fixosQueFaltam.length > 0 && (
+          <p className="pl-3">{nomes(p.fixosQueFaltam)}.</p>
+        )}
+        <p className="mt-2">
+          O esperado de cada categoria é o orçado ou, sem orçado, a mediana dos
+          últimos 6 meses. A compra no crédito conta no mês em que a fatura
+          vence.
+        </p>
+      </div>
+    </details>
+  );
+}
+
+// O resumo do mês: o único bloco que chama atenção na página
+function Resumo({ r, saldo, previsao, tempo, mes, vazio, esperando, mostrar }) {
+  const carteiras = Object.entries(saldo.porCarteira);
+  const aportes = !vazio && r.investiu > 0 ? fraseDosAportes(r, mostrar) : "";
+  const linhaDeBaixo = [
+    aportes,
+    previsao ? fraseDaPrevisao(previsao, mostrar) : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
   return (
     <section
-      className={`min-w-0 rounded-2xl bg-cartao p-6 shadow-sm ${className}`}
+      data-tour="resumo"
+      aria-labelledby="titulo-sobra"
+      className="grid rounded-2xl bg-ardosia p-6 text-nevoa sm:p-8 lg:grid-cols-[minmax(0,1fr)_auto] lg:gap-x-16 lg:p-10"
     >
-      {titulo && (
-        <h2 className="mb-4 text-sm font-semibold text-grafite">{titulo}</h2>
+      <div className="lg:col-start-1 lg:row-start-1">
+        {esperando ? (
+          <div className="flex flex-col gap-3" aria-label="Carregando">
+            <Esqueleto className="h-9 w-full max-w-xl" />
+            <Esqueleto className="h-5 w-full max-w-md" />
+          </div>
+        ) : (
+          <>
+            <h2
+              id="titulo-sobra"
+              className="max-w-3xl text-balance text-[1.75rem] font-semibold leading-tight tracking-tight text-nevoa lg:text-4xl"
+            >
+              {fraseDaSobra({ r, tempo, mes, vazio, mostrar })}
+            </h2>
+            {linhaDeBaixo && (
+              <p
+                data-tour="previsao"
+                className="mt-3 max-w-2xl text-base text-nevoa/80"
+              >
+                {linhaDeBaixo}
+              </p>
+            )}
+          </>
+        )}
+      </div>
+
+      <dl className="mt-8 grid grid-cols-2 gap-x-6 gap-y-5 sm:flex sm:flex-wrap sm:gap-x-12 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:mt-0 lg:grid lg:gap-x-12 lg:gap-y-6 lg:self-start lg:border-l lg:border-nevoa/20 lg:pl-12">
+        <Valor
+          rotulo="Entrou"
+          valor={r.entradas}
+          esperando={esperando}
+          mostrar={mostrar}
+        />
+        <Valor
+          rotulo="Saiu"
+          valor={r.saidas}
+          esperando={esperando}
+          mostrar={mostrar}
+        />
+        {!esperando && r.investiu > 0 && (
+          <Valor rotulo="Investido" valor={r.investiu} mostrar={mostrar} />
+        )}
+        <Valor
+          rotulo="Nas contas"
+          valor={saldo.total}
+          esperando={esperando}
+          mostrar={mostrar}
+        >
+          {!esperando && carteiras.length > 1 && (
+            <ul className="mt-1 text-sm text-nevoa/75">
+              {carteiras.map(([carteira, valor]) => (
+                <li key={carteira} className="tabular-nums">
+                  {carteira}: {mostrar(valor)}
+                </li>
+              ))}
+            </ul>
+          )}
+        </Valor>
+      </dl>
+
+      {!esperando && previsao && (
+        <ComoChegamos previsao={previsao} mostrar={mostrar} />
       )}
-      {children}
     </section>
   );
 }
@@ -84,10 +285,11 @@ function Carregando({ altura = "h-52" }) {
   return <Esqueleto className={`block w-full ${altura} rounded-xl`} />;
 }
 
-function Vazio({ altura = "h-52", texto = "Sem lançamentos neste mês" }) {
+// Mês sem lançamento: diz o que fazer, não só que está vazio
+function Vazio({ altura = "h-52", texto }) {
   return (
     <div
-      className={`flex ${altura} items-center justify-center rounded-xl bg-superficie text-sm text-muda`}
+      className={`flex ${altura} items-center justify-center rounded-xl border border-dashed border-borda px-6 text-center text-sm text-muda`}
     >
       {texto}
     </div>
@@ -100,15 +302,19 @@ export default function DashboardPage({ session }) {
   const jogo = jogoLigado(session);
 
   const hoje = new Date();
-  const [periodo, setPeriodo] = useState({
-    ano: hoje.getFullYear(),
-    mes: hoje.getMonth() + 1,
-  });
+  const anoHoje = hoje.getFullYear();
+  const mesHoje = hoje.getMonth() + 1;
+  const [periodo, setPeriodo] = useState({ ano: anoHoje, mes: mesHoje });
   // Voltando à página, o que já está no cache aparece na hora, sem
   // esqueleto; as buscas abaixo atualizam se estiver velho (services/cache.js)
   const [doCache] = useState(() => mesDoCache(periodo));
   const [limites, setLimites] = useState(
     () => buscarLimitesDeData.agora() ?? {},
+  );
+  // A previsão espera a data do primeiro lançamento (a mediana só conta os
+  // meses desde ela), para não aparecer com outro valor por um instante
+  const [limitesOk, setLimitesOk] = useState(
+    () => buscarLimitesDeData.agora() !== undefined,
   );
   // O que conta no mês: a compra no crédito pelo mês em que a fatura vence
   // (utils/competencia.js), inclusive no ritmo de gastos
@@ -121,6 +327,14 @@ export default function DashboardPage({ session }) {
   const [categoriasBanco, setCategoriasBanco] = useState(
     () => buscarCategorias.agora() ?? [],
   );
+  const [categoriasOk, setCategoriasOk] = useState(
+    () => buscarCategorias.agora() !== undefined,
+  );
+  // Lançamentos dos meses antes do atual, para o esperado da previsão
+  const [historico, setHistorico] = useState(() => {
+    const j = janelaDaPrevisao();
+    return buscarHistorico.agora(j.inicio, j.fim) ?? null;
+  });
   const [metas, setMetas] = useState(() => buscarMetasCalculadas.agora() ?? []);
 
   const [versao, setVersao] = useState(0);
@@ -132,8 +346,20 @@ export default function DashboardPage({ session }) {
   );
 
   useEffect(() => {
-    buscarLimitesDeData().then(setLimites).catch(console.error);
-    buscarCategorias().then(setCategoriasBanco).catch(console.error);
+    buscarLimitesDeData()
+      .then((l) => {
+        setLimites(l);
+        setLimitesOk(true);
+      })
+      .catch(console.error);
+    buscarCategorias()
+      .then((cats) => {
+        setCategoriasBanco(cats);
+        setCategoriasOk(true);
+      })
+      .catch(console.error);
+    const j = janelaDaPrevisao();
+    buscarHistorico(j.inicio, j.fim).then(setHistorico).catch(console.error);
     buscarMetasCalculadas().then(setMetas).catch(console.error);
   }, [versao]);
 
@@ -171,8 +397,13 @@ export default function DashboardPage({ session }) {
   }, [orcamentos, categoriasBanco, metas]);
   const dadosCascata = useMemo(() => cascata(r, orcGrupo), [r, orcGrupo]);
 
-  const ehMesAtual =
-    periodo.ano === hoje.getFullYear() && periodo.mes === hoje.getMonth() + 1;
+  const ehMesAtual = periodo.ano === anoHoje && periodo.mes === mesHoje;
+  const tempo = tempoDoMes(periodo, anoHoje, mesHoje);
+  // Na frase do resumo, o ano só aparece quando não é o atual
+  const soMes = new Date(periodo.ano, periodo.mes - 1).toLocaleDateString(
+    "pt-BR",
+    { month: "long" },
+  );
   const diaHoje = ehMesAtual ? hoje.getDate() : null;
   const ritmo = useMemo(
     () =>
@@ -187,6 +418,25 @@ export default function DashboardPage({ session }) {
     [lancamentos, gastosAntes, periodo, diaHoje],
   );
   const pontoHoje = ritmo.pontos[ritmo.diaRef - 1];
+  // Só no mês atual: quanto deve sobrar no fim dele (utils/previsao.js)
+  const previsao = useMemo(() => {
+    if (!ehMesAtual || !categoriasOk || !limitesOk || !historico) return null;
+    const j = janelaDaPrevisao();
+    return previsaoDaSobra({
+      lancamentos,
+      categorias: categoriasBanco,
+      historico,
+      meses: mesesDaJanela(j.inicio, j.fim, limites.min),
+    });
+  }, [
+    ehMesAtual,
+    categoriasOk,
+    limitesOk,
+    historico,
+    lancamentos,
+    categoriasBanco,
+    limites.min,
+  ]);
   const categorias = useMemo(
     () => porCategoria(lancamentos, orcamentos),
     [lancamentos, orcamentos],
@@ -200,9 +450,10 @@ export default function DashboardPage({ session }) {
     "pt-BR",
     { month: "long", year: "numeric" },
   );
+  const mesDaFrase = periodo.ano === anoHoje ? soMes : nomeMes;
 
   return (
-    <div className="mx-auto flex w-full max-w-screen-2xl flex-col gap-6 p-4 md:p-6 lg:p-8 2xl:p-12">
+    <div className="mx-auto flex w-full max-w-screen-2xl flex-col gap-10 p-4 md:p-6 lg:gap-14 lg:p-8 2xl:p-12">
       <Cabecalho
         titulo="Início"
         saudacao
@@ -223,146 +474,75 @@ export default function DashboardPage({ session }) {
         </div>
       </Cabecalho>
 
+      <Resumo
+        r={r}
+        saldo={saldo}
+        previsao={previsao}
+        tempo={tempo}
+        mes={mesDaFrase}
+        vazio={semDados}
+        esperando={esperando}
+        mostrar={mostrar}
+      />
+
       <div
-        data-tour="resumo"
-        className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:gap-6 2xl:grid-cols-4"
+        data-tour="graficos"
+        className="grid grid-cols-1 gap-12 lg:grid-cols-2 lg:gap-16"
       >
-        <Card className="sm:col-span-2">
-          <h2 className="mb-4 text-sm font-semibold text-grafite">
-            Saldo total
-          </h2>
-          <p className="text-3xl font-bold text-ardosia lg:text-4xl">
-            {esperando ? (
-              <Esqueleto className="h-9 w-56 lg:h-10" />
-            ) : (
-              mostrar(saldo.total)
-            )}
-          </p>
-          <p className="mt-2 text-sm text-muda">
-            Sobra de {nomeMes}:{" "}
-            {esperando ? (
-              <Esqueleto className="h-4 w-24" />
-            ) : (
-              <span
-                className={`font-semibold ${r.sobra < 0 ? "text-saida" : "text-entrada"}`}
-              >
-                {mostrar(r.sobra)}
-              </span>
-            )}
-          </p>
-          {!esperando && r.investiu > 0 && (
-            <p className="text-xs text-muda">
-              depois dos aportes:{" "}
-              <strong
-                className={r.sobraDepois < 0 ? "text-saida" : "text-muda"}
-              >
-                {mostrar(r.sobraDepois)}
-              </strong>
-            </p>
-          )}
-          <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muda">
-            {esperando ? (
-              <Esqueleto className="h-3 w-64" />
-            ) : (
-              Object.entries(saldo.porCarteira).map(([carteira, valor]) => (
-                <span key={carteira}>
-                  {carteira}:{" "}
-                  <strong className="text-muda">{mostrar(valor)}</strong>
-                </span>
-              ))
-            )}
-          </div>
-        </Card>
-
-        <Card titulo="Entradas do mês">
-          <p className="flex items-center gap-2 text-2xl font-bold text-entrada lg:text-3xl">
-            <TrendingUp className="size-5 shrink-0 lg:size-6" />
-            {esperando ? (
-              <Esqueleto className="h-8 w-40" />
-            ) : (
-              <span className="truncate" title={mostrar(r.entradas)}>
-                {mostrar(r.entradas)}
-              </span>
-            )}
-          </p>
-        </Card>
-
-        <Card titulo="Saídas do mês">
-          <p className="flex items-center gap-2 text-2xl font-bold text-saida lg:text-3xl">
-            <TrendingDown className="size-5 shrink-0 lg:size-6" />
-            {esperando ? (
-              <Esqueleto className="h-8 w-40" />
-            ) : (
-              <span className="truncate" title={mostrar(r.saidas)}>
-                {mostrar(r.saidas)}
-              </span>
-            )}
-          </p>
-          {!esperando && r.investiu > 0 && (
-            <p className="mt-2 text-xs text-muda">
-              + {mostrar(r.investiu)} investidos (não é gasto)
-            </p>
-          )}
-        </Card>
-      </div>
-
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        {/* Abrir o Início é a olhada do dia (gamificação, utils/ninho.js);
-            o jogo pode ser desligado em Configurações */}
-        {jogo && <NinhoDoRenato session={session} />}
-        <RevisaoDaSemana
-          desde={limites.min}
-          versao={versao}
-          className={jogo ? "" : "lg:col-span-2"}
-        />
-      </div>
-
-      <div data-tour="graficos" className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <Card>
-          <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
-            <h2 className="text-sm font-semibold text-grafite">
-              Da renda até a sobra
-            </h2>
-            {orcGrupo && (
-              <span className="flex items-center gap-1.5 text-xs text-muda">
+        <Secao
+          titulo="Da renda até a sobra"
+          extra={
+            orcGrupo && (
+              <span className="flex items-center gap-1.5 text-sm text-muda">
                 <span className="inline-block w-4 border-t-2 border-dashed border-grafite" />
                 orçado
               </span>
-            )}
-          </div>
+            )
+          }
+        >
           {esperando ? (
             <Carregando altura="h-64" />
           ) : semDados ? (
-            <Vazio altura="h-64" />
+            <Vazio
+              altura="h-64"
+              texto="O caminho da renda até a sobra aparece aqui. Registre o primeiro lançamento do mês em “Nova transação”."
+            />
           ) : (
-            <Suspense fallback={<Carregando altura="h-64" />}>
-              <GraficoCascata
-                dados={dadosCascata}
-                comOrcado={!!orcGrupo}
-                mostrar={mostrar}
-                eixo={compacto}
-              />
-            </Suspense>
+            // No computador, o gráfico acompanha a altura da lista de
+            // categorias ao lado (mínimo de 16rem)
+            <div className="relative h-64 lg:h-auto lg:min-h-64 lg:flex-1">
+              <Suspense fallback={<Carregando altura="h-full" />}>
+                <GraficoCascata
+                  className="absolute inset-0"
+                  dados={dadosCascata}
+                  comOrcado={!!orcGrupo}
+                  mostrar={mostrar}
+                  eixo={compacto}
+                />
+              </Suspense>
+            </div>
           )}
-        </Card>
+        </Secao>
 
-        <Card>
-          <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
-            <h2 className="text-sm font-semibold text-grafite">
-              Gastos por categoria
-            </h2>
-            {qtdAlerta > 0 && (
-              <span className="rounded-full bg-alerta/15 px-2.5 py-0.5 text-xs font-medium text-alerta">
+        <Secao
+          titulo="Gastos por categoria"
+          extra={
+            qtdAlerta > 0 && (
+              <span className="rounded-full bg-alerta/15 px-2.5 py-0.5 text-sm font-medium text-alerta">
                 {qtdAlerta} perto ou acima do orçado
               </span>
-            )}
-          </div>
+            )
+          }
+        >
           {esperando ? (
             <Carregando altura="h-64" />
           ) : semDados ? (
-            <Vazio altura="h-64" />
+            <Vazio
+              altura="h-64"
+              texto="Os gastos por categoria aparecem aqui a partir do primeiro lançamento do mês."
+            />
           ) : (
-            <ul className="flex flex-col gap-3 text-sm">
+            <ul className="flex flex-col gap-3.5 text-sm">
               {categoriasCard.map((c) => {
                 const largura = c.orcado
                   ? Math.min(c.pct, 1) * 100
@@ -373,14 +553,14 @@ export default function DashboardPage({ session }) {
                   <li
                     key={c.id}
                     tabIndex={c.alerta ? 0 : undefined}
-                    className="group relative flex flex-col gap-1 rounded-md outline-none"
+                    className="group relative flex flex-col gap-1.5 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-celeste focus-visible:ring-offset-4 focus-visible:ring-offset-nevoa"
                   >
                     {c.alerta && (
                       <span
                         role="tooltip"
                         className="pointer-events-none absolute -top-8 left-0 z-10 hidden whitespace-nowrap rounded-lg bg-grafite px-2.5 py-1 text-xs text-cartao shadow-md group-hover:block group-focus:block"
                       >
-                        {Math.round(c.pct * 100)}% do orçado ·{" "}
+                        {Math.round(c.pct * 100)}% do orçado,{" "}
                         {c.restante < 0
                           ? `passou ${mostrar(-c.restante)}`
                           : `resta ${mostrar(c.restante)}`}
@@ -401,8 +581,8 @@ export default function DashboardPage({ session }) {
                           />
                         )}
                       </span>
-                      <span className="shrink-0 text-right">
-                        <span className="font-semibold text-saida">
+                      <span className="shrink-0 text-right tabular-nums">
+                        <span className="font-semibold text-grafite">
                           {mostrar(c.gasto)}
                         </span>
                         {c.orcado ? (
@@ -413,10 +593,10 @@ export default function DashboardPage({ session }) {
                         ) : null}
                       </span>
                     </div>
-                    <div className="h-1.5 rounded-full bg-nevoa">
+                    <div className="h-1.5 rounded-full bg-ardosia/15">
                       <div
                         className={`h-1.5 rounded-full ${
-                          c.orcado ? COR_BARRA[c.situacao] : "bg-ardosia/40"
+                          c.orcado ? COR_BARRA[c.situacao] : "bg-ardosia/60"
                         }`}
                         style={{ width: `${largura}%` }}
                       />
@@ -426,38 +606,31 @@ export default function DashboardPage({ session }) {
               })}
             </ul>
           )}
-        </Card>
+        </Secao>
       </div>
 
-      <Card>
-        <h2 className="text-sm font-semibold text-grafite">Ritmo de gastos</h2>
+      <Secao titulo="Ritmo de gastos">
         {!esperando && !semDados && ritmo.diferenca != null && (
-          <p className="mb-4 mt-1 text-sm text-muda">
+          <p className="-mt-2 mb-4 text-sm text-muda">
             <strong
-              className={
-                ritmo.diferenca > 0 ? "text-saida" : "text-entrada"
-              }
+              className={ritmo.diferenca > 0 ? "text-saida" : "text-entrada"}
             >
               {mostrar(Math.abs(ritmo.diferenca))}
             </strong>{" "}
             {ritmo.diferenca > 0 ? "acima" : "abaixo"} do normal no dia{" "}
-            {ritmo.diaRef}
-            <span className="text-xs text-muda">
-              {" "}
-              · normal = mediana de {ritmo.qtdMeses}{" "}
-              {ritmo.qtdMeses === 1 ? "mês anterior" : "meses anteriores"}
-            </span>
+            {ritmo.diaRef}. O normal é a mediana de {ritmo.qtdMeses}{" "}
+            {ritmo.qtdMeses === 1 ? "mês anterior" : "meses anteriores"}.
           </p>
         )}
         {!esperando && !semDados && ritmo.diferenca == null && (
-          <p className="mb-4 mt-1 text-xs text-muda">
+          <p className="-mt-2 mb-4 text-sm text-muda">
             Ainda não há meses anteriores para comparar.
           </p>
         )}
         {esperando ? (
-          <Carregando altura="mt-4 h-72" />
+          <Carregando altura="h-72" />
         ) : semDados ? (
-          <Vazio />
+          <Vazio texto="O ritmo aparece aqui a partir do primeiro gasto do mês." />
         ) : (
           <Suspense fallback={<Carregando altura="h-72" />}>
             <GraficoRitmo
@@ -469,7 +642,19 @@ export default function DashboardPage({ session }) {
             />
           </Suspense>
         )}
-      </Card>
+      </Secao>
+
+      {/* Faixa de baixo, com menos peso: o hábito e a semana. Abrir o Início
+          é a olhada do dia (gamificação, utils/ninho.js); o jogo pode ser
+          desligado em Configurações */}
+      <div className="grid grid-cols-1 gap-12 lg:grid-cols-2 lg:gap-16">
+        {jogo && <NinhoDoRenato session={session} />}
+        <RevisaoDaSemana
+          desde={limites.min}
+          versao={versao}
+          className={jogo ? "" : "lg:col-span-2"}
+        />
+      </div>
 
       <TutorialDaPagina
         nome="dashboard"

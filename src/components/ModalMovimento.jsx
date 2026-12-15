@@ -19,6 +19,7 @@ import {
   qtd,
 } from "../utils/investimentos";
 import useMoeda from "../hooks/useMoeda";
+import { avisar } from "../utils/avisos";
 
 // Mesmo visual do ModalCarteira
 const CAMPO =
@@ -49,6 +50,17 @@ const vazio = (inicial, aplicacoes) => ({
 // Os campos mudam conforme a classe da aplicação escolhida.
 // aplicacoes: ativas, já com a posição (valor, cotas...) | metas: calculadas
 // inicial (opcional): { aplicacaoId, aba } para abrir já no lugar certo
+// Botão e confirmação de cada aba (rótulos de abasDaClasse)
+const ACOES = {
+  Aporte: ["Registrar aporte", "Aporte registrado"],
+  Resgate: ["Registrar resgate", "Resgate registrado"],
+  "Atualizar saldo": ["Atualizar saldo", "Saldo atualizado"],
+  Compra: ["Registrar compra", "Compra registrada"],
+  Venda: ["Registrar venda", "Venda registrada"],
+  Provento: ["Registrar provento", "Provento registrado"],
+  Cotação: ["Atualizar cotação", "Cotação atualizada"],
+};
+
 export default function ModalMovimento({
   aberto,
   onFechar,
@@ -88,6 +100,10 @@ export default function ModalMovimento({
   const cotas = apl && ehCotas(apl.classe);
   const abas = apl ? abasDaClasse(apl.classe) : [];
   const aba = abas.some((a) => a.valor === form.aba) ? form.aba : "aporte";
+  const [acao, feito] = ACOES[abas.find((a) => a.valor === aba)?.rotulo] ?? [
+    "Registrar",
+    "Registrado",
+  ];
   const carteiraId = form.carteira_id || String(carteiras[0]?.id ?? "");
 
   const q = paraNumero(form.quantidade);
@@ -163,6 +179,7 @@ export default function ModalMovimento({
           descricao: `${rotulo} · ${apl.nome}`,
         });
       }
+      avisar(feito);
       onSalvo?.();
       onFechar();
     } catch (err) {
@@ -278,7 +295,7 @@ export default function ModalMovimento({
                     />
                   </Campo>
                 )}
-                <p className="text-xs text-muda sm:col-span-2">
+                <p className="text-sm text-muda sm:col-span-2">
                   {cotas
                     ? "Só muda o valor das suas cotas. Não mexe em conta nenhuma."
                     : "Use o saldo que o banco mostra. A diferença para o que você aportou vira rendimento. Não mexe em conta nenhuma."}
@@ -400,12 +417,12 @@ export default function ModalMovimento({
                 )}
 
                 {cotas && aba !== "provento" && (
-                  <p className="text-xs text-muda">
+                  <p className="text-sm text-muda">
                     Renda variável não entra em metas.
                   </p>
                 )}
                 {aba === "provento" && (
-                  <p className="rounded-lg bg-nevoa px-3 py-2 text-xs text-muda">
+                  <p className="rounded-lg bg-nevoa px-3 py-2 text-sm text-muda">
                     Entra na conta como provento: soma no rendimento do{" "}
                     {CLASSES[apl.classe].rotulo} e não conta como salário na
                     regra 50/30/20.
@@ -421,7 +438,7 @@ export default function ModalMovimento({
                 Cancelar
               </Button>
               <Button type="submit" carregando={salvando}>
-                Salvar
+                {acao}
               </Button>
             </div>
           </form>

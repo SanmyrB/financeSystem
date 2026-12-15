@@ -41,7 +41,8 @@ describe("mensagemErroPerfil", () => {
     expect(mensagemErroPerfil({ code: "reauthentication_needed" })).toMatch(/saia e entre de novo/);
     expect(mensagemErroPerfil({ code: "email_exists" })).toMatch(/já está em uso/);
     expect(mensagemErroPerfil({ code: "over_email_send_rate_limit" })).toMatch(/Muitas tentativas/);
-    expect(mensagemErroPerfil({ code: "qualquer" })).toBe("Não foi possível salvar. Tente novamente.");
+    expect(mensagemErroPerfil({ code: "qualquer" })).toMatch(/^Não foi possível salvar\. O servidor não respondeu/);
+    expect(mensagemErroPerfil(new TypeError("Failed to fetch"), "outro")).toMatch(/^Sem conexão/);
     // Quem não está salvando (carregar, criar a conta) passa o próprio texto
     expect(mensagemErroPerfil({ code: "qualquer" }, "Não foi possível carregar.")).toBe("Não foi possível carregar.");
     expect(mensagemErroPerfil({ code: "same_password" }, "outro")).toBe("A nova senha precisa ser diferente da atual.");

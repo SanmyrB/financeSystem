@@ -11,6 +11,7 @@ import {
   mensagemDeErro,
   podeSerReserva,
 } from "../utils/investimentos";
+import { avisar } from "../utils/avisos";
 
 const CAMPO =
   "h-11 w-full appearance-auto rounded-lg border border-borda bg-superficie px-3.5 text-grafite focus:outline-none focus:ring-4 focus:ring-celeste/60";
@@ -94,6 +95,7 @@ export default function ModalAplicacao({
     try {
       if (editando) await atualizarAplicacao(aplicacao.id, campos);
       else await criarAplicacao({ ...campos, classe: form.classe });
+      avisar(editando ? "Alterações salvas" : "Aplicação criada");
       onSalvo?.();
       onFechar();
     } catch (err) {
@@ -109,6 +111,7 @@ export default function ModalAplicacao({
     setSalvando(true);
     try {
       await atualizarAplicacao(aplicacao.id, { ativa: inativa });
+      avisar(inativa ? "Aplicação reativada" : "Aplicação desativada");
       onSalvo?.();
       onFechar();
     } catch (err) {
@@ -241,7 +244,7 @@ export default function ModalAplicacao({
                   />
                 </Campo>
               )}
-              <p className="rounded-lg bg-nevoa px-3 py-2 text-xs text-muda">
+              <p className="rounded-lg bg-nevoa px-3 py-2 text-sm text-muda">
                 {podeSerReserva(form)
                   ? "🛟 Pode guardar a reserva de emergência (renda fixa com liquidez diária ou D+1)."
                   : "Não entra na reserva de emergência: ela só aceita renda fixa com liquidez diária ou D+1."}
@@ -249,7 +252,7 @@ export default function ModalAplicacao({
             </>
           )}
           {cotas && (
-            <p className="text-xs text-muda">
+            <p className="text-sm text-muda">
               Cotas e preço médio vêm das compras que você lançar em “Novo
               aporte”. Renda variável não entra em metas.
             </p>
@@ -308,7 +311,7 @@ export default function ModalAplicacao({
               Cancelar
             </Button>
             <Button type="submit" carregando={salvando}>
-              Salvar
+              {editando ? "Salvar alterações" : "Criar aplicação"}
             </Button>
           </div>
         </form>

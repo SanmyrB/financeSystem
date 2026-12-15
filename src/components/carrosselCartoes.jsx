@@ -34,7 +34,7 @@ function CartaoVisual({ cartao, cor, onEditar }) {
       <div className="relative flex items-end justify-between gap-2">
         <p className="text-xs text-white/80">
           {cartao.dia_fechamento && cartao.dia_vencimento
-            ? `Fecha dia ${cartao.dia_fechamento} · vence dia ${cartao.dia_vencimento}`
+            ? `Fecha dia ${cartao.dia_fechamento}, vence dia ${cartao.dia_vencimento}`
             : "Datas da fatura não informadas"}
         </p>
         {onEditar && (

@@ -1,5 +1,6 @@
 // Cálculos e textos da página Orçamento (a página só exibe)
 import { sobraDoMes } from "./metricas";
+import { mensagemDoErro } from "./erros";
 
 // Valor em reais (utils/moeda.js). Nas telas, use o hook useMoeda, que
 // respeita o "ocultar valores"
@@ -564,13 +565,13 @@ export const pendentes = (categorias) =>
     .length;
 
 // Mensagem amigável para erros do Supabase
-export function mensagemDeErro(err) {
+export function mensagemDeErro(err, acao = "salvar") {
   console.error(err);
-  if (err?.code === "23505") return "Já existe uma categoria com esse nome.";
   // Gatilho do banco: só o dono do espaço marca/desmarca "privada"
   if (String(err?.message).includes("so_dono_muda_privada"))
     return "Só o dono do espaço pode marcar ou desmarcar uma categoria como privada.";
-  if (err?.code === "42501")
-    return "Você não tem permissão para mudar esta categoria.";
-  return "Não foi possível salvar. Tente novamente.";
+  return mensagemDoErro(err, acao, {
+    23505: "Já existe uma categoria com esse nome.",
+    42501: "Você não tem permissão para mudar esta categoria.",
+  });
 }

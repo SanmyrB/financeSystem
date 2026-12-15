@@ -114,7 +114,7 @@ export default function PrimeiroAcesso({ session, onConcluido }) {
         setErro(nomeRepetido(err));
       } else {
         setErro(
-          mensagemDeErro(err, "Não foi possível concluir. Tente novamente."),
+          mensagemDeErro(err, "concluir"),
         );
       }
       setSalvando(false);
@@ -158,7 +158,7 @@ export default function PrimeiroAcesso({ session, onConcluido }) {
 
         <Progresso passo={passo} />
 
-        <section className="flex flex-col gap-5 rounded-2xl bg-cartao p-5 shadow-sm sm:p-8">
+        <section className="flex flex-col gap-5 rounded-2xl bg-cartao p-5 sm:p-8">
           {conteudo}
 
           {erro && (
@@ -204,7 +204,7 @@ export default function PrimeiroAcesso({ session, onConcluido }) {
         {!ultimo && (
           <div className="text-center text-sm text-muda">
             {confirmarPular ? (
-              <div className="flex flex-col items-center gap-3 rounded-2xl bg-cartao p-4 shadow-sm">
+              <div className="flex flex-col items-center gap-3 rounded-2xl bg-cartao p-4">
                 <p>
                   Vamos criar as categorias padrão e uma conta corrente com
                   saldo zero. Depois você ajusta tudo em Configurações,
@@ -462,7 +462,7 @@ function PassoCategorias({ dados, mudar }) {
             : [];
         return (
           <fieldset key={g.classificacao} className="flex flex-col gap-1">
-            <legend className="mb-1 text-xs font-semibold uppercase tracking-wide text-muda">
+            <legend className="mb-1 text-sm font-semibold text-grafite">
               {g.titulo}
             </legend>
             {[...lista, ...extra].map((c) => {
@@ -734,7 +734,7 @@ function PassoExtrato({ dados, mudar }) {
       />
       {automaticos.length > 0 && (
         <section className="flex flex-col gap-2">
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-muda">
+          <h3 className="text-sm font-semibold text-grafite">
             Tratados automaticamente
           </h3>
           {automaticos.map((g) => (
@@ -759,7 +759,7 @@ function SecaoGrupos({ titulo, texto, grupos, dados, chaves, categorias, escolhe
   return (
     <section className="flex flex-col gap-2">
       <div>
-        <h3 className="text-xs font-semibold uppercase tracking-wide text-muda">
+        <h3 className="text-sm font-semibold text-grafite">
           {titulo}
         </h3>
         <p className="text-sm text-muda">{texto}</p>
@@ -932,7 +932,7 @@ function Item({ rotulo, onEditar, children }) {
   return (
     <div className="flex items-start justify-between gap-3 py-3">
       <div className="flex min-w-0 flex-col gap-0.5">
-        <dt className="text-xs font-semibold uppercase tracking-wide text-muda">
+        <dt className="text-sm font-semibold text-grafite">
           {rotulo}
         </dt>
         <dd className="text-sm text-grafite">{children}</dd>

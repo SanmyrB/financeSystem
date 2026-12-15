@@ -1,6 +1,7 @@
 // Validações e mensagens de Meu perfil (a janela só exibe)
 import { avaliarSenha } from "./passwordStrenght";
 import { mensagemErroDoisFatores } from "./doisFatores";
+import { mensagemDoErro, semInternet } from "./erros";
 
 export const emailValido = (email) =>
   /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(email).trim());
@@ -17,10 +18,9 @@ export function validarTrocaSenha({ atual, nova, confirmar }) {
 
 // Mensagem amigável para erros do login (Supabase Auth)
 // padrao: o texto quando o erro não é nenhum dos conhecidos
-export function mensagemErroPerfil(
-  err,
-  padrao = "Não foi possível salvar. Tente novamente.",
-) {
+// padrao: o texto de quem não está salvando (carregar, criar a conta...);
+// sem ele, vale a mensagem geral de utils/erros.js
+export function mensagemErroPerfil(err, padrao) {
   console.error(err);
   const codigo = err?.code ?? "";
   const texto = String(err?.message ?? "");
@@ -49,5 +49,7 @@ export function mensagemErroPerfil(
   // Função ainda não criada no banco (SQL não rodado)
   if (codigo === "PGRST202")
     return "Isso ainda não está disponível. Tente de novo mais tarde.";
-  return padrao;
+  if (semInternet(err))
+    return "Sem conexão com a internet: confira a rede e tente de novo.";
+  return padrao ?? mensagemDoErro(err);
 }
