@@ -1,9 +1,10 @@
 import { Suspense, useEffect, useState } from "react";
-import { Outlet, useNavigate } from "react-router-dom";
+import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import { Users } from "lucide-react";
 import Aside from "../components/sideBar";
 import Carregando from "../components/Carregando";
 import Avisos from "../components/Avisos";
+import LimiteDeErro from "../components/LimiteDeErro";
 import LembreteDoisFatores from "../components/LembreteDoisFatores";
 import useEspacos from "../hooks/useEspacos";
 import { lerConvitePendente } from "../services/familia";
@@ -11,6 +12,7 @@ import { lerConvitePendente } from "../services/familia";
 const HomePage = ({ session }) => {
   const espacos = useEspacos();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   // Muda a cada troca de espaço: a página aberta é montada de novo e
   // busca os dados do espaço escolhido
   const [versao, setVersao] = useState(0);
@@ -55,10 +57,14 @@ const HomePage = ({ session }) => {
         )}
         {/* Recomenda a verificação em duas etapas para quem não ativou */}
         <LembreteDoisFatores session={session} />
-        {/* A barra lateral fica na tela enquanto a página é baixada */}
-        <Suspense key={versao} fallback={<Carregando />}>
-          <Outlet />
-        </Suspense>
+        {/* A barra lateral fica na tela enquanto a página é baixada e
+            também se a página quebrar (LimiteDeErro): trocar de aba ou de
+            espaço tenta desenhar de novo */}
+        <LimiteDeErro chave={`${pathname}|${versao}`}>
+          <Suspense key={versao} fallback={<Carregando />}>
+            <Outlet />
+          </Suspense>
+        </LimiteDeErro>
       </main>
       {/* Confirmações curtas depois de salvar (components/Avisos.jsx) */}
       <Avisos />

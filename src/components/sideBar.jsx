@@ -5,6 +5,7 @@ import { adiantarPagina } from "../pages/carregadores";
 import Button from "./button";
 import BarraDeAbas from "./BarraDeAbas";
 import SeletorEspaco from "./SeletorEspaco";
+import RelatarProblema from "./RelatarProblema";
 import {
   House,
   Wallet,
@@ -15,6 +16,7 @@ import {
   HandCoins,
   Landmark,
   CircleHelp,
+  MessageSquareWarning,
 } from "lucide-react";
 
 // pagina: nome em pages/carregadores.js, para adiantar o download
@@ -88,6 +90,7 @@ function Secao({ rotulo, itens, onNavegar, tour, children }) {
 
 export default function Sidebar({ espacos }) {
   const [aberto, setAberto] = useState(false);
+  const [relatando, setRelatando] = useState(false);
   const onFechar = useCallback(() => setAberto(false), []);
   const navigate = useNavigate();
   const { pathname } = useLocation();
@@ -172,6 +175,18 @@ export default function Sidebar({ espacos }) {
               <CircleHelp size={18} />
               Ver tutorial
             </button>
+            {/* E-mail com a página e o último erro (RelatarProblema.jsx) */}
+            <button
+              type="button"
+              onClick={() => {
+                onFechar();
+                setRelatando(true);
+              }}
+              className="flex items-center gap-3 rounded-lg px-4 py-2.5 text-left text-sm text-muda transition hover:bg-nevoa hover:text-ardosia"
+            >
+              <MessageSquareWarning size={18} />
+              Relatar um problema
+            </button>
           </Secao>
         </div>
 
@@ -204,6 +219,10 @@ export default function Sidebar({ espacos }) {
           </p>
         </div>
       </aside>
+
+      {/* Fora da barra: no celular ela é movida com transform, e a janela
+          ficaria presa dentro dela */}
+      {relatando && <RelatarProblema onFechar={() => setRelatando(false)} />}
     </>
   );
 }

@@ -59,6 +59,15 @@ export default function Privacidade() {
             navegador, data e hora) guardados pelos nossos fornecedores para
             segurança.
           </li>
+          <li>
+            <strong>Registros de erro:</strong> quando algo quebra no app
+            enquanto você está logado, guardamos a mensagem técnica do erro,
+            a tela em que ele aconteceu, o navegador (por exemplo, “Chrome no
+            Windows”), a versão do app e a data, ligados à sua conta. Antes
+            de enviar, o app tira e-mails, códigos e valores da mensagem.
+            Nenhum valor, descrição de lançamento ou outro dado financeiro
+            vai junto.
+          </li>
         </Lista>
         <p>
           Não pedimos senha de banco, número de cartão, CPF nem localização.
@@ -84,6 +93,10 @@ export default function Privacidade() {
             <strong>Segurança</strong> (registros de acesso, confirmação de
             e-mail, limite de tentativas de login): legítimo interesse e
             proteção da sua conta (art. 7º, IX).
+          </li>
+          <li>
+            <strong>Encontrar e corrigir falhas</strong> (registros de erro):
+            legítimo interesse em manter o serviço funcionando (art. 7º, IX).
           </li>
         </Lista>
         <p>
@@ -137,7 +150,9 @@ export default function Privacidade() {
           Por isso, os dados de uma conta apagada ainda podem existir nessas
           cópias por até 90 dias, sem nenhum uso, até serem descartados
           automaticamente. Registros técnicos dos fornecedores são
-          descartados no ciclo deles.
+          descartados no ciclo deles. Os registros de erro são apagados 90
+          dias depois da última vez que o erro aconteceu, ou na hora, se você
+          apagar a conta.
         </p>
       </Secao>
 

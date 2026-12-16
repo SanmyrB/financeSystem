@@ -22,6 +22,18 @@ Cada aba tem um tour guiado, que aparece sozinho na primeira vez que a pessoa a 
 
 Os botões dizem o que fazem ("Criar cartão", "Salvar alterações", "Registrar aporte"), e cada ação termina com uma confirmação curta no canto da tela, com o mesmo verbo ("Cartão criado"). Quando algo dá errado, a mensagem diz o que aconteceu e o que fazer: sem internet, sessão encerrada, falta de permissão ou nome repetido (`src/utils/erros.js`). Um mês sem lançamentos indica onde registrar o primeiro.
 
+Se uma tela quebrar, aparece um aviso no lugar dela, e não a página em branco, com o número do erro e os botões "Recarregar a página" e "Relatar o problema". A barra lateral continua funcionando, e trocar de aba tenta desenhar a tela de novo (`src/components/LimiteDeErro.jsx`).
+
+## Relatar um problema
+
+No menu, abaixo de Ver tutorial (no celular, em Mais), o item Relatar um problema abre uma janela que promete resposta em até 2 dias úteis. O botão "Escrever o e-mail" abre o e-mail da pessoa já com o assunto, um roteiro ("O que aconteceu", "O que você esperava") e os detalhes: a página, a data, a versão do app, o navegador e o número do último erro registrado. Quem usa e-mail no navegador, em que o botão não abre nada, pode copiar o endereço e os detalhes. O e-mail e o prazo ficam em `src/utils/suporte.js`. Por enquanto, o e-mail é o mesmo do contato da Política de Privacidade.
+
+## Registro de erros
+
+Quando algo que o app não esperava dá errado com alguém logado (uma tela que quebra, um erro solto na página ou uma mensagem genérica de "o servidor não respondeu"), o navegador manda um resumo técnico para a tabela `erros_app` do Supabase. Isso inclui a mensagem, a parte do código, a página, o navegador resumido e a versão (o commit publicado). Antes de mandar, o app tira e-mails, ids, códigos de link e valores (`src/utils/registroDeErros.js`). Não são registrados os erros esperados (sem internet, sessão vencida, publicação nova), os de extensões ou antivírus nem, no `npm run dev`, nenhum erro. Para testar o envio, use `npm run build` e `npm run preview`.
+
+O banco só aceita pela função `registrar_erro` (`supabase/registro-de-erros.sql`, rodado no SQL Editor). O mesmo erro em 24 h só soma uma vez, há limite de 20 erros novos por pessoa e 300 no total por hora, e cada erro some 90 dias depois da última ocorrência, ou na hora em que a pessoa apaga a conta. Ninguém lê a tabela pelo app: os erros são vistos no painel (Table Editor › erros_app). O número que aparece na tela de erro e no e-mail do Relatar um problema é o id da linha.
+
 ## Ocultar valores
 
 O olho no alto de cada tela esconde todos os valores em reais do app, inclusive os números dos gráficos, até ser tocado de novo. A escolha fica guardada no aparelho. Continuam aparecendo os campos em que a pessoa digita um valor, o valor da parcela calculado enquanto ela digita, a configuração inicial e os arquivos do Exportar.
@@ -38,7 +50,7 @@ Nos totais do mês (Início, Transações e Orçamento), a compra no crédito co
 
 No fim da página fica o ninho do Renato, o joão-de-barro. É a gamificação do app, que premia só o hábito de olhar as finanças, nunca valor ou gasto. Cada dia em que a pessoa abre o Início vira uma bolinha de barro no ninho, que passa por galho, base, paredes e ninho pronto a cada 40 bolinhas. A semana vai de domingo às 15h ao domingo seguinte às 15h (horário de Brasília) e conta quando a pessoa abre o Início em pelo menos 3 dias diferentes. Semanas contadas uma atrás da outra formam a sequência, e uma semana perdida não tira barro do ninho. O estado fica no cadastro do login, com no máximo uma gravação por dia. Os desenhos são provisórios. O jogo pode ser desligado em Configurações.
 
-Ao lado do ninho fica a revisão da semana. Ela fica pronta todo domingo às 15h e mostra a semana de domingo a sábado que acabou de fechar: quanto entrou, quanto saiu, quanto foi investido e a categoria cujo gasto mais se afastou da média das 4 semanas anteriores. Os gastos fixos, como o aluguel, ficam fora dessa comparação, porque caem uma vez por mês. Quem começou a usar o app há menos tempo compara com as semanas que já tem. A revisão aparece mesmo com o jogo desligado e segue o espaço escolhido (pessoal ou Família).
+Ao lado do ninho fica a revisão da semana. Ela fica pronta todo domingo às 15h e mostra a semana de domingo a sábado que acabou de fechar: quanto entrou, quanto saiu, quanto foi investido e a categoria cujo gasto mais se afastou da média das 4 semanas anteriores. Os gastos fixos, como o aluguel, ficam fora dessa comparação, porque caem uma vez por mês. Quem começou a usar o app há menos tempo compara com as semanas que já tem. A revisão aparece mesmo com o jogo desligado, e então ocupa a largura toda, com o título, os valores e a categoria lado a lado. Ela segue o espaço escolhido (pessoal ou Família).
 
 Em seguida, há 3 gráficos principais. O primeiro é um gráfico de cascata, que parte do total de entradas e desce até a sobra, passando pelos gastos fixos, essenciais e supérfluos, e termina com o valor investido. O segundo compara o gasto de cada categoria com o orçado, destacando as que já passaram do limite e as que estão perto de passar. Por fim, o terceiro mostra o ritmo de gastos do usuário, comparando o gasto do mês com a mediana dos últimos 6 meses. O ritmo segue a mesma regra das saídas do mês: a compra no crédito entra de uma vez no dia do vencimento da fatura, tanto no mês escolhido quanto no mês típico, e o total do gráfico bate com as saídas do mês. Já a revisão da semana segue a data da compra.
 
@@ -116,6 +128,10 @@ Os cálculos do sistema (saldos, cartão, orçamento, metas, investimentos, leit
 
 Toda semana, uma rotina do GitHub Actions (`.github/workflows/backup.yml`) copia o banco do Supabase e guarda a cópia criptografada por 90 dias. As instruções para abrir e restaurar um backup estão no começo desse arquivo.
 
+## Banco sempre ativo
+
+No plano gratuito, o Supabase pausa o projeto que passa uma semana com pouca atividade, e o app fica fora do ar até alguém reativar pelo painel. Para isso não acontecer, uma rotina diária do GitHub Actions (`.github/workflows/manter-ativo.yml`) faz uma leitura pequena no banco, com o mesmo segredo do backup. O GitHub desliga as rotinas agendadas depois de 60 dias sem commit no repositório; se isso acontecer, é só reativar na aba Actions.
+
 ## Verificação em duas etapas
 
 Opcional e recomendada: cada pessoa ativa em Meu perfil, lendo um QR code com um app autenticador (Google Authenticator, Microsoft Authenticator, gerenciador de senhas). Depois disso, o login pede o código de 6 números logo após a senha, e trocar a senha ou apagar a conta também pedem o código. Enquanto a pessoa não ativa, uma faixa no topo das páginas recomenda ativar; "Agora não" esconde a faixa por 30 dias.
@@ -162,7 +178,6 @@ Ideias já discutidas e anotadas, mas ainda não implementadas. A ordem não é 
 - **Content-Security-Policy valendo:** trocar o modo só observando pelo que bloqueia, depois de usar o app com o console aberto sem nenhum aviso.
 - **Projeto Supabase separado para desenvolvimento,** que também serve para testar a restauração de um backup.
 - **Testes a cada envio ao GitHub** (integração contínua).
-- **Monitoramento de erros** no site publicado.
 - **Atualizar as dependências** com correções de segurança.
 - **Instalar o app no celular** (PWA) e **prévia do link** ao compartilhar (Open Graph).
 
@@ -175,4 +190,4 @@ Ideias já discutidas e anotadas, mas ainda não implementadas. A ordem não é 
 
 A ideia é, futuramente, adicionar módulos em que seja possível criar uma família e fazer a gestão financeira dela, além de módulos para pequenos comércios e condomínios, sempre com foco em transparência e gestão financeira.
 
-Atualizado em: 14/12/2026
+Atualizado em: 16/12/2026

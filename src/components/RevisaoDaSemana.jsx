@@ -13,8 +13,14 @@ import {
 // domingo às 15h (regras em utils/revisao.js). Lê as 5 semanas (a revisada
 // e as 4 da comparação) numa leitura só, pelo cache (services/cache.js).
 // desde: data do primeiro lançamento do espaço; versao: muda quando um
-// lançamento novo é salvo no Início.
-export default function RevisaoDaSemana({ desde, versao, className = "" }) {
+// lançamento novo é salvo no Início. largo: ocupa a largura toda (ninho
+// desligado); no computador, título, valores e categoria ficam lado a lado.
+export default function RevisaoDaSemana({
+  desde,
+  versao,
+  largo = false,
+  className = "",
+}) {
   const { brl } = useMoeda();
   // A semana é a da abertura da página (vira no domingo às 15h)
   const [periodo] = useState(() => semanaDaRevisao());
@@ -48,7 +54,11 @@ export default function RevisaoDaSemana({ desde, versao, className = "" }) {
     <section
       data-tour="revisao"
       aria-labelledby="titulo-revisao"
-      className={`flex min-w-0 flex-col gap-4 ${className}`}
+      className={`min-w-0 gap-4 ${
+        largo
+          ? "grid lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1.2fr)] lg:items-start lg:gap-x-12"
+          : "flex flex-col"
+      } ${className}`}
     >
       <div>
         <h2
@@ -65,9 +75,11 @@ export default function RevisaoDaSemana({ desde, versao, className = "" }) {
       </div>
 
       {!r ? (
-        <Esqueleto className="block h-24 w-full rounded-xl" />
+        <Esqueleto
+          className={`block h-24 w-full rounded-xl ${largo ? "lg:col-span-2" : ""}`}
+        />
       ) : r.quantidade === 0 ? (
-        <p className="text-sm text-muda">
+        <p className={`text-sm text-muda ${largo ? "lg:col-span-2" : ""}`}>
           Nenhum lançamento nessa semana.
         </p>
       ) : (
