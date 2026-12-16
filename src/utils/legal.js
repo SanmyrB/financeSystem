@@ -9,7 +9,8 @@
 // a tela de aceite de novo no próximo acesso.
 // ---------------------------------------------------------------------
 
-export const VERSAO_TERMOS = "2026-12-12";
+// 2026-12-16: registros de erro (supabase/registro-de-erros.sql)
+export const VERSAO_TERMOS = "2026-12-16";
 
 // "2026-12-11" -> "11/12/2026"
 export const dataDaVersao = (versao = VERSAO_TERMOS) =>

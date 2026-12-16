@@ -1,7 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { mensagemDoErro } from "./erros";
+import { mensagemDoErro, quandoErroInesperado } from "./erros";
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  quandoErroInesperado(null);
+});
 
 describe("mensagemDoErro", () => {
   it("sem internet: diz o que aconteceu e o que fazer", () => {
@@ -44,5 +47,25 @@ describe("mensagemDoErro", () => {
     expect(mensagemDoErro(new Error("x"), "excluir")).toMatch(
       /^Não foi possível excluir\. O servidor não respondeu como esperado: tente de novo em alguns instantes e, se continuar, recarregue a página\.$/,
     );
+  });
+
+  it("só o erro que nenhuma regra reconhece vai para o registro de erros", () => {
+    const ouvir = vi.fn();
+    quandoErroInesperado(ouvir);
+    mensagemDoErro(new TypeError("Failed to fetch"));
+    mensagemDoErro({ code: "23505" });
+    mensagemDoErro({ code: "P0001", message: "A meta já terminou." });
+    expect(ouvir).not.toHaveBeenCalled();
+
+    const estranho = { code: "XX000", message: "algo estranho" };
+    mensagemDoErro(estranho, "excluir");
+    expect(ouvir).toHaveBeenCalledWith(estranho, "excluir");
+  });
+
+  it("se o registro falhar, a mensagem sai igual", () => {
+    quandoErroInesperado(() => {
+      throw new Error("registro quebrou");
+    });
+    expect(mensagemDoErro(new Error("x"))).toMatch(/O servidor não respondeu como esperado/);
   });
 });

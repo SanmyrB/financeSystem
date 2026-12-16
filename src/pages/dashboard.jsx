@@ -493,6 +493,7 @@ export default function DashboardPage({ session }) {
         <RevisaoDaSemana
           desde={limites.min}
           versao={versao}
+          largo={!jogo}
           className={jogo ? "" : "lg:col-span-2"}
         />
       </div>

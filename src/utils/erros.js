@@ -25,6 +25,14 @@ function sessaoTerminou(err) {
   );
 }
 
+// Erro que nenhuma regra abaixo reconhece: avisa quem pediu para saber (o
+// registro de erros, ligado em main.jsx). O aviso entra por aqui, e não por
+// um import do banco, para este arquivo continuar fácil de testar.
+let aoErroInesperado = null;
+export function quandoErroInesperado(ouvir) {
+  aoErroInesperado = ouvir;
+}
+
 export function mensagemDoErro(err, acao = "salvar", especificas = {}) {
   const inicio = `Não foi possível ${acao}.`;
   if (err?.code && especificas[err.code]) return especificas[err.code];
@@ -39,5 +47,10 @@ export function mensagemDoErro(err, acao = "salvar", especificas = {}) {
     return `${inicio} Há lançamentos ligados a este item.`;
   // Mensagem escrita pelo próprio banco (raise exception nas funções)
   if (err?.code === "P0001" && err.message) return err.message;
+  try {
+    aoErroInesperado?.(err, acao);
+  } catch {
+    // o registro nunca atrapalha a mensagem
+  }
   return `${inicio} O servidor não respondeu como esperado: tente de novo em alguns instantes e, se continuar, recarregue a página.`;
 }

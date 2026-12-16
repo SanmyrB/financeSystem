@@ -1,0 +1,58 @@
+# =====================================================================
+# Mantém o banco do A Par acordado (grátis)
+#
+# No plano gratuito, o Supabase pausa o projeto que passa uma semana com
+# pouca atividade no banco, e o app fica fora do ar até alguém reativar
+# pelo painel. Uma vez por dia (e sempre que você clicar em "Run workflow"
+# na aba Actions), esta rotina faz uma leitura pequena no banco: conta as
+# linhas de uma tabela, sem trazer nenhum dado para o log.
+#
+# Usa o mesmo segredo do backup (SUPABASE_DB_URL): nada novo para cadastrar.
+#
+# Se mesmo assim chegar o e-mail do Supabase avisando que o projeto vai ser
+# pausado, abra o projeto no painel (isso já conta como atividade) e avise:
+# aí a leitura passa a ser feita pela API do app.
+#
+# O GitHub desliga as rotinas agendadas de repositórios públicos depois de
+# 60 dias sem nenhum commit (ele avisa por e-mail antes). Se acontecer,
+# reative em Actions > Manter o banco ativo > Enable workflow.
+# =====================================================================
+name: Manter o banco ativo
+
+on:
+  schedule:
+    - cron: "23 10 * * *" # todo dia, 10h23 UTC (7h23 em Brasília)
+  workflow_dispatch:
+
+# Só lê o segredo: não mexe no código nem no repositório
+permissions: {}
+
+concurrency:
+  group: manter-ativo
+  cancel-in-progress: true
+
+jobs:
+  ler-o-banco:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ler o banco
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          set -euo pipefail
+          if [ -z "$SUPABASE_DB_URL" ]; then
+            echo "::error::Falta o segredo SUPABASE_DB_URL (o mesmo do backup)."; exit 1
+          fi
+          if ! command -v psql >/dev/null; then
+            sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client
+          fi
+          # O resultado e as mensagens do psql não vão para o log, que é
+          # público: só "respondeu" ou "não respondeu"
+          if psql "$SUPABASE_DB_URL" --no-psqlrc --quiet --tuples-only \
+               --command "select count(*) from public.espacos" >/dev/null 2>&1; then
+            echo "O banco respondeu em $(date -u +'%F %T') UTC."
+          else
+            echo "::error::O banco não respondeu. Confira no painel do Supabase se o projeto está pausado e se o segredo SUPABASE_DB_URL ainda vale."
+            exit 1
+          fi

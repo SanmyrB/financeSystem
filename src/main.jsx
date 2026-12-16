@@ -5,6 +5,11 @@ import { BrowserRouter } from "react-router-dom";
 import "./theme/tailwind.css";
 import { aplicarTema, acompanharSistema } from "./utils/tema";
 import { soAdiantando } from "./pages/carregadores";
+import LimiteDeErro from "./components/LimiteDeErro";
+import { instalarRegistroDeErros } from "./services/registroDeErros";
+
+// Erros que o app não esperava vão para o banco (supabase/registro-de-erros.sql)
+instalarRegistroDeErros();
 
 // O index.html já aplicou o tema; aqui ele passa a acompanhar o sistema
 // (quando a escolha é "Igual ao navegador")
@@ -28,7 +33,11 @@ window.addEventListener("vite:preloadError", (evento) => {
 createRoot(document.getElementById("root")).render(
   <StrictMode>
     <BrowserRouter>
-      <App />
+      {/* Última rede: se algo quebrar fora das páginas internas (login,
+          configuração inicial, convite), aparece um aviso, não a tela branca */}
+      <LimiteDeErro telaCheia>
+        <App />
+      </LimiteDeErro>
     </BrowserRouter>
   </StrictMode>,
 );
