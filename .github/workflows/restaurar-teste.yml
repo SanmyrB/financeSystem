@@ -124,6 +124,16 @@ jobs:
           # um psql mais antigo não conhece. O arquivo é nosso: essas duas
           # linhas podem sair.
           sed -i -E '/^\\(un)?restrict /d' backup/*.sql
+          # Backups anteriores a 17/12/2026 trazem as duas tabelas de vetores
+          # do Storage, que um projeto novo não deixa preencher. O comando
+          # oficial do Supabase as deixa de fora; o A Par não as usa.
+          awk '/^COPY "?storage"?\."?(buckets_vectors|vector_indexes)"? / { pular = 1; next }
+               pular && /^\\\.$/ { pular = 0; next }
+               pular { linhas++; next }
+               { print }
+               END { if (linhas > 0) print "Tabelas de vetores do Storage com dados ficaram de fora." > "/dev/stderr" }' \
+            backup/data.sql > backup/data.limpo
+          mv backup/data.limpo backup/data.sql
           ls backup
 
       - name: Restaurar
