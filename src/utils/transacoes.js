@@ -97,9 +97,91 @@ export function contasDoMes(lista, contas) {
 export const formasDoMes = (lista) =>
   Object.keys(FORMAS).filter((f) => lista.some((l) => l.forma_pagamento === f));
 
+// ---------- Quem lançou (só no espaço Família) ----------
+
+// membros: [{ id, nome, eu }] (services/familia.js, buscarFamilia).
+// Devolve Map id -> { nome, eu }, com o nome curto: o primeiro nome, ou o
+// nome inteiro quando dois membros têm o mesmo primeiro nome.
+export function nomesDosMembros(membros) {
+  const primeiro = (nome) => (nome ?? "").trim().split(/\s+/)[0] || "Sem nome";
+  const vezes = new Map();
+  for (const m of membros)
+    vezes.set(primeiro(m.nome), (vezes.get(primeiro(m.nome)) ?? 0) + 1);
+  return new Map(
+    membros.map((m) => [
+      m.id,
+      {
+        nome:
+          vezes.get(primeiro(m.nome)) > 1
+            ? (m.nome ?? "").trim() || "Sem nome"
+            : primeiro(m.nome),
+        eu: !!m.eu,
+      },
+    ]),
+  );
+}
+
+export const AUTOR_SAIU = "saiu";
+export const AUTOR_APAGADO = "apagado";
+
+// Quem lançou: { chave, rotulo, frase, nome, eu }
+//   chave: o id da pessoa, ou AUTOR_SAIU / AUTOR_APAGADO (para o filtro)
+//   rotulo: para a coluna e o filtro ("Você", "Ana", "Saiu da Família")
+//   frase: para o meio de uma frase ("Lançado por você.")
+//   nome: para a planilha, que pode ir para a outra pessoa (sem "Você")
+// O autor fica vazio quando a conta dele é apagada. Quem saiu da Família
+// não está mais entre os membros, e o nome dele deixa de ser visível.
+export function autorDe(l, autores) {
+  if (!l.criado_por)
+    return {
+      chave: AUTOR_APAGADO,
+      rotulo: "Conta apagada",
+      frase: "alguém que apagou a conta",
+      nome: "Conta apagada",
+      eu: false,
+    };
+  const membro = autores.get(l.criado_por);
+  if (!membro)
+    return {
+      chave: AUTOR_SAIU,
+      rotulo: "Saiu da Família",
+      frase: "alguém que saiu da Família",
+      nome: "Saiu da Família",
+      eu: false,
+    };
+  return {
+    chave: l.criado_por,
+    rotulo: membro.eu ? "Você" : membro.nome,
+    frase: membro.eu ? "você" : membro.nome,
+    nome: membro.nome,
+    eu: membro.eu,
+  };
+}
+
+// Quem lançou algo no mês, para o filtro: [{ chave, rotulo }], com você
+// primeiro, os outros membros em ordem alfabética e, no fim, quem saiu e
+// as contas apagadas
+export function autoresDoMes(lista, autores) {
+  const mapa = new Map();
+  for (const l of lista) {
+    const a = autorDe(l, autores);
+    mapa.set(a.chave, a);
+  }
+  const peso = (a) =>
+    a.eu ? 0 : a.chave === AUTOR_SAIU ? 2 : a.chave === AUTOR_APAGADO ? 3 : 1;
+  return [...mapa.values()]
+    .sort(
+      (a, b) => peso(a) - peso(b) || a.rotulo.localeCompare(b.rotulo, "pt-BR"),
+    )
+    .map(({ chave, rotulo }) => ({ chave, rotulo }));
+}
+
 // filtros: { busca, tipo: "todos" | "entrada" | "saida",
-//            categoria: "" | id, conta: "" | chaveConta, forma: "" | forma }
-export function filtrar(lista, filtros, nomes) {
+//            categoria: "" | id, conta: "" | chaveConta, forma: "" | forma,
+//            autor: "" | chave de autorDe }
+// autores (Map de nomesDosMembros, só na Família): libera o filtro por quem
+// lançou e a busca pelo nome de quem lançou
+export function filtrar(lista, filtros, nomes, autores = null) {
   const termo = semAcento(filtros.busca.trim());
   return lista.filter((l) => {
     if (filtros.tipo !== "todos" && l.tipo !== filtros.tipo) return false;
@@ -107,8 +189,16 @@ export function filtrar(lista, filtros, nomes) {
       return false;
     if (filtros.conta && chaveConta(l) !== filtros.conta) return false;
     if (filtros.forma && l.forma_pagamento !== filtros.forma) return false;
+    const autor = autores ? autorDe(l, autores) : null;
+    if (filtros.autor && autor?.chave !== filtros.autor) return false;
     if (!termo) return true;
-    const texto = [l.descricao, l.categorias?.nome, nomeDaConta(l, nomes)]
+    const texto = [
+      l.descricao,
+      l.categorias?.nome,
+      nomeDaConta(l, nomes),
+      autor?.nome,
+      autor?.rotulo,
+    ]
       .map(semAcento)
       .join(" ");
     return texto.includes(termo);
@@ -154,7 +244,9 @@ export function tipoDaSelecao(lista) {
 // ";" separa colunas, vírgula decimal, BOM para os acentos.
 // espacos ([{ id, nome }], opcional): acrescenta a coluna "Espaço", para a
 // planilha com os lançamentos de todos os espaços (utils/exportacao.js)
-export function gerarCSV(lista, nomes, { espacos } = {}) {
+// autores (Map de nomesDosMembros, opcional): acrescenta "Lançado por",
+// para a tabela da Família
+export function gerarCSV(lista, nomes, { espacos, autores } = {}) {
   const celula = (v) => {
     const t = String(v ?? "");
     return /[;"\r\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
@@ -172,6 +264,7 @@ export function gerarCSV(lista, nomes, { espacos } = {}) {
     ...(espacos ? ["Espaço"] : []),
     "Data",
     "Descrição",
+    ...(autores ? ["Lançado por"] : []),
     "Tipo",
     "Categoria",
     "Conta",
@@ -183,6 +276,7 @@ export function gerarCSV(lista, nomes, { espacos } = {}) {
     ...(espacos ? [texto(espaco(l.espaco_id))] : []),
     l.data.split("-").reverse().join("/"),
     texto(l.descricao),
+    ...(autores ? [texto(autorDe(l, autores).nome)] : []),
     texto(TIPOS[l.tipo] ?? l.tipo),
     texto(l.categorias?.nome ?? ""),
     texto(nomeDaConta(l, nomes)),

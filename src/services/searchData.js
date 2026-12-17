@@ -289,7 +289,7 @@ export const buscarTransacoes = comCache(
       supabase
         .from(realeases)
         .select(
-          "id, data, descricao, tipo, valor, forma_pagamento, categoria_id, carteira_id, carteira_destino_id, cartao_id, compra_parcelada_id, parcela, categorias(nome, grupo), compras_parceladas(total_parcelas)",
+          "id, data, descricao, tipo, valor, forma_pagamento, categoria_id, carteira_id, carteira_destino_id, cartao_id, compra_parcelada_id, parcela, criado_por, categorias(nome, grupo), compras_parceladas(total_parcelas)",
           opcoes,
         )
         .eq("espaco_id", espaco)

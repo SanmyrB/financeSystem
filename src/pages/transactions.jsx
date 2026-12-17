@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useOutletContext } from "react-router-dom";
 import {
   Search,
   ChevronDown,
@@ -56,6 +57,9 @@ import {
   tipoDaSelecao,
   gerarCSV,
   baixarArquivo,
+  nomesDosMembros,
+  autorDe,
+  autoresDoMes,
 } from "../utils/transacoes";
 import { mensagemDoErro } from "../utils/erros";
 import { avisar } from "../utils/avisos";
@@ -71,6 +75,10 @@ const CAMPO_EDICAO =
 const GRADE =
   "grid items-center gap-x-3 px-3 grid-cols-[1rem_2.75rem_minmax(0,1fr)_auto_1.25rem] lg:grid-cols-[1rem_2.75rem_minmax(0,1fr)_10rem_8rem_1.25rem] xl:grid-cols-[1rem_2.75rem_minmax(0,1fr)_10rem_10rem_8rem_1.25rem]";
 
+// Na Família entra "lançado por" (lg) logo depois da descrição
+const GRADE_FAMILIA =
+  "grid items-center gap-x-3 px-3 grid-cols-[1rem_2.75rem_minmax(0,1fr)_auto_1.25rem] lg:grid-cols-[1rem_2.75rem_minmax(0,1fr)_7rem_10rem_8rem_1.25rem] xl:grid-cols-[1rem_2.75rem_minmax(0,1fr)_7rem_10rem_10rem_8rem_1.25rem]";
+
 const CAIXA = "size-4 cursor-pointer accent-ardosia disabled:cursor-default";
 
 const FILTROS_VAZIOS = {
@@ -79,6 +87,7 @@ const FILTROS_VAZIOS = {
   categoria: "",
   conta: "",
   forma: "",
+  autor: "",
 };
 
 const ORDEM_INICIAL = { campo: "data", dir: "desc" };
@@ -117,6 +126,15 @@ function Campo({ label, children, className = "" }) {
 const Transactions = ({ session }) => {
   // Valores em reais, ou escondidos pelo olho do cabeçalho
   const { brl } = useMoeda();
+  // Na Família, cada lançamento mostra quem lançou (pages/home.jsx passa
+  // os espaços já carregados). Fora dela, autores fica null.
+  const espacos = useOutletContext();
+  const membros = espacos?.naFamilia ? espacos.familia.membros : null;
+  const autores = useMemo(
+    () => (membros ? nomesDosMembros(membros) : null),
+    [membros],
+  );
+  const grade = autores ? GRADE_FAMILIA : GRADE;
   const hoje = new Date();
   const [periodo, setPeriodo] = useState({
     ano: hoje.getFullYear(),
@@ -188,9 +206,13 @@ const Transactions = ({ session }) => {
   const categorias = useMemo(() => categoriasDoMes(lista), [lista]);
   const contasMes = useMemo(() => contasDoMes(lista, contas), [lista, contas]);
   const formasMes = useMemo(() => formasDoMes(lista), [lista]);
+  const autoresMes = useMemo(
+    () => (autores ? autoresDoMes(lista, autores) : []),
+    [lista, autores],
+  );
   const visiveis = useMemo(
-    () => ordenar(filtrar(lista, filtros, contas), ordem),
-    [lista, filtros, contas, ordem],
+    () => ordenar(filtrar(lista, filtros, contas, autores), ordem),
+    [lista, filtros, contas, autores, ordem],
   );
 
   const t = useMemo(() => totais(visiveis), [visiveis]);
@@ -210,7 +232,8 @@ const Transactions = ({ session }) => {
     filtros.tipo !== "todos" ||
     filtros.categoria ||
     filtros.conta ||
-    filtros.forma;
+    filtros.forma ||
+    filtros.autor;
 
   const marcaveis = useMemo(() => selecionaveis(visiveis), [visiveis]);
   const selecionados = marcaveis.filter((l) => marcados.has(l.id));
@@ -281,7 +304,10 @@ const Transactions = ({ session }) => {
 
   function exportar() {
     const mes = `${periodo.ano}-${String(periodo.mes).padStart(2, "0")}`;
-    baixarArquivo(gerarCSV(visiveis, contas), `transacoes-${mes}.csv`);
+    baixarArquivo(
+      gerarCSV(visiveis, contas, { autores }),
+      `transacoes-${mes}.csv`,
+    );
   }
 
   function cabecalhoOrdenavel(campo, rotulo, className = "") {
@@ -382,6 +408,7 @@ const Transactions = ({ session }) => {
   function linha(l) {
     const aberto = abertoId === l.id;
     const marcado = marcados.has(l.id);
+    const autor = autores ? autorDe(l, autores) : null;
     return (
       <div
         role="button"
@@ -395,7 +422,7 @@ const Transactions = ({ session }) => {
           }
         }}
         aria-expanded={aberto}
-        className={`${GRADE} w-full cursor-pointer border-b border-borda/30 py-3 text-left text-sm transition focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-celeste ${
+        className={`${grade} w-full cursor-pointer border-b border-borda/30 py-3 text-left text-sm transition focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-celeste ${
           aberto
             ? "bg-celeste/20"
             : marcado
@@ -438,8 +465,14 @@ const Transactions = ({ session }) => {
           <span className="block truncate text-xs text-muda xl:hidden">
             {nomeCategoria(l)}
             <span className="lg:hidden"> · {nomeDaConta(l, contas)}</span>
+            {autor && <span className="lg:hidden"> · por {autor.frase}</span>}
           </span>
         </span>
+        {autor && (
+          <span className="hidden truncate text-muda lg:block">
+            {autor.rotulo}
+          </span>
+        )}
         <span className="hidden truncate text-muda xl:block">
           {nomeCategoria(l)}
         </span>
@@ -464,8 +497,13 @@ const Transactions = ({ session }) => {
   function detalheBloqueado(l) {
     return (
       <div className="flex flex-col gap-3">
-        <div className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
+        <div
+          className={`grid grid-cols-2 gap-3 text-sm ${autores ? "sm:grid-cols-5" : "sm:grid-cols-4"}`}
+        >
           <Campo label="Data">{l.data.split("-").reverse().join("/")}</Campo>
+          {autores && (
+            <Campo label="Lançado por">{autorDe(l, autores).rotulo}</Campo>
+          )}
           <Campo label="Conta">{nomeDaConta(l, contas)}</Campo>
           <Campo label="Forma">{FORMAS[l.forma_pagamento]}</Campo>
           <Campo label="Valor">{brl(l.valor)}</Campo>
@@ -497,6 +535,11 @@ const Transactions = ({ session }) => {
         onKeyDown={(e) => e.key === "Escape" && fechar()}
         className="flex flex-col gap-4"
       >
+        {autores && (
+          <p className="text-sm text-muda">
+            Lançado por {autorDe(l, autores).frase}.
+          </p>
+        )}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <Campo label="Descrição" className="sm:col-span-2">
             <input
@@ -755,7 +798,11 @@ const Transactions = ({ session }) => {
             <input
               value={filtros.busca}
               onChange={(e) => mudarFiltro({ busca: e.target.value })}
-              placeholder="Buscar por descrição, categoria ou conta"
+              placeholder={
+                autores
+                  ? "Buscar por descrição, categoria, conta ou pessoa"
+                  : "Buscar por descrição, categoria ou conta"
+              }
               className={`${CAMPO} w-full pl-10`}
             />
           </label>
@@ -786,7 +833,7 @@ const Transactions = ({ session }) => {
           <select
             value={filtros.categoria}
             onChange={(e) => mudarFiltro({ categoria: e.target.value })}
-            className={`${CAMPO} min-w-0 flex-1 sm:max-w-52`}
+            className={`${CAMPO} min-w-0 flex-1 sm:max-w-52 lg:min-w-44`}
           >
             <option value="">Todas as categorias</option>
             {categorias.map((c) => (
@@ -799,7 +846,7 @@ const Transactions = ({ session }) => {
           <select
             value={filtros.conta}
             onChange={(e) => mudarFiltro({ conta: e.target.value })}
-            className={`${CAMPO} min-w-0 flex-1 sm:max-w-52`}
+            className={`${CAMPO} min-w-0 flex-1 sm:max-w-52 lg:min-w-44`}
           >
             <option value="">Todas as contas</option>
             {contasMes.map((c) => (
@@ -812,7 +859,7 @@ const Transactions = ({ session }) => {
           <select
             value={filtros.forma}
             onChange={(e) => mudarFiltro({ forma: e.target.value })}
-            className={`${CAMPO} min-w-0 flex-1 sm:max-w-44`}
+            className={`${CAMPO} min-w-0 flex-1 sm:max-w-44 lg:min-w-44`}
           >
             <option value="">Todas as formas</option>
             {formasMes.map((f) => (
@@ -821,6 +868,22 @@ const Transactions = ({ session }) => {
               </option>
             ))}
           </select>
+
+          {autores && (
+            <select
+              value={filtros.autor}
+              onChange={(e) => mudarFiltro({ autor: e.target.value })}
+              aria-label="Lançado por"
+              className={`${CAMPO} min-w-0 flex-1 sm:max-w-44 lg:min-w-44`}
+            >
+              <option value="">Todas as pessoas</option>
+              {autoresMes.map((a) => (
+                <option key={a.chave} value={a.chave}>
+                  {a.rotulo}
+                </option>
+              ))}
+            </select>
+          )}
 
           {temFiltro && (
             <button
@@ -950,7 +1013,7 @@ const Transactions = ({ session }) => {
                 }`}
               >
                 <div
-                  className={`${GRADE} sticky top-0 z-10 border-b border-borda/50 bg-superficie py-3 text-sm font-semibold text-grafite`}
+                  className={`${grade} sticky top-0 z-10 border-b border-borda/50 bg-superficie py-3 text-sm font-semibold text-grafite`}
                 >
                   <input
                     type="checkbox"
@@ -967,6 +1030,9 @@ const Transactions = ({ session }) => {
                   />
                   {cabecalhoOrdenavel("data", "Data")}
                   {cabecalhoOrdenavel("descricao", "Descrição")}
+                  {autores && (
+                    <span className="hidden lg:block">Lançado por</span>
+                  )}
                   <span className="hidden xl:block">Categoria</span>
                   <span className="hidden lg:block">Conta</span>
                   {cabecalhoOrdenavel("valor", "Valor", "justify-self-end")}

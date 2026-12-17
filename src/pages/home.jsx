@@ -62,7 +62,9 @@ const HomePage = ({ session }) => {
             espaço tenta desenhar de novo */}
         <LimiteDeErro chave={`${pathname}|${versao}`}>
           <Suspense key={versao} fallback={<Carregando />}>
-            <Outlet />
+            {/* As páginas leem os espaços daqui (useOutletContext), sem
+                buscar a Família de novo */}
+            <Outlet context={espacos} />
           </Suspense>
         </LimiteDeErro>
       </main>
