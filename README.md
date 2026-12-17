@@ -66,6 +66,8 @@ As compras no crédito aparecem no mês em que a fatura vence, como no Início. 
 
 Em seguida, há uma tabela com todos os lançamentos do mês. É possível buscá-los pela descrição, pela categoria ou pela conta, filtrá-los por tipo (entrada ou saída), categoria, forma de pagamento e conta. O botão Exportar baixa a tabela do mês (com os filtros) ou todos os lançamentos em CSV, ou uma cópia de todos os dados da conta em JSON (LGPD: acesso e portabilidade).
 
+No espaço Família, a tabela ganha a coluna "Lançado por": "Você" para o que a própria pessoa lançou e o primeiro nome dos outros membros. O lançamento de quem saiu da Família aparece como "Saiu da Família", e o de quem apagou a conta, como "Conta apagada". Também há um filtro por pessoa, a busca encontra o nome de quem lançou, o detalhe do lançamento diz quem o lançou e a tabela exportada traz a coluna. Nada disso aparece nas finanças pessoais.
+
 Ao selecionar um lançamento, é possível editá-lo, alterando a descrição, a data, o valor, o tipo, a categoria, a forma de pagamento e a carteira, ou excluí-lo.
 
 Também é possível selecionar vários lançamentos de uma vez para excluí-los ou mudar a categoria de todos. A troca de categoria só fica disponível quando a seleção tem apenas entradas ou apenas saídas.
@@ -127,6 +129,10 @@ Os cálculos do sistema (saldos, cartão, orçamento, metas, investimentos, leit
 ## Backup
 
 Toda semana, uma rotina do GitHub Actions (`.github/workflows/backup.yml`) copia o banco do Supabase e guarda a cópia criptografada por 90 dias. As instruções para abrir e restaurar um backup estão no começo desse arquivo.
+
+Para provar que um backup volta de verdade, a rotina "Restaurar no projeto de testes" (`.github/workflows/restaurar-teste.yml`) abre o último backup e o restaura num projeto do Supabase só para testes. Depois, confere se cada tabela voltou com o mesmo número de linhas. Ela só roda pelo botão, só aceita um projeto vazio, recusa o banco de verdade e não mostra nenhum dado no log, que é público. No modo "estrutura", leva só as tabelas, as regras e as funções, sem os dados de ninguém.
+
+O projeto de testes serve só para ensaiar SQL: todo `.sql` novo roda primeiro no SQL Editor dele e, sem erro, no projeto real. O app (`npm run dev`, prévias e site publicado) usa sempre o projeto real.
 
 ## Banco sempre ativo
 

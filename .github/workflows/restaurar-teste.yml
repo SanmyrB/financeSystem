@@ -1,0 +1,181 @@
+# =====================================================================
+# Restaura um backup no projeto de TESTES do Supabase (grátis)
+#
+# Serve para provar que os backups voltam de verdade e para montar o
+# projeto de testes, onde todo .sql novo roda antes de ir para o banco de
+# verdade. Só roda quando você clica em "Run workflow" na aba Actions.
+#
+# Segredo novo (GitHub > Settings > Secrets and variables > Actions):
+#   DEV_DB_URL  endereço "Session pooler" do projeto de TESTES (Supabase >
+#               projeto de testes > botão Connect), com a senha do banco
+#               dele no lugar de [YOUR-PASSWORD]
+# Usa também a BACKUP_SENHA (para abrir o backup) e a SUPABASE_DB_URL (só
+# para conferir que a DEV_DB_URL não é o banco de verdade).
+#
+# Proteções:
+#   * recusa se a DEV_DB_URL for o mesmo banco da SUPABASE_DB_URL;
+#   * recusa se o projeto de testes já tiver tabelas (o banco de verdade
+#     tem; um projeto recém-criado, não);
+#   * restaura numa transação só: se algo falhar, nada fica pela metade;
+#   * o log é público: não mostra dados, senhas nem contagens. Só diz se
+#     as tabelas batem com o backup ou quais não batem.
+#
+# Modos:
+#   completo   estrutura, dados e logins: prova que o backup volta inteiro
+#   estrutura  só tabelas, regras e funções, sem nenhum dado de ninguém
+# =====================================================================
+name: Restaurar no projeto de testes
+
+on:
+  workflow_dispatch:
+    inputs:
+      modo:
+        description: "completo (estrutura e dados) ou estrutura (sem dados)"
+        type: choice
+        options:
+          - completo
+          - estrutura
+        default: completo
+      execucao:
+        description: "Número da execução do backup (vazio: o último que deu certo)"
+        type: string
+        required: false
+
+# Só lê: a lista de execuções e o arquivo do backup
+permissions:
+  actions: read
+
+concurrency:
+  group: restaurar-teste
+  cancel-in-progress: false
+
+jobs:
+  restaurar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Conferir os segredos e o destino
+        env:
+          DEV_DB_URL: ${{ secrets.DEV_DB_URL }}
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          BACKUP_SENHA: ${{ secrets.BACKUP_SENHA }}
+        run: |
+          set -euo pipefail
+          if [ -z "$DEV_DB_URL" ]; then
+            echo "::error::Falta o segredo DEV_DB_URL (endereço do projeto de testes)."; exit 1
+          fi
+          if [ "${#BACKUP_SENHA}" -lt 16 ]; then
+            echo "::error::Falta o segredo BACKUP_SENHA."; exit 1
+          fi
+          # Usuário e servidor do endereço (sem a senha): postgres.<projeto>@<servidor>
+          banco() { sed -E 's#^[a-z]+://([^:@/]+)(:[^@]*)?@([^:/?]+).*#\1@\3#' <<< "$1"; }
+          if [ -n "$SUPABASE_DB_URL" ] && [ "$(banco "$DEV_DB_URL")" = "$(banco "$SUPABASE_DB_URL")" ]; then
+            echo "::error::A DEV_DB_URL aponta para o banco de verdade. Use o endereço do projeto de testes."; exit 1
+          fi
+          if ! command -v psql >/dev/null; then
+            sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client
+          fi
+          # Mensagens do psql fora do log, que é público
+          if ! tabelas=$(psql "$DEV_DB_URL" --no-psqlrc --quiet --tuples-only --no-align \
+                 --command "select count(*) from pg_tables where schemaname = 'public'" 2>/dev/null); then
+            echo "::error::O projeto de testes não respondeu. Confira a DEV_DB_URL (Session pooler, com a senha do projeto de testes)."; exit 1
+          fi
+          if [ "$tabelas" != "0" ]; then
+            echo "::error::O projeto de testes já tem tabelas. A restauração só roda num projeto vazio: apague o projeto de testes e crie outro."; exit 1
+          fi
+          echo "Destino conferido: projeto vazio e diferente do banco de verdade."
+
+      - name: Baixar o backup
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXECUCAO: ${{ inputs.execucao }}
+        run: |
+          set -euo pipefail
+          if [ -z "$EXECUCAO" ]; then
+            EXECUCAO=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow backup.yml \
+              --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+          fi
+          if [ -z "$EXECUCAO" ]; then
+            echo "::error::Nenhum backup que deu certo foi encontrado."; exit 1
+          fi
+          if [[ ! "$EXECUCAO" =~ ^[0-9]+$ ]]; then
+            echo "::error::O número da execução deve ter só algarismos."; exit 1
+          fi
+          gh run download "$EXECUCAO" --repo "$GITHUB_REPOSITORY" --dir artefato
+          arquivo=$(find artefato -type f -name 'a-par-*.tar.gz.gpg' | head -n 1)
+          if [ -z "$arquivo" ]; then
+            echo "::error::A execução $EXECUCAO não tem o arquivo do backup (ele vale por 90 dias)."; exit 1
+          fi
+          echo "ARQUIVO=$arquivo" >> "$GITHUB_ENV"
+          echo "Backup: $(basename "$arquivo"), da execução $EXECUCAO."
+
+      - name: Abrir o backup
+        env:
+          BACKUP_SENHA: ${{ secrets.BACKUP_SENHA }}
+        run: |
+          set -euo pipefail
+          if ! gpg --batch --pinentry-mode loopback --passphrase-fd 0 \
+                 -o backup.tar.gz -d "$ARQUIVO" <<< "$BACKUP_SENHA" 2>/dev/null; then
+            echo "::error::O backup não abriu: confira se a BACKUP_SENHA é a mesma do dia do backup."; exit 1
+          fi
+          tar -xzf backup.tar.gz
+          rm -rf backup.tar.gz artefato
+          # O pg_dump recente cerca o arquivo com \restrict e \unrestrict, que
+          # um psql mais antigo não conhece. O arquivo é nosso: essas duas
+          # linhas podem sair.
+          sed -i -E '/^\\(un)?restrict /d' backup/*.sql
+          ls backup
+
+      - name: Restaurar
+        env:
+          DEV_DB_URL: ${{ secrets.DEV_DB_URL }}
+          MODO: ${{ inputs.modo }}
+        run: |
+          set -euo pipefail
+          arquivos=(--file backup/roles.sql --file backup/schema.sql)
+          if [ "$MODO" = "completo" ]; then
+            arquivos+=(--command "SET session_replication_role = replica" --file backup/data.sql)
+          fi
+          # A saída vai para um arquivo: uma mensagem de erro pode citar uma
+          # linha dos dados, e o log é público
+          if ! psql "$DEV_DB_URL" --no-psqlrc --quiet --single-transaction \
+                 --variable ON_ERROR_STOP=1 "${arquivos[@]}" > restauracao.log 2>&1; then
+            erro=$(grep -m 1 -E '^psql(:[^:]+:[0-9]+)?: (ERROR|FATAL|error)' restauracao.log || true)
+            # Num erro dos dados, o que está entre aspas pode ser um valor
+            if [[ "$erro" == psql:backup/data.sql* ]]; then
+              erro=$(sed -E "s/\"[^\"]*\"/\"(...)\"/g; s/'[^']*'/'(...)'/g" <<< "$erro")
+            fi
+            echo "::error::A restauração falhou e nada foi gravado. ${erro:-O psql não deu detalhes.}"
+            exit 1
+          fi
+          echo "Restauração concluída (modo $MODO)."
+
+      - name: Conferir com o backup
+        if: inputs.modo == 'completo'
+        env:
+          DEV_DB_URL: ${{ secrets.DEV_DB_URL }}
+        run: |
+          set -euo pipefail
+          # Linhas de cada tabela no backup: blocos "COPY ... FROM stdin;" até "\."
+          awk '/^COPY / { tabela = $2; linhas = 0; dentro = 1; next }
+               dentro && /^\\\.$/ { print tabela, linhas; dentro = 0; next }
+               dentro { linhas++ }' backup/data.sql > esperado.txt
+          total=0
+          diferentes=()
+          while read -r tabela linhas; do
+            total=$((total + 1))
+            achadas=$(psql "$DEV_DB_URL" --no-psqlrc --quiet --tuples-only --no-align \
+              --command "select count(*) from $tabela" 2>/dev/null || echo "?")
+            if [ "$achadas" != "$linhas" ]; then diferentes+=("$tabela"); fi
+          done < esperado.txt
+          if [ "$total" -eq 0 ]; then
+            echo "::error::O backup não tem nenhuma tabela com dados."; exit 1
+          fi
+          if [ "${#diferentes[@]}" -gt 0 ]; then
+            echo "::error::Estas tabelas não ficaram com o mesmo número de linhas do backup: ${diferentes[*]}"; exit 1
+          fi
+          echo "As $total tabelas do backup voltaram com o mesmo número de linhas."
+
+      - name: Apagar os arquivos abertos
+        if: always()
+        run: rm -rf backup backup.tar.gz artefato restauracao.log esperado.txt

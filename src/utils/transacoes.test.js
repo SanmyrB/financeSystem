@@ -1,10 +1,15 @@
 import { describe, expect, it } from "vitest";
 import {
+  AUTOR_APAGADO,
+  AUTOR_SAIU,
   ajustarRascunho,
+  autorDe,
+  autoresDoMes,
   filtrar,
   gerarCSV,
   ordenar,
   paraBanco,
+  nomesDosMembros,
   paraRascunho,
   sinal,
   validarRascunho,
@@ -222,5 +227,115 @@ describe("edição na tabela", () => {
     expect(validarRascunho({ ...r, forma_pagamento: "credito", cartao_id: "" })).toBe(
       "Escolha um cartão.",
     );
+  });
+});
+
+describe("quem lançou (Família)", () => {
+  const membros = [
+    { id: "eu", nome: "Sanmyr Borges", eu: true },
+    { id: "ana", nome: "Ana Souza", eu: false },
+  ];
+  const autores = nomesDosMembros(membros);
+
+  it("usa o primeiro nome e marca quem está usando", () => {
+    expect(autores.get("eu")).toEqual({ nome: "Sanmyr", eu: true });
+    expect(autores.get("ana")).toEqual({ nome: "Ana", eu: false });
+  });
+
+  it("primeiro nome repetido: usa o nome inteiro", () => {
+    const m = nomesDosMembros([
+      { id: "a", nome: "Ana Souza" },
+      { id: "b", nome: " Ana  Lima " },
+      { id: "c", nome: "" },
+    ]);
+    expect(m.get("a").nome).toBe("Ana Souza");
+    expect(m.get("b").nome).toBe("Ana  Lima");
+    expect(m.get("c").nome).toBe("Sem nome");
+  });
+
+  it("você, outro membro, quem saiu e conta apagada", () => {
+    expect(autorDe({ criado_por: "eu" }, autores)).toMatchObject({
+      chave: "eu",
+      rotulo: "Você",
+      frase: "você",
+      nome: "Sanmyr",
+    });
+    expect(autorDe({ criado_por: "ana" }, autores)).toMatchObject({
+      chave: "ana",
+      rotulo: "Ana",
+      frase: "Ana",
+    });
+    expect(autorDe({ criado_por: "bia" }, autores)).toMatchObject({
+      chave: AUTOR_SAIU,
+      rotulo: "Saiu da Família",
+    });
+    expect(autorDe({ criado_por: null }, autores)).toMatchObject({
+      chave: AUTOR_APAGADO,
+      rotulo: "Conta apagada",
+    });
+  });
+
+  const lista = [
+    { id: 1, tipo: "saida", descricao: "Mercado", criado_por: "ana", forma_pagamento: "pix", carteira_id: 1 },
+    { id: 2, tipo: "saida", descricao: "Farmácia", criado_por: null, forma_pagamento: "pix", carteira_id: 1 },
+    { id: 3, tipo: "saida", descricao: "Padaria", criado_por: "eu", forma_pagamento: "pix", carteira_id: 1 },
+    { id: 4, tipo: "saida", descricao: "Luz", criado_por: "bia", forma_pagamento: "pix", carteira_id: 1 },
+    { id: 5, tipo: "entrada", descricao: "Salário", criado_por: "ana", forma_pagamento: "pix", carteira_id: 1 },
+  ];
+
+  it("filtro: você primeiro, depois os outros, quem saiu e as contas apagadas", () => {
+    expect(autoresDoMes(lista, autores)).toEqual([
+      { chave: "eu", rotulo: "Você" },
+      { chave: "ana", rotulo: "Ana" },
+      { chave: AUTOR_SAIU, rotulo: "Saiu da Família" },
+      { chave: AUTOR_APAGADO, rotulo: "Conta apagada" },
+    ]);
+  });
+
+  const base = { busca: "", tipo: "todos", categoria: "", conta: "", forma: "", autor: "" };
+  const ids = (filtros, a = autores) =>
+    filtrar(lista, { ...base, ...filtros }, nomes, a).map((l) => l.id);
+
+  it("filtra por quem lançou e junta com os outros filtros", () => {
+    expect(ids({ autor: "ana" })).toEqual([1, 5]);
+    expect(ids({ autor: "ana", tipo: "saida" })).toEqual([1]);
+    expect(ids({ autor: AUTOR_SAIU })).toEqual([4]);
+    expect(ids({ autor: AUTOR_APAGADO })).toEqual([2]);
+  });
+
+  it("busca pelo nome de quem lançou, e por \"você\"", () => {
+    expect(ids({ busca: "ana" })).toEqual([1, 5]);
+    expect(ids({ busca: "voce" })).toEqual([3]);
+    expect(ids({ busca: "sanmyr" })).toEqual([3]);
+  });
+
+  it("fora da Família, sem autores, nada muda", () => {
+    expect(ids({}, null)).toEqual([1, 2, 3, 4, 5]);
+    expect(ids({ busca: "ana" }, null)).toEqual([]);
+  });
+
+  it("a planilha da Família ganha \"Lançado por\", com o nome e sem \"Você\"", () => {
+    const csv = gerarCSV(
+      [
+        { ...lista[2], data: "2026-12-05", valor: "10" },
+        { ...lista[0], data: "2026-12-06", valor: "20" },
+      ],
+      nomes,
+      { autores },
+    );
+    const [cabecalho, primeira, segunda] = csv.replace(String.fromCharCode(0xfeff), "").split("\r\n");
+    expect(cabecalho.split(";").slice(0, 3)).toEqual(["Data", "Descrição", "Lançado por"]);
+    expect(primeira.split(";")[2]).toBe("Sanmyr");
+    expect(segunda.split(";")[2]).toBe("Ana");
+  });
+
+  it("nome que começa com = não vira fórmula na planilha", () => {
+    const perigo = nomesDosMembros([{ id: "x", nome: "=HYPERLINK(\"a\")" }]);
+    const csv = gerarCSV(
+      [{ ...lista[0], criado_por: "x", data: "2026-12-05", valor: "1" }],
+      nomes,
+      { autores: perigo },
+    );
+    expect(csv).toContain(`"'=HYPERLINK(""a"")"`);
   });
 });
