@@ -105,5 +105,20 @@ describe("nomeRepetido", () => {
 
   it("erro desconhecido recebe a mensagem genérica", () => {
     expect(nomeRepetido({ message: "outro erro" })).toMatch(/^Já existe um registro igual/);
+    // Com RLS, o banco não manda o details: diz ao menos onde trocar
+    expect(
+      nomeRepetido({
+        code: "23505",
+        message: 'duplicate key value violates unique constraint "carteiras_espaco_id_nome_key"',
+        details: null,
+      }),
+    ).toBe(
+      "Já existe uma carteira com um dos nomes que você escolheu. Clique em Editar, ao lado de Conta, e troque o nome.",
+    );
+    expect(
+      nomeRepetido({
+        message: 'duplicate key value violates unique constraint "categorias_espaco_id_nome_key"',
+      }),
+    ).toMatch(/uma categoria com um dos nomes.*ao lado de Categorias/);
   });
 });

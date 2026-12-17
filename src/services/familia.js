@@ -1,6 +1,6 @@
 import { supabase } from "./connectionLogin";
 import { espacoAtivo, espacoIndividual, escolherEspaco } from "./espacoAtivo";
-import { gravacao, TUDO } from "./cache";
+import { comCache, gravacao, TUDO } from "./cache";
 import { mensagemDoErro } from "../utils/erros";
 
 // ---------------------------------------------------------------------
@@ -147,6 +147,132 @@ export const sairDaFamilia = gravacao(TUDO, async (id) => {
   if (error) throw error;
   if ((await espacoAtivo()) === id) await escolherEspaco(await espacoIndividual());
   avisarMudanca();
+});
+
+// ---------- Divisão dos gastos da casa (supabase/acerto-etapa-1.sql) ----------
+// As regras ficam no banco: partes inteiras que somam 100, uma para cada
+// pessoa da Família, a partir deste mês ou de um seguinte. Quem propõe já
+// aceita; vale quando todas aceitam. Veja utils/divisao.js.
+
+const DIVISAO = ["divisoes", "divisao_aceites"];
+
+// A tabela ainda não existe: falta rodar o SQL
+const semTabela = (err) =>
+  err?.code === "42P01" || err?.code === "PGRST205" || err?.code === "PGRST200";
+
+// Propostas e divisões combinadas da Família, ou null se o SQL ainda não foi
+// rodado: [{ id, valido_desde, partes, proposto_por, criado_em,
+// combinada_em, aceites: [id de quem aceitou] }]
+export const buscarDivisoes = comCache("divisoes", DIVISAO, async (_espaco, familiaId) => {
+  const { data, error } = await supabase
+    .from("divisoes")
+    .select(
+      "id, valido_desde, partes, proposto_por, criado_em, combinada_em, divisao_aceites(user_id)",
+    )
+    .eq("espaco_id", familiaId)
+    .order("criado_em", { ascending: false });
+  if (error) {
+    if (semTabela(error)) return null;
+    throw error;
+  }
+  return data.map(({ divisao_aceites, ...d }) => ({
+    ...d,
+    aceites: (divisao_aceites ?? []).map((a) => a.user_id),
+  }));
+});
+
+// mes: "AAAA-MM"; partes: { id: 60, ... }
+export const proporDivisao = gravacao(DIVISAO, async (familiaId, mes, partes) => {
+  const { error } = await supabase
+    .from("divisoes")
+    .insert({ espaco_id: familiaId, valido_desde: `${mes}-01`, partes });
+  if (error) throw error;
+});
+
+export const aceitarDivisao = gravacao(DIVISAO, async (id) => {
+  const { error } = await supabase
+    .from("divisao_aceites")
+    .insert({ divisao_id: id });
+  if (error) throw error;
+});
+
+// Retirar a própria proposta ou recusar a de outra pessoa. Uma divisão já
+// combinada não é apagada (o banco recusa).
+export const apagarProposta = gravacao(DIVISAO, async (id) => {
+  const { error } = await supabase.from("divisoes").delete().eq("id", id);
+  if (error) throw error;
+});
+
+// ---------- Saldo da casa e acertos (supabase/acerto-etapa-2.sql) ----------
+// O saldo é acumulado (MODELO-DO-ACERTO.md): lê os gastos da casa pagos com
+// o dinheiro de alguém de todos os meses. As contas ficam em utils/divisao.js.
+
+const ACERTOS = ["acertos"];
+
+// Saídas da Família sem conta nem cartão (pagas com o dinheiro de alguém),
+// de todos os meses. O Supabase devolve no máximo 1000 linhas por vez (ou
+// menos, conforme o projeto): lê em páginas até vir uma vazia.
+export const buscarGastosDaCasa = comCache(
+  "gastosDaCasa",
+  ["lancamentos", "categorias"],
+  async (_espaco, familiaId) => {
+    const linhas = [];
+    for (;;) {
+      const { data, error } = await supabase
+        .from("lancamentos")
+        .select("id, data, valor, tipo, privado, carteira_id, cartao_id, pago_por, categorias(grupo)")
+        .eq("espaco_id", familiaId)
+        .eq("tipo", "saida")
+        .is("carteira_id", null)
+        .is("cartao_id", null)
+        .order("id")
+        .range(linhas.length, linhas.length + 999);
+      if (error) throw error;
+      if (!data?.length) return linhas;
+      linhas.push(...data);
+    }
+  },
+);
+
+// Acertos da Família, do mais novo para o mais antigo, ou null se o SQL
+// ainda não foi rodado: [{ id, de, para, valor, data, registrado_por, criado_em }]
+export const buscarAcertos = comCache("acertos", ACERTOS, async (_espaco, familiaId) => {
+  const { data, error } = await supabase
+    .from("acertos")
+    .select("id, de, para, valor, data, registrado_por, criado_em")
+    .eq("espaco_id", familiaId)
+    .order("data", { ascending: false })
+    .order("id", { ascending: false });
+  if (error) {
+    if (semTabela(error)) return null;
+    throw error;
+  }
+  return data;
+});
+
+// acerto: { de, para, valor, data: "AAAA-MM-DD" }. O banco confere as
+// regras (quem registra é uma das duas pessoas, as duas da Família...).
+export const registrarAcerto = gravacao(ACERTOS, async (familiaId, acerto) => {
+  const { error } = await supabase.from("acertos").insert({
+    espaco_id: familiaId,
+    de: acerto.de,
+    para: acerto.para,
+    valor: acerto.valor,
+    data: acerto.data,
+  });
+  if (error) throw error;
+});
+
+// Só quem pagou ou quem recebeu apaga: para os outros, o banco não apaga nada
+export const apagarAcerto = gravacao(ACERTOS, async (id) => {
+  const { data, error } = await supabase
+    .from("acertos")
+    .delete()
+    .eq("id", id)
+    .select("id");
+  if (error) throw error;
+  if (!data?.length)
+    throw { code: "P0001", message: "Só quem pagou ou quem recebeu apaga o acerto." };
 });
 
 // ---------- Convite aberto antes de entrar na conta ----------

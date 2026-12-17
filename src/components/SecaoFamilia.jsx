@@ -3,6 +3,7 @@ import { Check, Copy, Crown, Pencil, Users, X } from "lucide-react";
 import Button from "./button";
 import Input from "./input";
 import Esqueleto from "./Esqueleto";
+import DivisaoDaCasa from "./DivisaoDaCasa";
 import {
   buscarConviteAtivo,
   buscarFamilia,
@@ -225,6 +226,9 @@ export default function SecaoFamilia({ embutida = false }) {
               </li>
             ))}
           </ul>
+
+          {/* ---------- Divisão dos gastos da casa ---------- */}
+          <DivisaoDaCasa familia={familia} />
 
           {/* ---------- Convite ---------- */}
           {convite ? (

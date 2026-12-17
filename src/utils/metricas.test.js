@@ -173,4 +173,16 @@ describe("porCategoria", () => {
     ]);
     expect(r[0].restante).toBe(-100);
   });
+
+  it("a saída pessoal de um gasto da casa aparece como Gasto da casa, separada do sem categoria", () => {
+    const r = porCategoria([
+      { tipo: "saida", valor: 800, reflexo_de: 9 },
+      { tipo: "saida", valor: 120, reflexo_de: 10 },
+      { tipo: "saida", valor: 50 },
+    ]);
+    expect(r.map((c) => [c.id, c.categoria, c.gasto])).toEqual([
+      ["casa", "Gasto da casa", 920],
+      ["sem", "Sem categoria", 50],
+    ]);
+  });
 });

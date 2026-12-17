@@ -6,16 +6,16 @@ Plano montado em 16/12/2026 a partir da pesquisa no Reclame Aqui sobre apps pare
 
 | # | Item | Fase | Situação | Precisa de decisão? |
 |---|---|---|---|---|
-| 0 | Fechar os itens 2, 3 e 4 (relatar problema, registro de erros, banco ativo) | 1 | Publicado e SQL rodado (17/12), faltam os testes no site | Não |
-| 1 | E-mails que chegam a qualquer pessoa (SMTP próprio) | 1 | Não começado | Sim: qual e-mail |
+| 0 | Fechar os itens 2, 3 e 4 (relatar problema, registro de erros, banco ativo) | 1 | Feito (17/12) | Não |
+| 1 | E-mails que chegam a qualquer pessoa (SMTP próprio) | 1 | Em andamento (17/12): Gmail criado, código pronto no ambiente local, falta o painel | Não |
 | 2.1 | Desfazer exclusões | 2 | Não começado | Sim: lixeira ou "Desfazer" |
 | 2.2 | Conferir o saldo com o do banco | 2 | Não começado | Sim: como o ajuste conta no mês |
 | 2.3 | Projeto de testes e teste de restauração do backup | 2 | Feito (17/12): backup restaurado e conferido | Não |
 | 2.4 | Testes com os casos que quebram nos concorrentes | 2 | Em parte coberto | Não |
-| 3.1 | Mostrar quem lançou, na Família | 3 | Publicado (17/12), falta testar com a conta da outra pessoa | Não |
+| 3.1 | Mostrar quem lançou, na Família | 3 | Feito (17/12): publicado e testado com a conta da outra pessoa | Não |
 | 3.2 | Avisar quando a outra pessoa mexe no que é seu | 3 | Não começado | Sim: onde avisar |
 | 3.3 | Testar o convite do começo ao fim | 3 | Não começado | Não |
-| 3.4 | Divisão e acerto entre o casal | 3 | Modelo decidido (16/12), pronto para começar | Não |
+| 3.4 | Divisão e acerto entre o casal | 3 | Etapas 1 e 2 prontas e testadas (17/12), SQL nos dois projetos; publicar junto com o item 1 | Não |
 | 4 | Regras para quando o app for pago | 4 | Só anotar | Não |
 
 **Ordem sugerida:** 0 → 1 → 2.3 → 3.3 → 3.1 → 3.4 → 2.1 → 3.2 → 2.2, com o 2.4 ao longo do caminho e o 4 anotado já.
@@ -28,18 +28,20 @@ Plano montado em 16/12/2026 a partir da pesquisa no Reclame Aqui sobre apps pare
 
 ## 0. Fechar os itens 2, 3 e 4 (já feitos no código)
 
+**Concluído em 17/12/2026:** todos os testes no site deram certo.
+
 - [x] Rodar `supabase/registro-de-erros.sql` no SQL Editor. Todas as linhas da conferência no fim devem sair "OK". Feito em 17/12: rodou no projeto de testes e depois no real, com tudo OK nos dois.
 - [x] Fazer o commit numa branch e abrir a prévia da Vercel. Foi publicado direto no main (commit `ea960d6`), então os testes abaixo são feitos no site.
-- [ ] No site, aceitar os termos de novo. É esperado: a Política de Privacidade ganhou o tópico "Registros de erro" e a versão passou para 16/12/2026.
-- [ ] Testar o registro de erros:
+- [x] No site, aceitar os termos de novo. É esperado: a Política de Privacidade ganhou o tópico "Registros de erro" e a versão passou para 16/12/2026. Feito: aceito em 16/12, por isso não apareceu de novo em 17/12.
+- [x] Testar o registro de erros:
   1. No site, já logado, abra o console (F12) e digite `Promise.reject(new Error("teste do registro"))`.
   2. Confira se a linha aparece em Table Editor › erros_app.
   3. Em "Relatar um problema", confira se aparece "Último erro registrado: #...".
-- [ ] Conferir a "Versão do app" nos detalhes do "Relatar um problema". Se aparecer `vercel` em vez de 7 letras do commit, ligue no projeto da Vercel a opção que expõe as variáveis de sistema (System Environment Variables).
-- [ ] Testar "Escrever o e-mail" e também "Copiar e-mail" e "Copiar detalhes", colando no Gmail da web.
-- [ ] Depois do merge no main, rodar a rotina uma vez em Actions › Manter o banco ativo › Run workflow e conferir se sai verde.
-- [ ] Apagar a linha de teste: `delete from public.erros_app where mensagem like '%teste do registro%';`
-- [ ] **Se um dia chegar o e-mail do Supabase avisando que o projeto vai ser pausado:** trocar a leitura direta no banco por uma chamada à API do app. A documentação do Supabase não diz se a leitura direta conta como atividade. Para a chamada à API, é preciso cadastrar o endereço do projeto e a chave pública como variáveis do repositório.
+- [x] Conferir a "Versão do app" nos detalhes do "Relatar um problema". Se aparecer `vercel` em vez de 7 letras do commit, ligue no projeto da Vercel a opção que expõe as variáveis de sistema (System Environment Variables).
+- [x] Testar "Escrever o e-mail" e também "Copiar e-mail" e "Copiar detalhes", colando no Gmail da web.
+- [x] Depois do merge no main, rodar a rotina uma vez em Actions › Manter o banco ativo › Run workflow e conferir se sai verde.
+- [x] Apagar a linha de teste: `delete from public.erros_app where mensagem like '%teste do registro%';`
+- **Se um dia chegar o e-mail do Supabase avisando que o projeto vai ser pausado:** trocar a leitura direta no banco por uma chamada à API do app. A documentação do Supabase não diz se a leitura direta conta como atividade. Para a chamada à API, é preciso cadastrar o endereço do projeto e a chave pública como variáveis do repositório.
 
 ---
 
@@ -70,7 +72,22 @@ Plano montado em 16/12/2026 a partir da pesquisa no Reclame Aqui sobre apps pare
 
 **Limites.** O Gmail gratuito tem um limite diário de envio (algumas centenas de mensagens), que sobra para o tamanho atual. Com volume, e-mails do Gmail podem cair no spam. Quando houver domínio próprio (fiqueapar.com.br), vale migrar o remetente para ele.
 
-**Decisão pendente:** criar um Gmail só do A Par (recomendado) ou usar o seu.
+**Decidido em 17/12/2026:** um Gmail só do A Par, `a.par.financas@gmail.com`, criado pelo Sanmyr.
+
+**Andamento (17/12/2026):**
+- Passo 7 feito no ambiente local, sem commit:
+  - `SUPORTE.email` passou a ser o Gmail do A Par;
+  - o contato da Política (`CONTROLADOR.email`) continua o e-mail pessoal;
+  - a Política cita o Google como quem envia os e-mails do login;
+  - `VERSAO_TERMOS` passou para 2026-12-17.
+- Passo 5: os textos em português dos 4 modelos estão prontos em `supabase/emails-do-login.md`, para colar no painel.
+- Falta:
+  - os passos 1 a 6 no Google e no painel do projeto **real** (o projeto de testes não precisa);
+  - depois, publicar o código.
+- **17/12, bloqueio:** o Google não deixou ligar a verificação em duas etapas na conta nova ("não foi possível confirmar sua identidade"). É comum em contas recém-criadas.
+  - O que fazer: cadastrar telefone e e-mail de recuperação, usar a conta por alguns dias no mesmo aparelho, sem VPN, e tentar de novo (também pelo celular).
+  - Enquanto isso, o código fica sem publicar, porque a Política já cita o Google.
+  - Sem domínio próprio, não há outro SMTP grátis que funcione bem: remetente `@gmail.com` enviado por outro serviço cai no spam.
 
 ---
 
@@ -208,14 +225,47 @@ Já resolvido: a tela do convite explica que as finanças pessoais continuam só
 - quando sai do bolso de alguém, um "reflexo" vai para o espaço pessoal dessa pessoa;
 - o percentual é combinado;
 - o saldo é acumulado;
-- o acerto tem dois passos;
-- as finanças pessoais ganham a linha "Casa".
+- ~~o acerto tem dois passos~~ e ~~as finanças pessoais ganham a linha "Casa"~~: trocados em 17/12 pelo acerto simples (abaixo), para o app não ficar complicado.
 
 **Ordem:**
-1. Percentuais, "quem pagou" e o reflexo.
-2. Saldo e acerto.
-3. Linha "Casa".
-4. Compra parcelada da casa no cartão pessoal.
+1. Percentuais, "quem pagou" e o reflexo. Pronto no ambiente local em 17/12 (veja abaixo).
+2. Saldo e acerto simples. Pronto no ambiente local em 17/12 (veja abaixo).
+3. ~~Linha "Casa".~~ Fora, com o acerto simples.
+4. Compra parcelada da casa no cartão pessoal. Só se alguém pedir.
+
+**Etapa 1, em 17/12/2026:**
+- `supabase/acerto-etapa-1.sql` testado numa cópia do banco, montada com a estrutura real, em 103 casos. O teste também confere que cada regra falha quando a peça que a garante é tirada.
+- Tela no ambiente local: "Pago com" na nova saída da Família, travas na edição, "Quem pagou os gastos da casa" nos totais e a divisão em Configurações › Família. Testes, ESLint e build passam.
+- **Não publicar a etapa 1 sozinha.** Ela sai junto com a etapa 2 (saldo e acerto). O gasto pago com o próprio dinheiro aparece no Início pessoal como "Gasto da casa", dentro dos gastos.
+
+**Para testar a etapa 1:**
+- [x] Rodar `supabase/acerto-etapa-1.sql` no projeto de testes. Todas as linhas da conferência no fim devem sair "OK". Feito em 17/12: tudo OK.
+- [x] Rodar o mesmo arquivo no projeto real. O site publicado continua funcionando: ele não lê as colunas novas. Feito em 17/12.
+- [x] Com `npm run dev`, na Família: lançar um gasto com "Meu dinheiro" e conferir que ele aparece no seu espaço pessoal, na conta escolhida, com a categoria "Gasto da casa".
+- [x] Mudar o valor na Família e conferir que o espaço pessoal acompanha. Trocar a conta no espaço pessoal e conferir que a forma de pagamento acompanha na Família.
+- [x] Com a conta da outra pessoa: conferir que ela não muda o valor nem exclui, mas muda a descrição e a categoria.
+- [x] Propor uma divisão em Configurações › Família e aceitar com a conta da outra pessoa.
+- [x] Excluir o gasto na Família e conferir que ele sai do espaço pessoal também.
+
+Testes feitos em 17/12, todos funcionando. A etapa 1 continua só no ambiente local, esperando a etapa 2.
+
+**Etapa 2, acerto simples, em 17/12/2026:**
+- **Decisão (17/12):** com medo de o app ficar complicado, o acerto em dois passos (registrar e confirmar, com lançamentos automáticos e travados nos espaços pessoais) e a linha "Casa" saíram. No lugar, como no Splitwise: o saldo no Início da Família e um acerto de um passo só, que é só um registro na Família.
+- `supabase/acerto-etapa-2.sql` (só a tabela `acertos` e as regras dela) testado numa cópia do banco em 40 casos, também com as peças tiradas (sem o gatilho, 17 falham; com a regra de apagar frouxa, a que testa quem apaga falha).
+- Tela no ambiente local: "Acerto da casa" no Início da Família, com a frase, "Como chegamos nesse número", "Registrar acerto" e a lista dos acertos. Testes, ESLint e build passam.
+- Antes de o SQL rodar, a tela mostra "falta rodar o SQL" e o resto do app funciona.
+- **Depois:** antes de "Sair da Família", mostrar o saldo de quem sai (regra do `MODELO-DO-ACERTO.md`). Ficou fora para não aumentar esta etapa.
+
+**Para testar a etapa 2:**
+- [x] Rodar `supabase/acerto-etapa-2.sql` no projeto de testes. Todas as linhas da conferência no fim devem sair "OK".
+- [x] Rodar o mesmo arquivo no projeto real. O site publicado continua funcionando: ele não lê a tabela nova.
+- [x] Com `npm run dev`, no Início da Família: conferir a frase do acerto com a divisão combinada nos testes da etapa 1 e um gasto pago com "Meu dinheiro".
+- [x] Abrir "Como chegamos nesse número" e conferir a conta de cada um.
+- [x] Registrar um acerto com o valor sugerido e conferir que a frase vira "Você está em dia com a casa".
+- [x] Com a conta da outra pessoa: conferir que ela vê a mesma conta, do lado dela, e o acerto na lista.
+- [x] Apagar o acerto e conferir que o saldo volta.
+- Ajustes pedidos depois dos testes (17/12): "Como chegamos nesse número" em duas colunas (a conta à esquerda, os acertos à direita), sem o espaço vazio à direita; e Pix na forma de pagamento da nova saída, ao lado de Débito e Crédito (nos dois espaços).
+- [ ] Publicar as etapas 1 e 2 (branch, prévia da Vercel, main). **Decidido em 17/12:** esperar o item 1 (e-mails pelo Gmail) ficar pronto e publicar tudo junto, numa vez só.
 
 ---
 

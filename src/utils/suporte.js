@@ -5,16 +5,17 @@
 // achar o erro na tabela erros_app sem precisar perguntar nada.
 // ---------------------------------------------------------------------
 
-import { CONTROLADOR } from "./legal";
 import {
   descreverNavegador,
   paginaSemDados,
   VERSAO_DO_APP,
 } from "./registroDeErros";
 
-// Para trocar o e-mail ou o prazo, é só aqui
+// Para trocar o e-mail ou o prazo, é só aqui. É o Gmail do A Par, o mesmo
+// que envia os e-mails do login (SMTP próprio no Supabase). O contato da
+// Política de Privacidade continua o do CONTROLADOR (utils/legal.js).
 export const SUPORTE = {
-  email: CONTROLADOR.email,
+  email: "a.par.financas@gmail.com",
   prazo: "2 dias úteis",
 };
 

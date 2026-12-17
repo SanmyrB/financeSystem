@@ -16,6 +16,21 @@ export function validarTrocaSenha({ atual, nova, confirmar }) {
   return "";
 }
 
+// Senha recusada pelo servidor (Supabase Auth). reasons diz qual regra
+// falhou: "characters" (falta um tipo de caractere), "length" (curta) ou
+// "pwned" (apareceu em vazamentos). Na regra de caracteres, o Supabase só
+// conta como símbolo os sinais do teclado americano: acento, ç e espaço
+// não contam, embora o medidor do app (passwordStrenght.js) os aceite.
+export function mensagemSenhaFraca(motivos = []) {
+  if (motivos.includes("pwned"))
+    return "Essa senha já apareceu em vazamentos de dados na internet. Escolha outra.";
+  if (motivos.includes("characters"))
+    return "O servidor não aceitou essa senha: ela precisa de pelo menos um símbolo como ! @ # $ % & * ? ou -. Letras com acento, ç e espaço não contam como símbolo.";
+  if (motivos.includes("length"))
+    return "Essa senha é curta demais para o servidor. Use uma mais longa.";
+  return "Essa senha é fraca demais.";
+}
+
 // Mensagem amigável para erros do login (Supabase Auth)
 // padrao: o texto quando o erro não é nenhum dos conhecidos
 // padrao: o texto de quem não está salvando (carregar, criar a conta...);
@@ -29,7 +44,7 @@ export function mensagemErroPerfil(err, padrao) {
     return "A senha atual está errada.";
   if (codigo === "same_password")
     return "A nova senha precisa ser diferente da atual.";
-  if (codigo === "weak_password") return "Essa senha é fraca demais.";
+  if (codigo === "weak_password") return mensagemSenhaFraca(err?.reasons);
   if (codigo === "email_exists" || texto.includes("already been registered"))
     return "Esse e-mail já está em uso em outra conta.";
   if (codigo === "email_address_invalid") return "Esse e-mail não é válido.";

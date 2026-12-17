@@ -250,6 +250,9 @@ export function montarPayload(dados) {
 // O banco manda algo como:
 //   message: duplicate key value violates unique constraint "carteiras_..."
 //   details: Key (espaco_id, nome)=(<uuid do espaço>, Conta corrente) already exists.
+// Nas tabelas com RLS (carteiras, categorias), o Postgres não manda o
+// details para quem está sujeito à RLS, que é o caso do app: aí só dá para
+// dizer se o nome repetido é de carteira ou de categoria, pelo nome da regra.
 const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 const REPETIDOS = [
   { tabela: "carteira_categoria", oQue: null }, // ligação interna, sem nome
@@ -269,8 +272,10 @@ export function nomeRepetido(err) {
           .replace(new RegExp(`,\\s*${UUID}$`, "i"), "")
       : null;
 
-  if (!alvo?.oQue || !nome)
+  if (!alvo?.oQue)
     return "Já existe um registro igual a um dos que você está criando. Confira os nomes em cada passo e tente de novo.";
+  if (!nome)
+    return `Já existe ${alvo.oQue} com um dos nomes que você escolheu. Clique em Editar, ao lado de ${alvo.onde}, e troque o nome.`;
   return `Já existe ${alvo.oQue} chamada "${nome}" no seu espaço. Clique em Editar, ao lado de ${alvo.onde}, e escolha outro nome.`;
 }
 

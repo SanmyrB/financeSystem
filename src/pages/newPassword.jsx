@@ -1,10 +1,16 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { supabase } from "../services/connectionLogin";
 import Input from "../components/input";
 import Button from "../components/button";
 import { avaliarSenha } from "../utils/passwordStrenght";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import TelaDeEntrada from "../components/TelaDeEntrada";
+import { mensagemErroPerfil } from "../utils/perfil";
+
+// Com o fluxo PKCE (ver connectionLogin.js), o link só abre a sessão no
+// mesmo navegador em que a redefinição foi pedida, e só uma vez
+const LINK_NAO_ABRIU =
+  "Este link não abriu aqui. Ele pode ter expirado, já ter sido usado ou ter sido aberto em outro navegador. Peça um novo link e abra-o no mesmo navegador em que fez o pedido.";
 
 // onSenhaAlterada: libera o app da trava de recuperação (ver App.jsx)
 const NewPassword = ({ onSenhaAlterada }) => {
@@ -14,6 +20,19 @@ const NewPassword = ({ onSenhaAlterada }) => {
   });
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState("");
+  // Sem sessão, o link não serviu: avisa antes de a pessoa digitar a senha
+  const [semSessao, setSemSessao] = useState(false);
+
+  useEffect(() => {
+    let ativo = true;
+    // getSession espera o cliente terminar de ler o link
+    supabase.auth.getSession().then(({ data }) => {
+      if (ativo && !data.session) setSemSessao(true);
+    });
+    return () => {
+      ativo = false;
+    };
+  }, []);
 
   const senha = avaliarSenha(formData.password);
 
@@ -32,11 +51,9 @@ const NewPassword = ({ onSenhaAlterada }) => {
     });
     setEnviando(false);
     if (error) {
-      // Com o fluxo PKCE (ver connectionLogin.js), o link só abre a sessão
-      // no mesmo navegador em que a redefinição foi pedida
-      setErro(
-        "Não foi possível alterar a senha. O link pode ter expirado ou ter sido aberto em outro navegador: abra-o no mesmo navegador em que pediu a redefinição, ou peça um novo link.",
-      );
+      // Senha igual à atual, senha recusada pelo servidor etc. dizem o
+      // motivo; o resto (sessão perdida, link vencido) cai no aviso do link
+      setErro(mensagemErroPerfil(error, LINK_NAO_ABRIU));
       return;
     }
     onSenhaAlterada?.();
@@ -51,6 +68,33 @@ const NewPassword = ({ onSenhaAlterada }) => {
   async function handleVoltar() {
     await supabase.auth.signOut();
     navigate("/");
+  }
+
+  if (semSessao) {
+    return (
+      <TelaDeEntrada>
+        <div className="flex flex-col gap-4">
+          <h1 className="mb-2 text-[1.75rem] font-semibold">
+            Crie uma senha nova
+          </h1>
+          <p role="alert" className="text-sm text-erro">
+            {LINK_NAO_ABRIU}
+          </p>
+          <Link
+            to="/reset-password"
+            className="w-fit rounded text-sm font-semibold text-ardosia underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-celeste"
+          >
+            Pedir um novo link
+          </Link>
+          <Link
+            to="/"
+            className="w-fit rounded text-sm font-semibold text-ardosia underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-celeste"
+          >
+            Voltar para o login
+          </Link>
+        </div>
+      </TelaDeEntrada>
+    );
   }
 
   return (
