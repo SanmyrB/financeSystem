@@ -68,7 +68,11 @@ jobs:
           mkdir backup
           supabase db dump --db-url "$SUPABASE_DB_URL" -f backup/roles.sql --role-only
           supabase db dump --db-url "$SUPABASE_DB_URL" -f backup/schema.sql
-          supabase db dump --db-url "$SUPABASE_DB_URL" -f backup/data.sql --use-copy --data-only
+          # As duas tabelas de vetores do Storage ficam de fora, como no
+          # comando oficial do Supabase: o A Par não as usa, e um projeto
+          # novo não deixa preenchê-las (permission denied na restauração)
+          supabase db dump --db-url "$SUPABASE_DB_URL" -f backup/data.sql --use-copy --data-only \
+            -x "storage.buckets_vectors" -x "storage.vector_indexes"
 
       - name: Conferir a cópia
         run: |
