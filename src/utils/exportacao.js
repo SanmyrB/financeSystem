@@ -30,6 +30,11 @@ export const TABELAS_DA_COPIA = [
   { nome: "metas", ordem: ["id"] },
   { nome: "aplicacoes", ordem: ["id"] },
   { nome: "aplicacao_atualizacoes", ordem: ["id"] },
+  // Divisão dos gastos da casa na Família (supabase/acerto-etapa-1.sql)
+  { nome: "divisoes", ordem: ["id"] },
+  { nome: "divisao_aceites", ordem: ["divisao_id", "user_id"] },
+  // Acertos entre as pessoas da Família (supabase/acerto-etapa-2.sql)
+  { nome: "acertos", ordem: ["id"] },
 ];
 
 // Tabelas que o app usa e ficam fora da lista acima, e o motivo

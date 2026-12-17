@@ -1,10 +1,12 @@
 import { lazy, Suspense, useState, useEffect, useMemo } from "react";
+import { useOutletContext } from "react-router-dom";
 import { AlertTriangle } from "lucide-react";
 import ModalTransacao from "../components/ModalTransacao";
 import Cabecalho from "../components/Cabecalho";
 import TutorialDaPagina from "../components/TutorialDaPagina";
 import NinhoDoRenato from "../components/NinhoDoRenato";
 import RevisaoDaSemana from "../components/RevisaoDaSemana";
+import SaldoDaCasa from "../components/SaldoDaCasa";
 import { jogoLigado } from "../utils/ninho";
 import Esqueleto from "../components/Esqueleto";
 import useMoeda from "../hooks/useMoeda";
@@ -300,6 +302,8 @@ export default function DashboardPage({ session }) {
   // Valores em reais, ou escondidos pelo olho do cabeçalho
   const { brl: mostrar, compacto } = useMoeda();
   const jogo = jogoLigado(session);
+  // Espaço ativo e Família (home.jsx passa useEspacos pelo Outlet)
+  const espacos = useOutletContext();
 
   const hoje = new Date();
   const anoHoje = hoje.getFullYear();
@@ -484,6 +488,14 @@ export default function DashboardPage({ session }) {
         esperando={esperando}
         mostrar={mostrar}
       />
+
+      {/* Só na Família: quem deve a quem nos gastos da casa (acumulado, não
+          muda com o mês escolhido) */}
+      {espacos?.naFamilia && (
+        <Secao titulo="Acerto da casa">
+          <SaldoDaCasa familia={espacos.familia} versao={versao} />
+        </Secao>
+      )}
 
       {/* Faixa de baixo, com menos peso: o hábito e a semana. Abrir o Início
           é a olhada do dia (gamificação, utils/ninho.js); o jogo pode ser

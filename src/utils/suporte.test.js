@@ -66,7 +66,9 @@ describe("linkDoEmail", () => {
       pathname: "/home/carteira",
       detalhes: "Página: Carteira (/home/carteira)\nVersão do app: abc1234",
     });
-    expect(SUPORTE.email).toBe(CONTROLADOR.email);
+    // o Gmail do A Par, e não o contato da Política (CONTROLADOR)
+    expect(SUPORTE.email).toBe("a.par.financas@gmail.com");
+    expect(SUPORTE.email).not.toBe(CONTROLADOR.email);
     expect(link.startsWith(`mailto:${SUPORTE.email}?subject=`)).toBe(true);
 
     const params = new URLSearchParams(link.split("?")[1]);

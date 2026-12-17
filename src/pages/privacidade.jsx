@@ -109,9 +109,10 @@ export default function Privacidade() {
         <Lista>
           <li>
             <strong>Fornecedores que fazem o serviço funcionar:</strong>{" "}
-            Supabase (banco de dados, login e envio de e-mails), Vercel
-            (hospedagem do site) e GitHub (onde ficam as cópias de segurança,
-            criptografadas). Eles tratam os dados só para prestar esse
+            Supabase (banco de dados e login), Google (envio dos e-mails do
+            login, como a confirmação do cadastro e a troca de senha, pelo
+            Gmail do A Par), Vercel (hospedagem do site) e GitHub (onde ficam
+            as cópias de segurança, criptografadas). Eles tratam os dados só para prestar esse
             serviço (são “operadores”, na LGPD).
           </li>
           <li>
@@ -130,7 +131,8 @@ export default function Privacidade() {
       <Secao titulo="5. Dados guardados fora do Brasil">
         <p>
           Os servidores do Supabase, da Vercel e do GitHub que usamos ficam
-          nos Estados Unidos. Essa transferência internacional é necessária para prestar o
+          nos Estados Unidos, e o Google pode guardar os e-mails enviados
+          fora do Brasil. Essa transferência internacional é necessária para prestar o
           serviço que você contratou e segue o art. 33 da LGPD, com as
           garantias contratuais e de segurança desses fornecedores.
         </p>

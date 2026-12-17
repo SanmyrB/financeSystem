@@ -60,16 +60,21 @@ import {
   nomesDosMembros,
   autorDe,
   autoresDoMes,
+  AUTOR_SAIU,
+  ehReflexo,
+  quemPagou,
+  podeMudarValor,
 } from "../utils/transacoes";
+import { CONTAS_DA_FAMILIA, quemPagouQuanto } from "../utils/divisao";
 import { mensagemDoErro } from "../utils/erros";
 import { avisar } from "../utils/avisos";
 
 const CAMPO =
   "h-11 rounded-lg border border-borda bg-superficie px-3.5 text-sm text-grafite focus:outline-none focus:ring-4 focus:ring-celeste/60";
 
-// Campos do lançamento aberto
+// Campos do lançamento aberto (travado: gasto da casa que só quem pagou muda)
 const CAMPO_EDICAO =
-  "h-10 w-full rounded-lg border border-borda bg-cartao px-3 text-sm text-grafite focus:outline-none focus:ring-4 focus:ring-celeste/60";
+  "h-10 w-full rounded-lg border border-borda bg-cartao px-3 text-sm text-grafite focus:outline-none focus:ring-4 focus:ring-celeste/60 disabled:cursor-not-allowed disabled:bg-superficie disabled:text-muda";
 
 // Colunas: seleção | data | descrição | categoria (xl) | conta (lg) | valor | seta
 const GRADE =
@@ -99,14 +104,17 @@ const corDoValor = (l) =>
 const valorComSinal = (l, brl) =>
   `${sinal(l) > 0 ? "+ " : sinal(l) < 0 ? "− " : ""}${brl(l.valor)}`;
 
-// Nome da categoria, ou o que o lançamento é quando não tem categoria
+// Nome da categoria, ou o que o lançamento é quando não tem categoria. A
+// saída pessoal de um gasto da casa não tem categoria: ela fica na Família.
 const nomeCategoria = (l) =>
   l.categorias?.nome ??
   (l.tipo === "pagamento_fatura"
     ? "Pagamento de fatura"
     : l.tipo === "transferencia"
       ? "Transferência"
-      : "—");
+      : ehReflexo(l)
+        ? "Gasto da casa"
+        : "—");
 
 // Compra no crédito de um mês anterior que conta neste, porque a fatura
 // vence neste mês (utils/competencia.js)
@@ -135,6 +143,10 @@ const Transactions = ({ session }) => {
     [membros],
   );
   const grade = autores ? GRADE_FAMILIA : GRADE;
+  // Saída pessoal de um gasto da casa: valor, data e descrição mudam pela
+  // Família. Quem não está mais na Família edita como um lançamento comum
+  // (o banco libera quando o gasto da Família deixa de ser visível).
+  const reflexoTravado = (l) => ehReflexo(l) && !!espacos?.familia;
   const hoje = new Date();
   const [periodo, setPeriodo] = useState({
     ano: hoje.getFullYear(),
@@ -204,7 +216,10 @@ const Transactions = ({ session }) => {
   }, [periodo, chave]);
 
   const categorias = useMemo(() => categoriasDoMes(lista), [lista]);
-  const contasMes = useMemo(() => contasDoMes(lista, contas), [lista, contas]);
+  const contasMes = useMemo(
+    () => contasDoMes(lista, contas, autores),
+    [lista, contas, autores],
+  );
   const formasMes = useMemo(() => formasDoMes(lista), [lista]);
   const autoresMes = useMemo(
     () => (autores ? autoresDoMes(lista, autores) : []),
@@ -226,6 +241,13 @@ const Transactions = ({ session }) => {
     [dados.porData, periodo],
   );
   const mes = useMemo(() => totais(lista), [lista]);
+  // Na Família, quanto cada um pagou dos gastos da casa no mês. Só aparece
+  // quando alguém pagou com o próprio dinheiro.
+  const pagamentos = useMemo(() => {
+    if (!autores) return null;
+    const q = quemPagouQuanto(lista, autores);
+    return q.linhas.some((p) => p.chave !== CONTAS_DA_FAMILIA) ? q : null;
+  }, [lista, autores]);
   const mesAberto = `${periodo.ano}-${String(periodo.mes).padStart(2, "0")}`;
   const temFiltro =
     filtros.busca ||
@@ -240,6 +262,10 @@ const Transactions = ({ session }) => {
   const todosMarcados =
     marcaveis.length > 0 && selecionados.length === marcaveis.length;
   const tipoLote = tipoDaSelecao(selecionados);
+  // Gastos pagos com o dinheiro de outra pessoa: só ela exclui
+  const travadosNoLote = autores
+    ? selecionados.filter((l) => !podeMudarValor(l, autores)).length
+    : 0;
   const categoriasLote = categoriasAtivas.filter((c) => c.tipo === tipoLote);
 
   const recarregar = () => setVersao((v) => v + 1);
@@ -342,7 +368,9 @@ const Transactions = ({ session }) => {
     if (salvando) return;
     if (abertoId === l.id) return fechar();
     setAbertoId(l.id);
-    setRascunho(ehEditavel(l) ? paraRascunho(l) : null);
+    setRascunho(
+      ehEditavel(l) ? { ...paraRascunho(l), reflexo: reflexoTravado(l) } : null,
+    );
     setErro("");
     setConfirmarExclusao(false);
   }
@@ -464,7 +492,10 @@ const Transactions = ({ session }) => {
           </span>
           <span className="block truncate text-xs text-muda xl:hidden">
             {nomeCategoria(l)}
-            <span className="lg:hidden"> · {nomeDaConta(l, contas)}</span>
+            <span className="lg:hidden">
+              {" "}
+              · {nomeDaConta(l, contas, autores)}
+            </span>
             {autor && <span className="lg:hidden"> · por {autor.frase}</span>}
           </span>
         </span>
@@ -477,7 +508,7 @@ const Transactions = ({ session }) => {
           {nomeCategoria(l)}
         </span>
         <span className="hidden truncate text-muda lg:block">
-          {nomeDaConta(l, contas)}
+          {nomeDaConta(l, contas, autores)}
         </span>
         <span
           className={`whitespace-nowrap text-right font-semibold ${corDoValor(l)}`}
@@ -504,7 +535,7 @@ const Transactions = ({ session }) => {
           {autores && (
             <Campo label="Lançado por">{autorDe(l, autores).rotulo}</Campo>
           )}
-          <Campo label="Conta">{nomeDaConta(l, contas)}</Campo>
+          <Campo label="Conta">{nomeDaConta(l, contas, autores)}</Campo>
           <Campo label="Forma">{FORMAS[l.forma_pagamento]}</Campo>
           <Campo label="Valor">{brl(l.valor)}</Campo>
         </div>
@@ -515,10 +546,33 @@ const Transactions = ({ session }) => {
     );
   }
 
+  // Texto de quem pode mudar um gasto da casa pago com o dinheiro de alguém
+  function avisoDinheiroProprio(l, pagador) {
+    if (!pagador) return "Pago com o dinheiro de quem lançou.";
+    if (pagador.eu)
+      return "Pago com o seu dinheiro. Para trocar a conta ou o cartão, abra este gasto no seu espaço pessoal.";
+    if (pagador.membro) {
+      const nome = autores.get(l.pago_por).nome;
+      return `Pago com o dinheiro de ${nome}: só ${nome} muda o valor e a data, ou exclui este gasto. A descrição e a categoria você pode mudar.`;
+    }
+    return pagador.chave === AUTOR_SAIU
+      ? "Pago com o dinheiro de quem saiu da Família. Como essa pessoa não está mais aqui, quem ficou pode mudar o valor e a data, ou excluir o gasto."
+      : "Pago com o dinheiro de uma conta apagada. Quem ficou pode mudar o valor e a data, ou excluir o gasto.";
+  }
+
   function detalheEdicao(l) {
     const r = rascunho;
     const parcela = !!l.compra_parcelada_id;
     const credito = r.forma_pagamento === "credito";
+    // Gasto da casa pago com o dinheiro de alguém: valor, data e exclusão
+    // ficam com quem pagou; a conta e a forma, com o espaço pessoal dele.
+    // Reflexo (a saída pessoal desse gasto): só a conta e a forma mudam.
+    const pagador = r.dinheiroProprio && autores ? quemPagou(l, autores) : null;
+    const travaValor = r.reflexo || !podeMudarValor(l, autores);
+    const podeExcluir = !travaValor;
+    const fixo = (texto) => (
+      <span className="flex h-10 items-center text-sm">{texto}</span>
+    );
     const opcoesCategoria = categoriasAtivas.filter((c) => c.tipo === r.tipo);
     const categoriaSumiu =
       r.categoria_id &&
@@ -540,10 +594,25 @@ const Transactions = ({ session }) => {
             Lançado por {autorDe(l, autores).frase}.
           </p>
         )}
+        {r.dinheiroProprio && (
+          <p className="flex items-start gap-2 text-sm text-muda">
+            <Lock size={14} className="mt-0.5 shrink-0" />
+            {avisoDinheiroProprio(l, pagador)}
+          </p>
+        )}
+        {r.reflexo && (
+          <p className="flex items-start gap-2 text-sm text-muda">
+            <Lock size={14} className="mt-0.5 shrink-0" />
+            Gasto da casa, lançado na Família. O valor, a data e a descrição
+            mudam por lá, e é lá que ele é excluído. Aqui você troca só a conta
+            ou o cartão de onde saiu o dinheiro.
+          </p>
+        )}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <Campo label="Descrição" className="sm:col-span-2">
             <input
-              autoFocus
+              autoFocus={!r.reflexo}
+              disabled={r.reflexo}
               value={r.descricao}
               onChange={(e) => mudar({ descricao: e.target.value })}
               className={CAMPO_EDICAO}
@@ -552,6 +621,7 @@ const Transactions = ({ session }) => {
           <Campo label="Data">
             <input
               type="date"
+              disabled={travaValor}
               value={r.data}
               onChange={(e) => mudar({ data: e.target.value })}
               className={CAMPO_EDICAO}
@@ -560,6 +630,7 @@ const Transactions = ({ session }) => {
           <Campo label={parcela ? "Valor da parcela (R$)" : "Valor (R$)"}>
             <input
               inputMode="decimal"
+              disabled={travaValor}
               value={r.valor}
               onChange={(e) => mudar({ valor: e.target.value })}
               className={`${CAMPO_EDICAO} text-right`}
@@ -568,9 +639,9 @@ const Transactions = ({ session }) => {
 
           <Campo label="Tipo">
             {parcela ? (
-              <span className="flex h-10 items-center text-sm">
-                Saída · parcela {textoParcela(l)}
-              </span>
+              fixo(`Saída · parcela ${textoParcela(l)}`)
+            ) : r.dinheiroProprio || r.reflexo ? (
+              fixo("Saída")
             ) : (
               <div className="flex h-10 gap-1 rounded-lg bg-cartao p-1 ring-1 ring-borda">
                 <button
@@ -591,31 +662,33 @@ const Transactions = ({ session }) => {
             )}
           </Campo>
           <Campo label="Categoria">
-            <select
-              value={r.categoria_id}
-              onChange={(e) => mudar({ categoria_id: e.target.value })}
-              className={CAMPO_EDICAO}
-            >
-              <option value="" disabled>
-                Selecione
-              </option>
-              {categoriaSumiu && (
-                <option value={r.categoria_id}>
-                  {l.categorias?.nome ?? "Categoria"} (desativada)
+            {r.reflexo ? (
+              fixo("Gasto da casa")
+            ) : (
+              <select
+                value={r.categoria_id}
+                onChange={(e) => mudar({ categoria_id: e.target.value })}
+                className={CAMPO_EDICAO}
+              >
+                <option value="" disabled>
+                  Selecione
                 </option>
-              )}
-              {opcoesCategoria.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.nome}
-                </option>
-              ))}
-            </select>
+                {categoriaSumiu && (
+                  <option value={r.categoria_id}>
+                    {l.categorias?.nome ?? "Categoria"} (desativada)
+                  </option>
+                )}
+                {opcoesCategoria.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.nome}
+                  </option>
+                ))}
+              </select>
+            )}
           </Campo>
           <Campo label="Forma de pagamento">
-            {parcela ? (
-              <span className="flex h-10 items-center text-sm">
-                {FORMAS[r.forma_pagamento]}
-              </span>
+            {parcela || r.dinheiroProprio ? (
+              fixo(FORMAS[r.forma_pagamento])
             ) : (
               <select
                 value={r.forma_pagamento}
@@ -630,29 +703,37 @@ const Transactions = ({ session }) => {
               </select>
             )}
           </Campo>
-          <Campo label={credito ? "Cartão" : "Carteira"}>
-            <select
-              value={credito ? r.cartao_id : r.carteira_id}
-              onChange={(e) =>
-                mudar(
-                  credito
-                    ? { cartao_id: e.target.value }
-                    : { carteira_id: e.target.value },
-                )
-              }
-              className={CAMPO_EDICAO}
-            >
-              {opcoesConta.length === 0 && (
-                <option value="">
-                  {credito ? "Nenhum cartão" : "Nenhuma carteira"}
-                </option>
-              )}
-              {opcoesConta.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.nome}
-                </option>
-              ))}
-            </select>
+          <Campo
+            label={
+              r.dinheiroProprio ? "Pago com" : credito ? "Cartão" : "Carteira"
+            }
+          >
+            {r.dinheiroProprio ? (
+              fixo(pagador?.rotulo ?? "Dinheiro de quem pagou")
+            ) : (
+              <select
+                value={credito ? r.cartao_id : r.carteira_id}
+                onChange={(e) =>
+                  mudar(
+                    credito
+                      ? { cartao_id: e.target.value }
+                      : { carteira_id: e.target.value },
+                  )
+                }
+                className={CAMPO_EDICAO}
+              >
+                {opcoesConta.length === 0 && (
+                  <option value="">
+                    {credito ? "Nenhum cartão" : "Nenhuma carteira"}
+                  </option>
+                )}
+                {opcoesConta.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.nome}
+                  </option>
+                ))}
+              </select>
+            )}
           </Campo>
         </div>
 
@@ -693,14 +774,16 @@ const Transactions = ({ session }) => {
           </div>
         ) : (
           <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={() => setConfirmarExclusao(true)}
-              disabled={salvando}
-              className="flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-semibold text-erro transition hover:bg-erro-fundo disabled:opacity-50"
-            >
-              <Trash2 size={16} /> Excluir
-            </button>
+            {podeExcluir && (
+              <button
+                type="button"
+                onClick={() => setConfirmarExclusao(true)}
+                disabled={salvando}
+                className="flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-semibold text-erro transition hover:bg-erro-fundo disabled:opacity-50"
+              >
+                <Trash2 size={16} /> Excluir
+              </button>
+            )}
             <div className="ml-auto flex gap-2">
               <Button
                 type="button"
@@ -741,7 +824,9 @@ const Transactions = ({ session }) => {
       {/* data-tour: elementos que o tutorial destaca (utils/tutoriais.js) */}
       <dl
         data-tour="totais"
-        className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3"
+        className={`grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3 ${
+          pagamentos ? "lg:grid-cols-4" : ""
+        }`}
       >
         <div className="min-w-0">
           <dt className="text-sm text-muda">
@@ -786,6 +871,26 @@ const Transactions = ({ session }) => {
             </dd>
           )}
         </div>
+        {/* Família: quanto cada um pagou dos gastos da casa no mês, sem
+            filtro (utils/divisao.js). O saldo e o acerto vêm depois. */}
+        {pagamentos && !esperando && (
+          <div className="min-w-0">
+            <dt className="text-sm text-muda">Quem pagou os gastos da casa</dt>
+            {pagamentos.linhas.map((p) => (
+              <dd
+                key={p.chave}
+                className="mt-0.5 flex items-baseline justify-between gap-3 text-sm"
+              >
+                <span className={`truncate ${p.eu ? "font-semibold" : ""}`}>
+                  {p.rotulo}
+                </span>
+                <span className="font-semibold tabular-nums text-grafite">
+                  {brl(p.valor)}
+                </span>
+              </dd>
+            ))}
+          </div>
+        )}
       </dl>
 
       <section className="flex min-w-0 flex-col rounded-2xl bg-cartao p-4 md:p-6">
@@ -955,13 +1060,22 @@ const Transactions = ({ session }) => {
                     Para mudar a categoria, selecione só entradas ou só saídas
                   </span>
                 )}
-                <button
-                  type="button"
-                  onClick={() => setConfirmarLote(true)}
-                  className="flex items-center gap-1.5 rounded-md px-3 py-1.5 font-semibold hover:bg-cartao/10"
-                >
-                  <Trash2 size={15} /> Excluir
-                </button>
+                {travadosNoLote > 0 ? (
+                  <span className="text-cartao/80">
+                    Para excluir, tire da seleção{" "}
+                    {travadosNoLote === 1
+                      ? "o gasto pago com o dinheiro de outra pessoa (só quem pagou exclui)"
+                      : `os ${travadosNoLote} gastos pagos com o dinheiro de outras pessoas (só quem pagou exclui)`}
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmarLote(true)}
+                    className="flex items-center gap-1.5 rounded-md px-3 py-1.5 font-semibold hover:bg-cartao/10"
+                  >
+                    <Trash2 size={15} /> Excluir
+                  </button>
+                )}
               </>
             )}
 

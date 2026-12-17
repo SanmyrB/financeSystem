@@ -56,6 +56,10 @@ const ARGUMENTOS = {
   buscarLimitesDeData: [],
   buscarCategoriasAtivas: [],
   buscarContas: [],
+  buscarContasPessoais: [],
+  buscarDivisoes: ["f1"],
+  buscarGastosDaCasa: ["f1"],
+  buscarAcertos: ["f1"],
   buscarCartoes: [],
   buscarComprasNoCredito: ["2026-09-01"],
   buscarCarteiras: [],
@@ -91,6 +95,8 @@ const INVALIDA = {
   excluirLancamento: ["lancamentos", "compras_parceladas", "faturas_pagas"],
   excluirVariosLancamentos: ["lancamentos", "compras_parceladas", "faturas_pagas"],
   excluirCompraParcelada: ["lancamentos", "compras_parceladas"],
+  // Gasto da casa pago com o próprio dinheiro (Família + reflexo pessoal)
+  lancarGastoDaCasa: ["lancamentos"],
   // Pagamento de fatura
   pagarFatura: ["faturas_pagas", "lancamentos"],
   desfazerPagamentoFatura: ["faturas_pagas", "lancamentos"],
@@ -124,6 +130,12 @@ const INVALIDA = {
   renomearFamilia: ["espacos"],
   criarConvite: ["espaco_convites"],
   cancelarConvite: ["espaco_convites"],
+  // Divisão dos gastos da casa
+  proporDivisao: ["divisoes", "divisao_aceites"],
+  aceitarDivisao: ["divisoes", "divisao_aceites"],
+  apagarProposta: ["divisoes", "divisao_aceites"],
+  registrarAcerto: ["acertos"],
+  apagarAcerto: ["acertos"],
 };
 
 const ler = (nome) => {

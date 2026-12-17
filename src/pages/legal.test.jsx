@@ -16,6 +16,8 @@ describe("páginas de Termos e Privacidade", () => {
     expect(pagina).toContain(`mailto:${CONTROLADOR.email}`);
     expect(pagina).toContain(dataDaVersao());
     expect(pagina).toContain("Estados Unidos");
+    // quem envia os e-mails do login (SMTP próprio no Gmail do A Par)
+    expect(pagina).toContain("Google (envio dos e-mails do");
   });
 
   it("os termos ligam para a política", () => {

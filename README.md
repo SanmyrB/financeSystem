@@ -24,9 +24,13 @@ Os botões dizem o que fazem ("Criar cartão", "Salvar alterações", "Registrar
 
 Se uma tela quebrar, aparece um aviso no lugar dela, e não a página em branco, com o número do erro e os botões "Recarregar a página" e "Relatar o problema". A barra lateral continua funcionando, e trocar de aba tenta desenhar a tela de novo (`src/components/LimiteDeErro.jsx`).
 
+## E-mails do login
+
+Os e-mails de confirmação do cadastro, de "Esqueceu a senha?" e de troca de e-mail saem do Gmail do A Par (a.par.financas@gmail.com). Eles são enviados pelo SMTP próprio configurado no Supabase, em Authentication › Emails › SMTP Settings, com uma senha de app do Google. Sem isso, o Supabase só manda e-mail para quem é do time da organização, e no máximo 2 por hora. Os textos em português ficam em Authentication › Emails › Templates. O Gmail gratuito tem um limite diário de algumas centenas de envios, que sobra para o tamanho atual.
+
 ## Relatar um problema
 
-No menu, abaixo de Ver tutorial (no celular, em Mais), o item Relatar um problema abre uma janela que promete resposta em até 2 dias úteis. O botão "Escrever o e-mail" abre o e-mail da pessoa já com o assunto, um roteiro ("O que aconteceu", "O que você esperava") e os detalhes: a página, a data, a versão do app, o navegador e o número do último erro registrado. Quem usa e-mail no navegador, em que o botão não abre nada, pode copiar o endereço e os detalhes. O e-mail e o prazo ficam em `src/utils/suporte.js`. Por enquanto, o e-mail é o mesmo do contato da Política de Privacidade.
+No menu, abaixo de Ver tutorial (no celular, em Mais), o item Relatar um problema abre uma janela que promete resposta em até 2 dias úteis. O botão "Escrever o e-mail" abre o e-mail da pessoa já com o assunto, um roteiro ("O que aconteceu", "O que você esperava") e os detalhes: a página, a data, a versão do app, o navegador e o número do último erro registrado. Quem usa e-mail no navegador, em que o botão não abre nada, pode copiar o endereço e os detalhes. O e-mail e o prazo ficam em `src/utils/suporte.js`. O e-mail é o Gmail do A Par (a.par.financas@gmail.com), o mesmo que envia os e-mails do login. O contato da Política de Privacidade continua o do controlador.
 
 ## Registro de erros
 
@@ -43,6 +47,8 @@ O olho no alto de cada tela esconde todos os valores em reais do app, inclusive 
 A aba Início tem como objetivo apresentar as principais informações ao usuário, como o saldo, o total de entradas e o total de saídas, comparando-os com o que foi orçado.
 
 O alto da tela é um bloco marrom, o único que chama atenção na página. Ele abre com uma frase que diz quanto sobrou no mês (ou quanto saiu a mais do que entrou) e, embaixo, o que entrou, o que saiu, o que foi investido e o que está nas contas. O valor investido fica à parte, pois investir não é gastar. O resto da página fica direto no fundo, sem caixas: os gráficos, o ritmo de gastos e, no fim, o ninho e a revisão da semana.
+
+No espaço Família, logo abaixo do bloco marrom fica o acerto da casa: uma frase como "Você deve R$ 800,00 a Ana", "Ana deve R$ 800,00 a você" ou "Você está em dia com a casa". O saldo é acumulado, não muda com o mês escolhido, e soma os gastos da casa pagos com o dinheiro de cada um, mês a mês, pela divisão combinada que valia no mês. Gastos pagos com conta ou cartão da Família não entram, porque esse dinheiro já é da casa. Também ficam de fora os gastos de categorias privadas e os de meses sem divisão combinada (a conta diz quantos são). "Como chegamos nesse número" abre a conta de cada pessoa e a lista dos acertos. "Registrar acerto" grava quem pagou quanto a quem, já preenchido com o valor que zera a conta. Quem registra é uma das duas pessoas do acerto, que não muda depois: quem errou apaga e registra de novo. O acerto não mexe nas contas pessoais de ninguém; para a transferência aparecer na conta, cada um lança a saída ou a entrada no próprio espaço. As regras ficam no banco (`supabase/acerto-etapa-2.sql`) e a conta, em `src/utils/divisao.js`.
 
 No mês atual, o mesmo bloco traz a previsão da sobra no fim do mês: as entradas esperadas, menos o que já saiu, menos os gastos fixos que ainda faltam. Para cada categoria de entrada e de gasto fixo, o esperado é o orçado ou, sem orçado, a mediana dos últimos 6 meses (mês sem lançamento conta como zero, para um 13º ou um IPVA não virar esperado todo mês). Até o valor real ser lançado, vale o esperado; se o real vier maior, vale o real. Os gastos variáveis não entram nesse número, que funciona como o teto do que ainda dá para gastar com eles; uma linha abaixo mostra a sobra se eles chegarem ao orçado. O botão "Como chegamos na previsão" abre a conta, com o que falta entrar e os fixos que faltam. A conta fica em `src/utils/previsao.js`.
 
@@ -67,6 +73,13 @@ As compras no crédito aparecem no mês em que a fatura vence, como no Início. 
 Em seguida, há uma tabela com todos os lançamentos do mês. É possível buscá-los pela descrição, pela categoria ou pela conta, filtrá-los por tipo (entrada ou saída), categoria, forma de pagamento e conta. O botão Exportar baixa a tabela do mês (com os filtros) ou todos os lançamentos em CSV, ou uma cópia de todos os dados da conta em JSON (LGPD: acesso e portabilidade).
 
 No espaço Família, a tabela ganha a coluna "Lançado por": "Você" para o que a própria pessoa lançou e o primeiro nome dos outros membros. O lançamento de quem saiu da Família aparece como "Saiu da Família", e o de quem apagou a conta, como "Conta apagada". Também há um filtro por pessoa, a busca encontra o nome de quem lançou, o detalhe do lançamento diz quem o lançou e a tabela exportada traz a coluna. Nada disso aparece nas finanças pessoais.
+
+**Gasto da casa pago com o próprio dinheiro.** Na Família, a nova saída pergunta "Pago com": "Dinheiro da Família" (uma conta ou um cartão da Família) ou "Meu dinheiro" (uma conta ou um cartão do espaço pessoal de quem lança, só à vista). No segundo caso, o gasto entra na Família sem conta, com a coluna Conta dizendo "Seu dinheiro" ou "Dinheiro de Ana", e sai da conta pessoal escolhida, no espaço pessoal de quem pagou. Ninguém na Família vê o nome da conta pessoal. As regras ficam no banco (`supabase/acerto-etapa-1.sql`), e a tela segue as mesmas:
+- só quem pagou muda o valor e a data, ou exclui o gasto; os outros mudam a descrição e a categoria. Se quem pagou saiu da Família ou apagou a conta, quem ficou pode;
+- a conta e a forma de pagamento mudam no espaço pessoal de quem pagou. Lá, o gasto aparece com a categoria "Gasto da casa" e só a conta ou o cartão podem ser trocados; o valor, a data e a descrição seguem o da Família, e excluir na Família exclui lá também;
+- quem sai da Família ou apaga a conta não perde o que pagou: a saída pessoal fica como um gasto comum.
+
+Quando alguém paga com o próprio dinheiro no mês, os totais ganham "Quem pagou os gastos da casa": quanto cada pessoa pagou e quanto saiu das contas da Família. Gastos de categorias privadas e investimentos não entram nessa conta. O saldo entre as pessoas e o acerto ficam no Início da Família.
 
 Ao selecionar um lançamento, é possível editá-lo, alterando a descrição, a data, o valor, o tipo, a categoria, a forma de pagamento e a carteira, ou excluí-lo.
 
@@ -107,6 +120,8 @@ Em ambas as seções, é possível registrar novos aportes.
 ## Configurações
 
 A aba Configurações tem a Família: a pessoa cria um espaço a mais, para dividir as finanças da casa, e convida quem mora com ela por um link. As finanças pessoais de cada um continuam só suas. O item Família do menu da conta também leva para cá.
+
+Na Família fica também a divisão dos gastos da casa: quanto cada pessoa paga (por exemplo, 60/40), a partir de um mês. Qualquer pessoa propõe, quem propõe já aceita, e a divisão vale quando todas aceitam. Os meses passados não mudam: para mudar, propõe-se outra, deste mês em diante. Quem não concorda recusa a proposta, e quem propôs pode retirá-la. Uma proposta deixa de valer se o mês de início passar ou se alguém entrar ou sair da Família antes de todos aceitarem.
 
 Também é aqui que se liga e desliga o ninho do Renato. Desligado, o ninho sai do Início e as olhadas param de contar; o barro já juntado fica guardado para quando a pessoa religar.
 
@@ -180,9 +195,7 @@ Ideias já discutidas e anotadas, mas ainda não implementadas. A ordem não é 
 ### Infraestrutura e qualidade
 
 - **Domínio próprio** (fiqueapar.com.br), quando o projeto puder ter custo.
-- **Envio de e-mails próprio** (SMTP), para os e-mails de confirmação e de troca de senha saírem do A Par e não do remetente padrão do Supabase.
 - **Content-Security-Policy valendo:** trocar o modo só observando pelo que bloqueia, depois de usar o app com o console aberto sem nenhum aviso.
-- **Projeto Supabase separado para desenvolvimento,** que também serve para testar a restauração de um backup.
 - **Testes a cada envio ao GitHub** (integração contínua).
 - **Atualizar as dependências** com correções de segurança.
 - **Instalar o app no celular** (PWA) e **prévia do link** ao compartilhar (Open Graph).

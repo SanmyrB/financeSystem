@@ -48,6 +48,14 @@ describe("mensagemErroPerfil", () => {
     expect(mensagemErroPerfil({ code: "same_password" }, "outro")).toBe("A nova senha precisa ser diferente da atual.");
   });
 
+  it("senha recusada pelo servidor diz qual regra faltou", () => {
+    expect(mensagemErroPerfil({ code: "weak_password", reasons: ["characters"] }, "outro")).toMatch(/símbolo como ! @ #/);
+    expect(mensagemErroPerfil({ code: "weak_password", reasons: ["characters"] })).toMatch(/ç e espaço não contam/);
+    expect(mensagemErroPerfil({ code: "weak_password", reasons: ["pwned"] })).toMatch(/vazamentos/);
+    expect(mensagemErroPerfil({ code: "weak_password", reasons: ["length"] })).toMatch(/curta demais/);
+    expect(mensagemErroPerfil({ code: "weak_password" })).toBe("Essa senha é fraca demais.");
+  });
+
   it("regras do banco (apagar a conta) chegam com a mensagem delas", () => {
     expect(
       mensagemErroPerfil({ code: "P0001", message: "Por segurança, confirme a sua senha de novo." }),
