@@ -6,16 +6,16 @@ Plano montado em 16/12/2026 a partir da pesquisa no Reclame Aqui sobre apps pare
 
 | # | Item | Fase | Situação | Precisa de decisão? |
 |---|---|---|---|---|
-| 0 | Fechar os itens 2, 3 e 4 (relatar problema, registro de erros, banco ativo) | 1 | Feito no código, falta rodar e publicar | Não |
+| 0 | Fechar os itens 2, 3 e 4 (relatar problema, registro de erros, banco ativo) | 1 | Publicado e SQL rodado (17/12), faltam os testes no site | Não |
 | 1 | E-mails que chegam a qualquer pessoa (SMTP próprio) | 1 | Não começado | Sim: qual e-mail |
 | 2.1 | Desfazer exclusões | 2 | Não começado | Sim: lixeira ou "Desfazer" |
 | 2.2 | Conferir o saldo com o do banco | 2 | Não começado | Sim: como o ajuste conta no mês |
-| 2.3 | Projeto de testes e teste de restauração do backup | 2 | Em andamento: projeto criado (16/12) e rotina de restauração escrita | Não |
+| 2.3 | Projeto de testes e teste de restauração do backup | 2 | Feito (17/12): backup restaurado e conferido | Não |
 | 2.4 | Testes com os casos que quebram nos concorrentes | 2 | Em parte coberto | Não |
-| 3.1 | Mostrar quem lançou, na Família | 3 | Feito no código (16/12), falta publicar | Não |
+| 3.1 | Mostrar quem lançou, na Família | 3 | Publicado (17/12), falta testar com a conta da outra pessoa | Não |
 | 3.2 | Avisar quando a outra pessoa mexe no que é seu | 3 | Não começado | Sim: onde avisar |
 | 3.3 | Testar o convite do começo ao fim | 3 | Não começado | Não |
-| 3.4 | Divisão e acerto entre o casal | 3 | Modelo decidido (16/12), falta o 2.3 | Não |
+| 3.4 | Divisão e acerto entre o casal | 3 | Modelo decidido (16/12), pronto para começar | Não |
 | 4 | Regras para quando o app for pago | 4 | Só anotar | Não |
 
 **Ordem sugerida:** 0 → 1 → 2.3 → 3.3 → 3.1 → 3.4 → 2.1 → 3.2 → 2.2, com o 2.4 ao longo do caminho e o 4 anotado já.
@@ -28,11 +28,11 @@ Plano montado em 16/12/2026 a partir da pesquisa no Reclame Aqui sobre apps pare
 
 ## 0. Fechar os itens 2, 3 e 4 (já feitos no código)
 
-- [ ] Rodar `supabase/registro-de-erros.sql` no SQL Editor. Todas as linhas da conferência no fim devem sair "OK".
-- [ ] Fazer o commit numa branch e abrir a prévia da Vercel.
-- [ ] Na prévia, aceitar os termos de novo. É esperado: a Política de Privacidade ganhou o tópico "Registros de erro" e a versão passou para 16/12/2026.
+- [x] Rodar `supabase/registro-de-erros.sql` no SQL Editor. Todas as linhas da conferência no fim devem sair "OK". Feito em 17/12: rodou no projeto de testes e depois no real, com tudo OK nos dois.
+- [x] Fazer o commit numa branch e abrir a prévia da Vercel. Foi publicado direto no main (commit `ea960d6`), então os testes abaixo são feitos no site.
+- [ ] No site, aceitar os termos de novo. É esperado: a Política de Privacidade ganhou o tópico "Registros de erro" e a versão passou para 16/12/2026.
 - [ ] Testar o registro de erros:
-  1. Na prévia, já logado, abra o console (F12) e digite `Promise.reject(new Error("teste do registro"))`.
+  1. No site, já logado, abra o console (F12) e digite `Promise.reject(new Error("teste do registro"))`.
   2. Confira se a linha aparece em Table Editor › erros_app.
   3. Em "Relatar um problema", confira se aparece "Último erro registrado: #...".
 - [ ] Conferir a "Versão do app" nos detalhes do "Relatar um problema". Se aparecer `vercel` em vez de 7 letras do commit, ligue no projeto da Vercel a opção que expõe as variáveis de sistema (System Environment Variables).
@@ -125,8 +125,10 @@ Plano montado em 16/12/2026 a partir da pesquisa no Reclame Aqui sobre apps pare
 
 **Passos:**
 1. ~~Criar um 2º projeto gratuito no Supabase (por exemplo, "a-par-dev"). O plano gratuito permite 2 projetos ativos.~~ Feito em 16/12.
-2. Restaurar nele o último backup. Em vez do `psql` no computador, a rotina `.github/workflows/restaurar-teste.yml` faz isso no GitHub: cadastrar o segredo `DEV_DB_URL`, publicar o arquivo no main e rodar "Restaurar no projeto de testes" no modo "completo".
-3. Conferir as contagens: usuários, lançamentos e espaços. A rotina já compara o número de linhas de cada tabela com o backup e falha se alguma não bater.
+2. ~~Restaurar nele o último backup. Em vez do `psql` no computador, a rotina `.github/workflows/restaurar-teste.yml` faz isso no GitHub: cadastrar o segredo `DEV_DB_URL`, publicar o arquivo no main e rodar "Restaurar no projeto de testes" no modo "completo".~~ Feito em 17/12.
+3. ~~Conferir as contagens: usuários, lançamentos e espaços. A rotina já compara o número de linhas de cada tabela com o backup e falha se alguma não bater.~~ Feito em 17/12: todas as tabelas voltaram com o mesmo número de linhas.
+
+**Resultado (17/12/2026):** a 1ª tentativa falhou em `storage.buckets_vectors`, uma tabela de vetores do Storage que um projeto novo não deixa preencher. O comando oficial do Supabase deixa essa tabela e a `storage.vector_indexes` fora do backup. O `backup.yml` passou a fazer o mesmo, e a restauração pula as duas nos backups antigos. Depois disso, um backup novo e a restauração dele no modo completo deram certo. **O backup está provado.**
 4. A partir daí, todo `.sql` novo roda primeiro no projeto de testes, pelo SQL Editor dele. Se não der erro e a conferência do fim do script bater, o mesmo arquivo roda no projeto real.
 
 **Decidido em 17/12/2026:** os dois projetos ficam, e o de testes serve **só para ensaiar SQL**. O app não muda de banco: o `npm run dev`, as prévias e o site publicado continuam no projeto real, e a CSP do `vercel.json` continua liberando só ele.
@@ -162,7 +164,7 @@ No Reclame Aqui aparecem: parcelas no mês errado, lançamentos em dobro, fatura
 
 ### 3.1 Mostrar quem lançou
 
-**Feito no código em 16/12/2026, só local:** coluna "Lançado por" em Transações (só na Família), filtro por pessoa, busca pelo nome, "Lançado por ..." no detalhe e a coluna na tabela exportada. Os nomes vêm da Família que o app já carrega (`useEspacos`, repassado pela `home.jsx`), sem leitura nova. Falta testar com a conta da outra pessoa e publicar.
+**Publicado em 17/12/2026 (commit `2bcb882`):** coluna "Lançado por" em Transações (só na Família), filtro por pessoa, busca pelo nome, "Lançado por ..." no detalhe e a coluna na tabela exportada. Os nomes vêm da Família que o app já carrega (`useEspacos`, repassado pela `home.jsx`), sem leitura nova. Falta testar com a conta da outra pessoa.
 
 Era assim antes: o banco já guardava o autor (`lancamentos.criado_por`), mas a tela não mostrava. O plano era:
 - trazer o autor na leitura de Transações, só no espaço Família;
