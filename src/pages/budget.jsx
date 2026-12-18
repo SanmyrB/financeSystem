@@ -8,7 +8,7 @@ import {
   Tags,
   X,
 } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Link, useOutletContext } from "react-router-dom";
 import Cabecalho from "../components/Cabecalho";
 import TutorialDaPagina from "../components/TutorialDaPagina";
 import Esqueleto from "../components/Esqueleto";
@@ -413,6 +413,9 @@ function mesDoCache({ ano, mes }) {
 }
 
 const Budget = ({ session }) => {
+  // A Família cuida só dos gastos da casa: sem as entradas e a sobra
+  // (pages/home.jsx passa os espaços pelo Outlet)
+  const naFamilia = !!useOutletContext()?.naFamilia;
   // Valores em reais, ou escondidos pelo olho do cabeçalho
   const { brl } = useMoeda();
   const hoje = new Date();
@@ -813,20 +816,24 @@ const Budget = ({ session }) => {
           Número principal = antes de investir; abaixo, depois dos aportes. */}
       <div
         data-tour="indicadores"
-        className="grid grid-cols-2 gap-x-6 gap-y-6 lg:grid-cols-4"
+        className={`grid grid-cols-2 gap-x-6 gap-y-6 ${
+          naFamilia ? "lg:max-w-2xl" : "lg:grid-cols-4"
+        }`}
       >
-        <Indicador
-          titulo="Entradas"
-          orcado={resumo.entradas.orcado}
-          realizado={resumo.entradas.realizado}
-          corRealizado="text-entrada"
-          esperando={esperando}
-          nota={
-            resumo.temBeneficios
-              ? `inclui ${brl(beneficios.totais.credito)} de benefícios`
-              : null
-          }
-        />
+        {!naFamilia && (
+          <Indicador
+            titulo="Entradas"
+            orcado={resumo.entradas.orcado}
+            realizado={resumo.entradas.realizado}
+            corRealizado="text-entrada"
+            esperando={esperando}
+            nota={
+              resumo.temBeneficios
+                ? `inclui ${brl(beneficios.totais.credito)} de benefícios`
+                : null
+            }
+          />
+        )}
         <Indicador
           titulo="Saídas"
           orcado={resumo.saidas.orcado}
@@ -851,44 +858,46 @@ const Budget = ({ session }) => {
           esperando={esperando}
           nota="não é gasto"
         />
-        <Indicador
-          titulo="Sobra do mês"
-          orcado={resumo.sobra.orcado}
-          realizado={resumo.sobra.realizado}
-          esperando={esperando}
-          corRealizado={
-            resumo.sobra.realizado < 0 ? "text-erro" : "text-entrada"
-          }
-        >
-          <p className="mt-1 border-t border-borda/50 pt-1 text-xs text-muda">
-            Depois dos aportes:{" "}
-            <span
-              className={`font-semibold tabular-nums ${
-                resumo.sobra.depoisRealizado < 0 ? "text-erro" : "text-grafite"
-              }`}
-            >
-              {brl(resumo.sobra.depoisRealizado)}
-            </span>{" "}
-            <span className="whitespace-nowrap">
-              (orçado {brl(resumo.sobra.depoisOrcado)})
-            </span>
-          </p>
-          {resumo.temBeneficios && (
-            <p
-              className="mt-0.5 text-xs text-muda"
-              title="Na conta dá para usar em qualquer coisa. Nos benefícios só vale nas categorias ligadas a eles."
-            >
-              Na conta{" "}
-              <span className="font-semibold tabular-nums text-grafite">
-                {brl(resumo.sobraLivre.realizado)}
+        {!naFamilia && (
+          <Indicador
+            titulo="Sobra do mês"
+            orcado={resumo.sobra.orcado}
+            realizado={resumo.sobra.realizado}
+            esperando={esperando}
+            corRealizado={
+              resumo.sobra.realizado < 0 ? "text-erro" : "text-entrada"
+            }
+          >
+            <p className="mt-1 border-t border-borda/50 pt-1 text-xs text-muda">
+              Depois dos aportes:{" "}
+              <span
+                className={`font-semibold tabular-nums ${
+                  resumo.sobra.depoisRealizado < 0 ? "text-erro" : "text-grafite"
+                }`}
+              >
+                {brl(resumo.sobra.depoisRealizado)}
               </span>{" "}
-              · nos benefícios{" "}
-              <span className="font-semibold tabular-nums text-grafite">
-                {brl(resumo.sobraBeneficios.realizado)}
+              <span className="whitespace-nowrap">
+                (orçado {brl(resumo.sobra.depoisOrcado)})
               </span>
             </p>
-          )}
-        </Indicador>
+            {resumo.temBeneficios && (
+              <p
+                className="mt-0.5 text-xs text-muda"
+                title="Na conta dá para usar em qualquer coisa. Nos benefícios só vale nas categorias ligadas a eles."
+              >
+                Na conta{" "}
+                <span className="font-semibold tabular-nums text-grafite">
+                  {brl(resumo.sobraLivre.realizado)}
+                </span>{" "}
+                · nos benefícios{" "}
+                <span className="font-semibold tabular-nums text-grafite">
+                  {brl(resumo.sobraBeneficios.realizado)}
+                </span>
+              </p>
+            )}
+          </Indicador>
+        )}
       </div>
 
       {resumo.semCategoria > 0 && (
@@ -977,7 +986,10 @@ const Budget = ({ session }) => {
       ) : (
         // Uma folha só para todos os grupos: são o formulário do orçamento
         <div className="flex flex-col gap-10 rounded-2xl bg-cartao p-4 md:p-6">
-          {secoes.map(secao)}
+          {(naFamilia
+            ? secoes.filter((s) => s.chave !== "entrada")
+            : secoes
+          ).map(secao)}
         </div>
       )}
 

@@ -67,6 +67,7 @@ import {
   ehReflexo,
   quemPagou,
   podeMudarValor,
+  TIPOS,
 } from "../utils/transacoes";
 import { CONTAS_DA_FAMILIA, quemPagouQuanto } from "../utils/divisao";
 import { mensagemDoErro } from "../utils/erros";
@@ -141,6 +142,9 @@ const Transactions = ({ session }) => {
   // os espaços já carregados). Fora dela, autores fica null.
   const espacos = useOutletContext();
   const membros = espacos?.naFamilia ? espacos.familia.membros : null;
+  // A Família cuida só dos gastos da casa: sem os totais de entradas e de
+  // sobra, e sem a troca para entrada (só uma entrada antiga ainda troca)
+  const naFamilia = !!membros;
   const autores = useMemo(
     () => (membros ? nomesDosMembros(membros) : null),
     [membros],
@@ -665,6 +669,8 @@ const Transactions = ({ session }) => {
               fixo(`Saída · parcela ${textoParcela(l)}`)
             ) : r.dinheiroProprio || r.reflexo ? (
               fixo("Saída")
+            ) : naFamilia && l.tipo !== "entrada" ? (
+              fixo(TIPOS[l.tipo] ?? "Saída")
             ) : (
               <div className="flex h-10 gap-1 rounded-lg bg-cartao p-1 ring-1 ring-borda">
                 <button
@@ -847,18 +853,22 @@ const Transactions = ({ session }) => {
       {/* data-tour: elementos que o tutorial destaca (utils/tutoriais.js) */}
       <dl
         data-tour="totais"
-        className={`grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3 ${
-          pagamentos ? "lg:grid-cols-4" : ""
+        className={`grid gap-x-6 gap-y-4 ${
+          naFamilia
+            ? "grid-cols-1 sm:grid-cols-2 lg:max-w-3xl"
+            : "grid-cols-2 sm:grid-cols-3"
         }`}
       >
-        <div className="min-w-0">
-          <dt className="text-sm text-muda">
-            Entradas{temFiltro ? " filtradas" : ""}
-          </dt>
-          <dd className="mt-0.5 text-xl font-semibold tabular-nums text-entrada">
-            {esperando ? <Esqueleto className="h-7 w-28" /> : brl(t.entradas)}
-          </dd>
-        </div>
+        {!naFamilia && (
+          <div className="min-w-0">
+            <dt className="text-sm text-muda">
+              Entradas{temFiltro ? " filtradas" : ""}
+            </dt>
+            <dd className="mt-0.5 text-xl font-semibold tabular-nums text-entrada">
+              {esperando ? <Esqueleto className="h-7 w-28" /> : brl(t.entradas)}
+            </dd>
+          </div>
+        )}
         <div className="min-w-0">
           <dt className="text-sm text-muda">
             Saídas{temFiltro ? " filtradas" : ""}
@@ -872,28 +882,30 @@ const Transactions = ({ session }) => {
             </dd>
           )}
         </div>
-        <div className="min-w-0">
-          <dt className="text-sm text-muda">Sobra do mês</dt>
-          <dd
-            className={`mt-0.5 text-xl font-semibold tabular-nums ${
-              mes.antes < 0 ? "text-saida" : "text-entrada"
-            }`}
-          >
-            {esperando ? <Esqueleto className="h-7 w-28" /> : brl(mes.antes)}
-          </dd>
-          {!esperando && mes.aportes > 0 && (
-            <dd className="text-sm text-muda">
-              Depois dos aportes:{" "}
-              <span
-                className={`font-semibold tabular-nums ${
-                  mes.depois < 0 ? "text-saida" : "text-grafite"
-                }`}
-              >
-                {brl(mes.depois)}
-              </span>
+        {!naFamilia && (
+          <div className="min-w-0">
+            <dt className="text-sm text-muda">Sobra do mês</dt>
+            <dd
+              className={`mt-0.5 text-xl font-semibold tabular-nums ${
+                mes.antes < 0 ? "text-saida" : "text-entrada"
+              }`}
+            >
+              {esperando ? <Esqueleto className="h-7 w-28" /> : brl(mes.antes)}
             </dd>
-          )}
-        </div>
+            {!esperando && mes.aportes > 0 && (
+              <dd className="text-sm text-muda">
+                Depois dos aportes:{" "}
+                <span
+                  className={`font-semibold tabular-nums ${
+                    mes.depois < 0 ? "text-saida" : "text-grafite"
+                  }`}
+                >
+                  {brl(mes.depois)}
+                </span>
+              </dd>
+            )}
+          </div>
+        )}
         {/* Família: quanto cada um pagou dos gastos da casa no mês, sem
             filtro (utils/divisao.js). O saldo e o acerto vêm depois. */}
         {pagamentos && !esperando && (
@@ -965,7 +977,7 @@ const Transactions = ({ session }) => {
         >
           <div className="flex gap-1 rounded-xl bg-superficie p-1">
             {botaoTipo("todos", "Todas")}
-            {botaoTipo("entrada", "Entradas")}
+            {!naFamilia && botaoTipo("entrada", "Entradas")}
             {botaoTipo("saida", "Saídas")}
           </div>
 

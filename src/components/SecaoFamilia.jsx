@@ -1,12 +1,17 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Check, Copy, Crown, Pencil, Users, X } from "lucide-react";
 import Button from "./button";
 import Input from "./input";
 import Esqueleto from "./Esqueleto";
 import DivisaoDaCasa from "./DivisaoDaCasa";
+import useMoeda from "../hooks/useMoeda";
+import { fraseDoSaldo, saldoDaCasa } from "../utils/divisao";
 import {
+  buscarAcertos,
   buscarConviteAtivo,
+  buscarDivisoes,
   buscarFamilia,
+  buscarGastosDaCasa,
   cancelarConvite,
   criarConvite,
   criarFamilia,
@@ -21,6 +26,98 @@ const LIMITE = 6; // igual a limite_familia() no banco
 const dataCurta = (iso) =>
   new Date(iso).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
 
+// Confirmação de "Sair da Família", com o saldo da casa de quem sai
+// (MODELO-DO-ACERTO.md). Sem o saldo (falha ao ler, ou sem divisão
+// combinada), confirma só com o texto.
+function ConfirmarSaida({ familia, saindo, onCancelar, onSair }) {
+  const { brl } = useMoeda();
+  const sozinho = familia.membros.length === 1;
+  // undefined: lendo; null: sem saldo para mostrar
+  const [dados, setDados] = useState(sozinho ? null : undefined);
+
+  useEffect(() => {
+    if (sozinho) return;
+    let ativo = true;
+    Promise.all([
+      buscarGastosDaCasa(familia.id),
+      buscarDivisoes(familia.id),
+      buscarAcertos(familia.id),
+    ])
+      .then(([gastos, divisoes, acertos]) => {
+        if (ativo)
+          setDados(divisoes && acertos ? { gastos, divisoes, acertos } : null);
+      })
+      .catch((err) => {
+        console.error(err);
+        if (ativo) setDados(null);
+      });
+    return () => {
+      ativo = false;
+    };
+  }, [familia.id, sozinho]);
+
+  const saldo = useMemo(
+    () => (dados ? saldoDaCasa(dados, familia.membros) : null),
+    [dados, familia.membros],
+  );
+  const eu = saldo?.temDivisao ? saldo.pessoas.find((p) => p.eu) : null;
+  const emAberto = eu && Math.abs(eu.saldo) >= 0.005;
+
+  return (
+    <div
+      role="alertdialog"
+      aria-labelledby="sair-titulo"
+      className="flex flex-col gap-3 rounded-xl border border-erro/40 bg-erro-fundo/40 p-4 text-sm text-grafite"
+    >
+      <p id="sair-titulo" className="font-semibold">
+        Sair da {familia.nome}?
+      </p>
+      {sozinho ? (
+        <p>
+          Você é a única pessoa na {familia.nome}. Ao sair, ela é apagada com
+          todos os lançamentos.
+        </p>
+      ) : (
+        <>
+          {dados === undefined && <Esqueleto className="h-5 w-64" />}
+          {eu && !emAberto && <p>{fraseDoSaldo(saldo, brl)}</p>}
+          {emAberto && (
+            <p>
+              <strong>{fraseDoSaldo(saldo, brl)}</strong> Se quiserem acertar
+              antes, registrem o acerto no Início da Família. Depois que você
+              sair, esse saldo continua na conta de quem fica, como “Quem saiu
+              da Família”.
+            </p>
+          )}
+          <p>
+            Os lançamentos continuam com quem fica, menos os seus de categorias
+            privadas, que são apagados. Para voltar, alguém precisa convidar
+            você de novo.
+          </p>
+        </>
+      )}
+      <div className="flex flex-wrap gap-3">
+        <Button
+          type="button"
+          variante="secundario"
+          onClick={onCancelar}
+          className="!w-auto"
+        >
+          Cancelar
+        </Button>
+        <Button
+          type="button"
+          onClick={onSair}
+          carregando={saindo}
+          className="!w-auto !bg-erro hover:!bg-erro/90"
+        >
+          {sozinho ? "Sair e apagar a Família" : "Sair da Família"}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 // Seção "Família" de Configurações: criar, convidar, renomear e sair
 // embutida: dentro de uma janela, que já tem o título
 export default function SecaoFamilia({ embutida = false }) {
@@ -31,6 +128,7 @@ export default function SecaoFamilia({ embutida = false }) {
   const [nomeNovo, setNomeNovo] = useState("Família");
   const [editando, setEditando] = useState(false);
   const [copiado, setCopiado] = useState(false);
+  const [saindo, setSaindo] = useState(false); // confirmação aberta
 
   const carregar = useCallback(async () => {
     try {
@@ -89,15 +187,11 @@ export default function SecaoFamilia({ embutida = false }) {
       setConvite(null);
     });
 
-  const sair = () => {
-    const sozinho = familia.membros.length === 1;
-    const ok = window.confirm(
-      sozinho
-        ? `Você é a única pessoa na ${familia.nome}. Ao sair, ela é apagada com todos os lançamentos. Continuar?`
-        : `Sair da ${familia.nome}? Os lançamentos continuam com quem fica, menos os seus de categorias privadas, que são apagados. Para voltar, alguém precisa convidar você de novo.`,
-    );
-    if (ok) executar("sair", () => sairDaFamilia(familia.id));
-  };
+  const sair = () =>
+    executar("sair", async () => {
+      await sairDaFamilia(familia.id);
+      setSaindo(false);
+    });
 
   async function copiar() {
     try {
@@ -283,14 +377,22 @@ export default function SecaoFamilia({ embutida = false }) {
             lateral.
           </p>
 
-          <button
-            type="button"
-            onClick={sair}
-            disabled={ocupado === "sair"}
-            className="self-start text-sm font-semibold text-erro underline-offset-2 hover:underline disabled:opacity-50"
-          >
-            {ocupado === "sair" ? "Saindo…" : "Sair da Família"}
-          </button>
+          {saindo ? (
+            <ConfirmarSaida
+              familia={familia}
+              saindo={ocupado === "sair"}
+              onCancelar={() => setSaindo(false)}
+              onSair={sair}
+            />
+          ) : (
+            <button
+              type="button"
+              onClick={() => setSaindo(true)}
+              className="self-start text-sm font-semibold text-erro underline-offset-2 hover:underline"
+            >
+              Sair da Família
+            </button>
+          )}
         </>
       )}
     </section>

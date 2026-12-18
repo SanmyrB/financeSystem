@@ -198,7 +198,9 @@ export const aceitarDivisao = gravacao(DIVISAO, async (id) => {
 
 // Retirar a própria proposta ou recusar a de outra pessoa. Uma divisão já
 // combinada não é apagada (o banco recusa).
-export const apagarProposta = gravacao(DIVISAO, async (id) => {
+// Recusar ou retirar apaga também o aviso da proposta no sino
+// (supabase/avisos-divisao.sql)
+export const apagarProposta = gravacao([...DIVISAO, "avisos"], async (id) => {
   const { error } = await supabase.from("divisoes").delete().eq("id", id);
   if (error) throw error;
 });

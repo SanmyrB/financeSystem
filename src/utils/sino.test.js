@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  detalheDaDivisao,
   detalheDaExclusao,
   frase,
   mudancas,
@@ -16,6 +17,22 @@ describe("frase", () => {
     expect(frase({ tipo: "excluiu", quem: "Ana", titulo: "Feira", detalhes: {} })).toBe("Ana excluiu Feira");
     expect(frase({ tipo: "excluiu", quem: "Ana", titulo: "TV", detalhes: { compra: 9 } })).toBe("Ana excluiu a compra TV");
     expect(frase({ tipo: "editou", quem: "Ana", titulo: "Feira" })).toBe("Ana editou Feira");
+    expect(frase({ tipo: "divisao", quem: "Ana", titulo: "Divisão dos gastos da casa" })).toBe(
+      "Ana propôs uma divisão nova dos gastos da casa",
+    );
+  });
+});
+
+describe("detalheDaDivisao", () => {
+  it("no casal, mostra as duas partes; com mais gente, só a sua", () => {
+    const desde = "2027-01-01";
+    expect(detalheDaDivisao({ quem: "Ana", detalhes: { sua_parte: 40, pessoas: 2, valido_desde: desde } })).toBe(
+      "Sua parte: 40% (60% para Ana), a partir de janeiro de 2027.",
+    );
+    expect(detalheDaDivisao({ quem: "Ana", detalhes: { sua_parte: 20, pessoas: 3, valido_desde: desde } })).toBe(
+      "Sua parte: 20%, a partir de janeiro de 2027.",
+    );
+    expect(detalheDaDivisao({ quem: "Ana", detalhes: {} })).toBe("Sua parte: 0%.");
   });
 });
 

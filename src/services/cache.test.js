@@ -147,7 +147,7 @@ const INVALIDA = {
   // Divisão dos gastos da casa
   proporDivisao: ["divisoes", "divisao_aceites"],
   aceitarDivisao: ["divisoes", "divisao_aceites"],
-  apagarProposta: ["divisoes", "divisao_aceites"],
+  apagarProposta: ["divisoes", "divisao_aceites", "avisos"],
   registrarAcerto: ["acertos"],
   apagarAcerto: ["acertos"],
 };
