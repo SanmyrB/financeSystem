@@ -326,13 +326,25 @@ Pedidos do Sanmyr depois de revisar o que faltava na Família:
 3. **Saldo antes de sair da Família.** A janelinha do navegador virou uma confirmação na própria tela, com o saldo da casa de quem sai.
 
 **Para testar:**
-- [ ] Rodar `supabase/avisos-divisao.sql` no projeto de testes. As 6 linhas da conferência no fim devem sair "OK".
-- [ ] Rodar o mesmo arquivo no projeto real.
-- [ ] Com `npm run dev`, na Família: o Início mostra "Os gastos da casa somam…", sem "Entrou", "Nas contas" e o gráfico da renda. Transações e Orçamento sem entradas e sobra. A nova transação não tem o botão Entrada.
-- [ ] No espaço pessoal, tudo continua como antes (entradas, sobra, previsão, gráfico).
-- [ ] Propor uma divisão em Configurações › Família e, com a conta da outra pessoa, ver o aviso no sino e clicar em "Ver a proposta".
-- [ ] Recusar a proposta e conferir que o aviso some do sino.
-- [ ] Em Configurações › Família, clicar em "Sair da Família" e conferir o saldo na confirmação. Clicar em Cancelar (não precisa sair de verdade).
+- [x] Rodar `supabase/avisos-divisao.sql` no projeto de testes. As 6 linhas da conferência no fim devem sair "OK".
+- [x] Rodar o mesmo arquivo no projeto real.
+- [x] Com `npm run dev`, na Família: o Início mostra "Os gastos da casa somam…", sem "Entrou", "Nas contas" e o gráfico da renda. Transações e Orçamento sem entradas e sobra. A nova transação não tem o botão Entrada.
+- [x] No espaço pessoal, tudo continua como antes (entradas, sobra, previsão, gráfico).
+- [x] Propor uma divisão em Configurações › Família e, com a conta da outra pessoa, ver o aviso no sino e clicar em "Ver a proposta".
+- [x] Recusar a proposta e conferir que o aviso some do sino.
+- [x] Em Configurações › Família, clicar em "Sair da Família" e conferir o saldo na confirmação. Clicar em Cancelar (não precisa sair de verdade).
+
+Testado em 18/12/2026 pelo Sanmyr: o SQL rodou nos dois projetos e todos os itens acima foram conferidos.
+
+### Faturas juntas por mês na Carteira, 18/12/2026
+
+Pedido do Sanmyr: com dois cartões vencendo no mesmo mês, "Próximas faturas" mostrava duas linhas de janeiro, e o total do mês ficava confuso. Agora, com "Todos os cartões", cada mês aparece uma vez, com os cartões, o vencimento e o total. Ao clicar no mês, aparece a fatura de cada cartão (datas, status, valor e o botão Pagar) com os lançamentos e as parcelas. O pagamento continua por cartão, como no banco. Com um cartão escolhido no filtro, a tabela fica como antes. Sem SQL.
+
+**Para testar (no `npm run dev`):**
+- [ ] Com dois cartões vencendo no mesmo mês, "Próximas faturas" mostra o mês uma vez só, com o total dos dois.
+- [ ] Clicar no mês mostra os dois cartões, cada um com os lançamentos e o botão Pagar.
+- [ ] Pagar a fatura de um cartão: ela sai do mês, e o mês continua com a do outro cartão.
+- [ ] Escolher um cartão no filtro: a tabela fica como antes, uma linha por fatura.
 
 ---
 

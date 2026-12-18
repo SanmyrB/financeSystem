@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   faturaDaCompra,
+  faturasPorMes,
   inicioDaBusca,
   limiteDoCartao,
   proximasFaturas,
@@ -151,6 +152,46 @@ describe("proximasFaturas", () => {
     );
     expect(r.map((f) => f.vencimento)).toEqual(["2026-12-17", "2027-01-17"]);
     expect(r.every((f) => f.cartaoId === 1)).toBe(true);
+  });
+});
+
+describe("faturasPorMes", () => {
+  const cartoes = [
+    { id: 1, nome: "Nubank", dia_fechamento: 28, dia_vencimento: 5 },
+    { id: 2, nome: "Inter", dia_fechamento: 3, dia_vencimento: 10 },
+  ];
+  const compras = [
+    { id: 1, cartao_id: 1, data: "2026-12-10", valor: "100.10" }, // vence 05/01
+    { id: 2, cartao_id: 2, data: "2026-12-10", valor: "200.20" }, // vence 10/01
+    { id: 3, cartao_id: 2, data: "2026-12-20", valor: "0.10" }, // vence 10/01
+    { id: 4, cartao_id: 1, data: "2027-01-10", valor: "50" }, // vence 05/02
+  ];
+
+  it("junta as faturas dos cartões que vencem no mesmo mês", () => {
+    const r = faturasPorMes(proximasFaturas(cartoes, compras, [], "2026-12-18"));
+    expect(r.map((m) => [m.mes, m.valor, m.compras])).toEqual([
+      ["2027-01", 300.4, 3],
+      ["2027-02", 50, 1],
+    ]);
+    const [janeiro] = r;
+    expect(janeiro.faturas.map((f) => [f.cartao, f.vencimento, f.valor])).toEqual([
+      ["Nubank", "2027-01-05", 100.1],
+      ["Inter", "2027-01-10", expect.closeTo(200.3, 5)],
+    ]);
+    expect(janeiro.proxima.cartao).toBe("Nubank");
+  });
+
+  it("a fatura paga de um cartão sai do mês, e o mês continua com a outra", () => {
+    const pagas = [{ cartao_id: 1, vencimento: "2027-01-05" }];
+    const [janeiro] = faturasPorMes(
+      proximasFaturas(cartoes, compras, pagas, "2026-12-18"),
+    );
+    expect(janeiro.faturas.map((f) => f.cartao)).toEqual(["Inter"]);
+    expect(janeiro.valor).toBe(200.3);
+  });
+
+  it("sem faturas, sem meses", () => {
+    expect(faturasPorMes([])).toEqual([]);
   });
 });
 
