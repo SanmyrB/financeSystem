@@ -421,9 +421,9 @@ export default function ModalMovimento({
                 )}
                 {aba === "provento" && (
                   <p className="rounded-lg bg-nevoa px-3 py-2 text-sm text-muda">
-                    Entra na conta como provento: soma no rendimento do{" "}
-                    {CLASSES[apl.classe].rotulo} e não conta como salário na
-                    regra 50/30/20.
+                    O valor cai na conta escolhida e soma no rendimento do{" "}
+                    {CLASSES[apl.classe].rotulo}. Ele não aparece nas entradas
+                    do mês, em Transações e no Início.
                   </p>
                 )}
               </>
