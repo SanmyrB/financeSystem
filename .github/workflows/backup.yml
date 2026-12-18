@@ -56,9 +56,13 @@ jobs:
             echo "::error::O segredo BACKUP_SENHA falta ou tem menos de 16 caracteres."; exit 1
           fi
 
+      # Versão fixa: uma atualização da ferramenta não muda o backup sem
+      # aviso. A 3.6.0 (de 10/12/2026) era a versão em uso nos backups
+      # desde 12/12. Para trocar, mude aqui, rode o workflow à mão ("Run
+      # workflow") e confira se termina sem erro.
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: 3.6.0
 
       - name: Copiar o banco
         env:
