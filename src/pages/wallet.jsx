@@ -17,6 +17,7 @@ import {
 } from "../services/searchCards";
 import {
   faltaPagar,
+  faturasPorMes,
   hojeISO,
   inicioDaBusca,
   limiteDoCartao,
@@ -111,6 +112,68 @@ function ItensDaFatura({ itens }) {
         </li>
       ))}
     </ul>
+  );
+}
+
+const BOTAO_PAGAR =
+  "rounded-lg bg-ardosia px-3 py-1.5 text-xs font-semibold text-cartao transition hover:bg-ardosia-forte";
+
+const lancamentos = (n) => `${n} ${n === 1 ? "lançamento" : "lançamentos"}`;
+
+const diaMes = (iso) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+
+const juntar = (itens) =>
+  new Intl.ListFormat("pt-BR", { style: "long", type: "conjunction" }).format(
+    itens,
+  );
+
+// "Nubank e Inter"
+const cartoesDoMes = (m) => juntar(m.faturas.map((f) => f.cartao));
+
+// "05/01" ou "05/01 e 10/01" (sem repetir o dia)
+const vencimentosDoMes = (m) =>
+  juntar([...new Set(m.faturas.map((f) => diaMes(f.vencimento)))]);
+
+// Dentro do mês: a fatura de cada cartão, com as datas, o status, o valor,
+// o botão de pagar e os lançamentos (as parcelas aparecem como "Parcela 2/6")
+function FaturasDoMes({ mes, onPagar }) {
+  const { brl } = useMoeda();
+  return (
+    <div className="flex flex-col gap-5">
+      {mes.faturas.map((f) => (
+        <div key={f.chave} className="flex flex-col gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+            <div className="min-w-0">
+              <p className="font-semibold text-grafite">{f.cartao}</p>
+              <p className="text-xs text-muda">
+                Fecha em {dataBR(f.fechamento)} e vence em{" "}
+                {dataBR(f.vencimento)}
+              </p>
+            </div>
+            <div className="flex items-center gap-3">
+              <Status fatura={f} />
+              <span className="text-right">
+                <span className="block font-semibold tabular-nums text-grafite">
+                  {brl(f.valor)}
+                </span>
+                <span className="block text-xs text-muda">
+                  {lancamentos(f.compras)}
+                </span>
+              </span>
+              <button
+                type="button"
+                onClick={() => onPagar(f)}
+                aria-label={`Pagar a fatura do ${f.cartao}`}
+                className={BOTAO_PAGAR}
+              >
+                Pagar
+              </button>
+            </div>
+          </div>
+          <ItensDaFatura itens={f.itens} />
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -372,6 +435,8 @@ const Wallet = ({ session }) => {
     [filtroCartao, cartoes, compras, pagas],
   );
 
+  const meses = useMemo(() => faturasPorMes(faturas), [faturas]);
+
   const faturasPagas = useMemo(
     () =>
       pagas
@@ -619,14 +684,11 @@ const Wallet = ({ session }) => {
             <p className="rounded-xl bg-nevoa p-4 text-sm text-muda">
               Nenhuma fatura a pagar.
             </p>
-          ) : (
+          ) : filtroCartao ? (
             <>
               <table className="hidden w-full text-sm sm:table">
                 <thead>
                   <tr className="border-b border-borda/50 text-left text-xs text-muda">
-                    {mostrarCartao && (
-                      <th className="pb-2 font-medium">Cartão</th>
-                    )}
                     <th className="pb-2 font-medium">Referência</th>
                     <th className="pb-2 font-medium">Fecha em</th>
                     <th className="pb-2 font-medium">Vencimento</th>
@@ -643,25 +705,12 @@ const Wallet = ({ session }) => {
                         className="cursor-pointer transition hover:bg-nevoa/60"
                         aria-expanded={detalhe === f.chave}
                       >
-                        {mostrarCartao && (
-                          <td className="py-3 font-medium text-grafite">
-                            <span className="flex items-center gap-2">
-                              <ChevronDown
-                                size={16}
-                                className={`shrink-0 text-muda transition ${detalhe === f.chave ? "rotate-180" : ""}`}
-                              />
-                              {f.cartao}
-                            </span>
-                          </td>
-                        )}
                         <td className="py-3 capitalize text-grafite">
                           <span className="flex items-center gap-2">
-                            {!mostrarCartao && (
-                              <ChevronDown
-                                size={16}
-                                className={`shrink-0 text-muda transition ${detalhe === f.chave ? "rotate-180" : ""}`}
-                              />
-                            )}
+                            <ChevronDown
+                              size={16}
+                              className={`shrink-0 text-muda transition ${detalhe === f.chave ? "rotate-180" : ""}`}
+                            />
                             {mesBR(f.mesReferencia)}
                           </span>
                         </td>
@@ -684,8 +733,7 @@ const Wallet = ({ session }) => {
                             {brl(f.valor)}
                           </span>
                           <span className="block text-xs text-muda">
-                            {f.compras}{" "}
-                            {f.compras === 1 ? "lançamento" : "lançamentos"}
+                            {lancamentos(f.compras)}
                           </span>
                         </td>
                         <td className="py-3 pl-4 text-right">
@@ -695,7 +743,7 @@ const Wallet = ({ session }) => {
                               e.stopPropagation();
                               setPagando(f);
                             }}
-                            className="rounded-lg bg-ardosia px-3 py-1.5 text-xs font-semibold text-cartao transition hover:bg-ardosia-forte"
+                            className={BOTAO_PAGAR}
                           >
                             Pagar
                           </button>
@@ -703,7 +751,7 @@ const Wallet = ({ session }) => {
                       </tr>
                       {detalhe === f.chave && (
                         <tr>
-                          <td colSpan={mostrarCartao ? 7 : 6} className="pb-4">
+                          <td colSpan={6} className="pb-4">
                             <ItensDaFatura itens={f.itens} />
                           </td>
                         </tr>
@@ -714,7 +762,7 @@ const Wallet = ({ session }) => {
                 <tfoot>
                   <tr className="border-t border-borda/50">
                     <td
-                      colSpan={mostrarCartao ? 5 : 4}
+                      colSpan={4}
                       className="pt-3 text-sm font-semibold text-grafite"
                     >
                       Total a pagar
@@ -736,11 +784,8 @@ const Wallet = ({ session }) => {
                       aria-expanded={detalhe === f.chave}
                     >
                       <div className="min-w-0">
-                        <p className="truncate font-medium text-grafite">
-                          {mostrarCartao ? `${f.cartao} · ` : ""}
-                          <span className="capitalize">
-                            {mesBR(f.mesReferencia)}
-                          </span>
+                        <p className="truncate font-medium capitalize text-grafite">
+                          {mesBR(f.mesReferencia)}
                         </p>
                         <p className="text-xs text-muda">
                           Vence {dataBR(f.vencimento)}
@@ -758,7 +803,7 @@ const Wallet = ({ session }) => {
                             e.stopPropagation();
                             setPagando(f);
                           }}
-                          className="mt-1 rounded-lg bg-ardosia px-3 py-1.5 text-xs font-semibold text-cartao"
+                          className={`mt-1 ${BOTAO_PAGAR}`}
                         >
                           Pagar
                         </button>
@@ -767,6 +812,117 @@ const Wallet = ({ session }) => {
                     {detalhe === f.chave && (
                       <div className="mt-3">
                         <ItensDaFatura itens={f.itens} />
+                      </div>
+                    )}
+                  </li>
+                ))}
+                <li className="flex justify-between pt-3 font-semibold">
+                  <span className="text-grafite">Total a pagar</span>
+                  <span className="tabular-nums text-ardosia">
+                    {brl(totalFaturas)}
+                  </span>
+                </li>
+              </ul>
+            </>
+          ) : (
+            // Todos os cartões: uma linha por mês, com o total do mês; dentro,
+            // a fatura de cada cartão, que é paga separada (como no banco)
+            <>
+              <table className="hidden w-full text-sm sm:table">
+                <thead>
+                  <tr className="border-b border-borda/50 text-left text-xs text-muda">
+                    <th className="pb-2 font-medium">Fatura</th>
+                    <th className="pb-2 font-medium">Cartões</th>
+                    <th className="pb-2 font-medium">Vencimento</th>
+                    <th className="pb-2 text-right font-medium">Valor</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-borda/30">
+                  {meses.map((m) => (
+                    <Fragment key={m.mes}>
+                      <tr
+                        onClick={() => alternarDetalhe(m.mes)}
+                        className="cursor-pointer transition hover:bg-nevoa/60"
+                        aria-expanded={detalhe === m.mes}
+                      >
+                        <td className="py-3 font-medium capitalize text-grafite">
+                          <span className="flex items-center gap-2">
+                            <ChevronDown
+                              size={16}
+                              className={`shrink-0 text-muda transition ${detalhe === m.mes ? "rotate-180" : ""}`}
+                            />
+                            {mesBR(m.mes)}
+                          </span>
+                        </td>
+                        <td className="py-3 text-grafite">
+                          {cartoesDoMes(m)}
+                        </td>
+                        <td className="py-3">
+                          <div className="flex flex-col">
+                            <span className="text-grafite">
+                              {vencimentosDoMes(m)}
+                            </span>
+                            <Prazo dias={m.proxima.diasParaVencer} />
+                          </div>
+                        </td>
+                        <td className="py-3 text-right">
+                          <span className="font-semibold tabular-nums text-grafite">
+                            {brl(m.valor)}
+                          </span>
+                          <span className="block text-xs text-muda">
+                            {lancamentos(m.compras)}
+                          </span>
+                        </td>
+                      </tr>
+                      {detalhe === m.mes && (
+                        <tr>
+                          <td colSpan={4} className="pb-4">
+                            <FaturasDoMes mes={m} onPagar={setPagando} />
+                          </td>
+                        </tr>
+                      )}
+                    </Fragment>
+                  ))}
+                </tbody>
+                <tfoot>
+                  <tr className="border-t border-borda/50">
+                    <td
+                      colSpan={3}
+                      className="pt-3 text-sm font-semibold text-grafite"
+                    >
+                      Total a pagar
+                    </td>
+                    <td className="pt-3 text-right font-bold tabular-nums text-ardosia">
+                      {brl(totalFaturas)}
+                    </td>
+                  </tr>
+                </tfoot>
+              </table>
+
+              <ul className="flex flex-col divide-y divide-borda/30 sm:hidden">
+                {meses.map((m) => (
+                  <li key={m.mes} className="py-3">
+                    <div
+                      className="flex cursor-pointer items-start justify-between gap-3"
+                      onClick={() => alternarDetalhe(m.mes)}
+                      aria-expanded={detalhe === m.mes}
+                    >
+                      <div className="min-w-0">
+                        <p className="font-medium capitalize text-grafite">
+                          {mesBR(m.mes)}
+                        </p>
+                        <p className="truncate text-xs text-muda">
+                          {cartoesDoMes(m)}, vence {vencimentosDoMes(m)}
+                        </p>
+                        <Prazo dias={m.proxima.diasParaVencer} />
+                      </div>
+                      <span className="shrink-0 font-semibold tabular-nums text-grafite">
+                        {brl(m.valor)}
+                      </span>
+                    </div>
+                    {detalhe === m.mes && (
+                      <div className="mt-3">
+                        <FaturasDoMes mes={m} onPagar={setPagando} />
                       </div>
                     )}
                   </li>

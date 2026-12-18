@@ -170,7 +170,7 @@ export const TUTORIAIS = {
       alvo: ["faturas"],
       titulo: "Próximas faturas",
       texto:
-        "Clique numa fatura para ver os lançamentos dela e registrar o pagamento, escolhendo de qual carteira sai o dinheiro.",
+        "Cada linha é um mês, com o total das faturas que vencem nele. Clique no mês para ver a fatura de cada cartão, com os lançamentos e as parcelas, e registrar o pagamento, escolhendo de qual carteira sai o dinheiro.",
     },
   ],
 

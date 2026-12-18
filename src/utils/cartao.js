@@ -219,3 +219,31 @@ export function proximasFaturas(
         a.cartao.localeCompare(b.cartao),
     );
 }
+
+// Próximas faturas juntas pelo mês do vencimento: uma por mês, com o total
+// e, dentro, a fatura de cada cartão (cada uma é paga separada, como no
+// banco). Recebe a lista de proximasFaturas, já em ordem de vencimento.
+// Cada item: { mes, valor, compras, faturas, proxima }
+// proxima: a fatura do mês que vence primeiro.
+export function faturasPorMes(faturas) {
+  const meses = new Map();
+  for (const f of faturas) {
+    const m = meses.get(f.mesReferencia) ?? {
+      mes: f.mesReferencia,
+      centavos: 0,
+      compras: 0,
+      faturas: [],
+    };
+    m.centavos += Math.round(f.valor * 100);
+    m.compras += f.compras;
+    m.faturas.push(f);
+    meses.set(f.mesReferencia, m);
+  }
+  return [...meses.values()]
+    .sort((a, b) => a.mes.localeCompare(b.mes))
+    .map(({ centavos, ...m }) => ({
+      ...m,
+      valor: centavos / 100,
+      proxima: m.faturas[0],
+    }));
+}
