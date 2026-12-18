@@ -163,6 +163,8 @@ Em Meu perfil, a pessoa pode apagar a própria conta, confirmando a senha. O esp
 
 Os cálculos do sistema (saldos, cartão, orçamento, metas, investimentos, leitura do extrato e importação) têm testes automáticos, que rodam com `npm test`.
 
+Eles também rodam sozinhos no GitHub a cada push, em qualquer branch, junto com o ESLint e o build (`.github/workflows/testes.yml`). Se algo quebrar, o commit ganha um X vermelho na lista de commits e na aba Actions. Lá eles rodam no fuso UTC, diferente do computador, o que ajuda a pegar conta de data que dependa do fuso.
+
 `src/utils/concorrentes.test.js` reúne os casos que mais dão problema nos apps parecidos: centavos da compra parcelada (a soma das parcelas é sempre o total), parcelas no mês certo (inclusive na virada do ano, no dia 31 e em fevereiro), fatura que soma exatamente as compras dela, excluir uma parcela ou a compra inteira, editar uma parcela, pagar e desfazer o pagamento. Um dos testes confere, para todas as datas de compra de 14 meses e todos os dias de fechamento, que cada parcela cai numa fatura seguida da anterior.
 
 ## Backup
@@ -194,6 +196,8 @@ A **Content-Security-Policy** deixa rodar só scripts do próprio site e só per
 - **Se o endereço do Supabase mudar** (projeto novo, outra região), troque-o também no `connect-src` da política. Senão, com a política valendo, o app não consegue falar com o banco.
 - **Script novo** precisa estar num arquivo do projeto, como o `public/tema.js`. Script escrito dentro do HTML é bloqueado.
 
+**Validade da sessão.** O login dura enquanto a pessoa usa o app, mas o token de acesso que vai em cada pedido ao Supabase vale só 15 minutos e é renovado sozinho (painel do Supabase, Authentication › Sessions). Quando alguém sai de todos os aparelhos ou troca a senha, um token antigo ainda funciona até vencer; com 15 minutos em vez de 1 hora, essa janela fica menor. A documentação do Supabase não recomenda menos de 5 minutos.
+
 ## Ideias mapeadas
 
 Ideias já discutidas e anotadas, mas ainda não implementadas. A ordem não é de prioridade.
@@ -219,7 +223,6 @@ Ideias já discutidas e anotadas, mas ainda não implementadas. A ordem não é 
 ### Infraestrutura e qualidade
 
 - **Domínio próprio** (fiqueapar.com.br), quando o projeto puder ter custo.
-- **Testes a cada envio ao GitHub** (integração contínua).
 - **Atualizar as dependências** com correções de segurança.
 - **Instalar o app no celular** (PWA) e **prévia do link** ao compartilhar (Open Graph).
 

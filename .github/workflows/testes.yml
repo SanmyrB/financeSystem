@@ -1,0 +1,57 @@
+# =====================================================================
+# Testes automáticos a cada envio ao GitHub (grátis: o repositório é
+# público)
+#
+# A cada push, em qualquer branch, e a cada pull request, roda o mesmo
+# que no computador: os testes (vitest), o ESLint e o build. Se algo
+# quebrar, o commit ganha um X vermelho (na lista de commits e na aba
+# Actions) antes de chegar à prévia ou à main.
+#
+# Não usa segredos nem fala com o Supabase: os testes usam dados de
+# mentira. Roda no fuso UTC dos servidores do GitHub, diferente do
+# computador, o que ajuda a pegar conta de data que dependa do fuso.
+# =====================================================================
+name: Testes
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+# Só lê o código
+permissions:
+  contents: read
+
+# Dois pushes seguidos na mesma branch: vale o mais novo
+concurrency:
+  group: testes-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      # Versões fixas pelo commit (v7.0.1 e v7.2.0, as mais novas em
+      # 18/12/2026): uma tag trocada no repositório delas não muda o que
+      # roda aqui
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+
+      # Instala exatamente as versões do package-lock.json
+      - run: npm ci
+
+      - name: Testes
+        run: npm test
+
+      - name: ESLint
+        run: npm run lint
+
+      - name: Build
+        run: npm run build

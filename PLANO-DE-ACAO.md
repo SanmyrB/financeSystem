@@ -356,10 +356,23 @@ Pedidos do Sanmyr:
 2. **Ligar e desligar a verificação em duas etapas pedem a senha.** Antes, bastava estar com o A Par aberto: quem usasse a sessão de outra pessoa podia ligar a verificação com o próprio celular e trancar o dono fora. Agora, ativar pede a senha, e desativar pede a senha e o código. Era o achado 6 da auditoria de 16/12. A conferência é feita pela tela, porque o Supabase não tem como exigir isso no servidor. Sem SQL.
 
 **Para testar:**
-- [ ] Na prévia da Vercel, com o console aberto (F12 › Console), passar por todas as abas e abrir algumas janelas (nova transação, Meu perfil, sino). Não pode aparecer mensagem vermelha com "Content Security Policy". Avisos que citam vercel.live ou o Kaspersky podem ser ignorados.
-- [ ] No `npm run dev`, com a conta de teste, em Meu perfil › Verificação em duas etapas: clicar em Ativar com a senha errada mostra "A senha está errada." e não aparece o QR code.
-- [ ] Ativar com a senha certa: aparece o QR code, e a ativação segue como antes.
-- [ ] Desativar com a senha errada não desativa; com a senha e o código certos, desativa.
+- [x] Na prévia da Vercel, com o console aberto (F12 › Console), passar por todas as abas e abrir algumas janelas (nova transação, Meu perfil, sino). Não pode aparecer mensagem vermelha com "Content Security Policy". Avisos que citam vercel.live ou o Kaspersky podem ser ignorados.
+- [x] No `npm run dev`, com a conta de teste, em Meu perfil › Verificação em duas etapas: clicar em Ativar com a senha errada mostra "A senha está errada." e não aparece o QR code.
+- [x] Ativar com a senha certa: aparece o QR code, e a ativação segue como antes.
+- [x] Desativar com a senha errada não desativa; com a senha e o código certos, desativa.
+
+Testado em 18/12/2026 pelo Sanmyr. Na prévia, o único aviso no console foi o bloqueio do `vercel.live/.../feedback.js`, a barra de comentários que a Vercel põe só nas prévias. O site publicado não carrega esse script, então não é problema.
+
+### Testes no GitHub e sessão mais curta, 18/12/2026
+
+1. **Testes automáticos a cada push** (`.github/workflows/testes.yml`): testes, ESLint e build, em qualquer branch. Grátis, porque o repositório é público, e sem segredos. As ferramentas do GitHub ficam fixas pelo commit (checkout v7.0.1 e setup-node v7.2.0). Conferido antes numa cópia só com o que está commitado, sem o `.env.local` e no fuso UTC: 474 testes, ESLint e build OK.
+2. **Token de acesso de 1 hora para 15 minutos** (painel do Supabase, sem código). Diminui o tempo em que uma sessão encerrada ainda funciona. Era o achado 17 da auditoria de 16/12. Fechar de vez exigiria uma regra no banco que confere se a sessão ainda existe; fica para depois, se for preciso.
+
+**Para fazer e testar:**
+- [ ] Depois do push, abrir a aba **Actions** do repositório no GitHub: a rotina "Testes" deve terminar com o ✓ verde (leva uns 2 minutos).
+- [ ] No painel do Supabase, no projeto **real**: Authentication › Sessions (ou Project Settings › JWT Keys, se não estiver lá). No campo do tempo de validade do token de acesso (em segundos, hoje 3600), colocar **900** e salvar. O projeto de testes não precisa, porque o app não usa ele.
+- [ ] Sair do A Par, entrar de novo e usar normalmente por mais de 15 minutos: o app continua funcionando, sem pedir login.
+- [ ] (Opcional) Para conferir o valor: F12 › Application › Local Storage › a chave `sb-…-auth-token`. O campo `expires_in` deve mostrar 900. Não copie nem cole o conteúdo dessa chave: ele tem o token da sua sessão.
 
 ---
 
