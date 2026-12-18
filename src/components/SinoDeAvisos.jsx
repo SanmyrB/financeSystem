@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { Bell, RotateCcw } from "lucide-react";
 import useMoeda from "../hooks/useMoeda";
 import { buscarAvisos, marcarAvisosLidos } from "../services/avisos";
 import { restaurarCompra, restaurarDaLixeira } from "../services/searchData";
 import {
+  detalheDaDivisao,
   detalheDaExclusao,
   frase,
   mudancas,
@@ -15,7 +17,7 @@ import { mensagemDoErro } from "../utils/erros";
 import { avisar } from "../utils/avisos";
 
 // Um aviso: a frase, o que mudou (ou o texto da mensagem) e de onde veio
-function Item({ aviso, novo, brl, restaurando, onRestaurar }) {
+function Item({ aviso, novo, brl, restaurando, onRestaurar, onResponder }) {
   const lista = aviso.tipo === "editou" ? mudancas(aviso, brl) : [];
   return (
     <li
@@ -34,6 +36,9 @@ function Item({ aviso, novo, brl, restaurando, onRestaurar }) {
       {aviso.tipo === "excluiu" && (
         <p className="text-sm text-muda">{detalheDaExclusao(aviso, brl)}</p>
       )}
+      {aviso.tipo === "divisao" && (
+        <p className="text-sm text-muda">{detalheDaDivisao(aviso)}</p>
+      )}
       {lista.length > 0 && (
         <ul className="text-sm text-muda">
           {lista.map((m) => (
@@ -48,6 +53,16 @@ function Item({ aviso, novo, brl, restaurando, onRestaurar }) {
           {aviso.tipo === "mensagem" ? "A Par" : aviso.espaco},{" "}
           {quando(aviso.criado_em)}
         </p>
+        {/* Aceitar ou recusar fica em Configurações › Família */}
+        {aviso.tipo === "divisao" && (
+          <button
+            type="button"
+            onClick={onResponder}
+            className="shrink-0 rounded-lg border border-borda px-2.5 py-1 text-xs font-semibold text-grafite transition hover:bg-nevoa focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-celeste/60"
+          >
+            Ver a proposta
+          </button>
+        )}
         {aviso.pode_restaurar && (
           <button
             type="button"
@@ -76,6 +91,13 @@ export default function SinoDeAvisos() {
   const [erro, setErro] = useState("");
   const [restaurando, setRestaurando] = useState(null); // id do aviso
   const caixa = useRef(null);
+  const navigate = useNavigate();
+
+  // Proposta de divisão: responder em Configurações › Família
+  const responder = () => {
+    setAberto(false);
+    navigate("/home/configuracoes");
+  };
 
   const carregar = useCallback(async () => {
     try {
@@ -193,7 +215,8 @@ export default function SinoDeAvisos() {
           ) : lista.length === 0 ? (
             <p className="px-3 py-6 text-center text-sm text-muda">
               Nenhum aviso. Aqui aparecem as mensagens do A Par e, na Família,
-              quando outra pessoa exclui ou edita um lançamento seu.
+              quando outra pessoa exclui ou edita um lançamento seu ou propõe
+              uma divisão dos gastos da casa.
             </p>
           ) : (
             <ul className="flex max-h-[70vh] flex-col gap-1 overflow-y-auto">
@@ -205,6 +228,7 @@ export default function SinoDeAvisos() {
                   brl={brl}
                   restaurando={restaurando}
                   onRestaurar={restaurar}
+                  onResponder={responder}
                 />
               ))}
             </ul>

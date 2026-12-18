@@ -253,14 +253,16 @@ Lançamentos de quem apagou a conta aparecem como "sem autor". Se for ler o nome
 
 Foi exatamente aqui que Couply e FinZap falharam: o "plano casal" era vendido, mas o cônjuge não conseguia entrar. Roteiro, com duas contas de teste:
 
-- [ ] Pessoa **sem conta** abre o link, se cadastra e entra na Família. Depende do item 1, por causa do e-mail de confirmação.
-- [ ] Pessoa **com conta** abre o link antes de entrar e volta para o convite depois do login.
-- [ ] Pessoa com a verificação em duas etapas ligada.
-- [ ] Link vencido (mais de 7 dias) e link já usado.
-- [ ] Quem já é membro abre o link de novo.
-- [ ] Sair da Família e voltar por um convite novo.
-- [ ] Categoria privada: o outro não vê os lançamentos dela, nem as parcelas.
-- [ ] Quem criou a Família apaga a conta: a Família continua com quem fica.
+- [x] Pessoa **sem conta** abre o link, se cadastra e entra na Família. **Refazer quando o item 1 estiver no ar**, porque o e-mail de confirmação passa a sair pelo Gmail do A Par.
+- [x] Pessoa **com conta** abre o link antes de entrar e volta para o convite depois do login.
+- [x] Pessoa com a verificação em duas etapas ligada.
+- [x] Link vencido (mais de 7 dias) e link já usado.
+- [x] Quem já é membro abre o link de novo.
+- [x] Sair da Família e voltar por um convite novo.
+- [x] Categoria privada: o outro não vê os lançamentos dela, nem as parcelas.
+- [x] Quem criou a Família apaga a conta: a Família continua com quem fica.
+
+Testado em 17/12/2026 pelo Sanmyr, com a conta de teste do A Par.
 
 Já resolvido: a tela do convite explica que as finanças pessoais continuam só de cada um, que na Família todos veem os lançamentos (menos os de categorias privadas) e que dá para sair quando quiser.
 
@@ -302,7 +304,7 @@ Testes feitos em 17/12, todos funcionando. A etapa 1 continua só no ambiente lo
 - `supabase/acerto-etapa-2.sql` (só a tabela `acertos` e as regras dela) testado numa cópia do banco em 40 casos, também com as peças tiradas (sem o gatilho, 17 falham; com a regra de apagar frouxa, a que testa quem apaga falha).
 - Tela no ambiente local: "Acerto da casa" no Início da Família, com a frase, "Como chegamos nesse número", "Registrar acerto" e a lista dos acertos. Testes, ESLint e build passam.
 - Antes de o SQL rodar, a tela mostra "falta rodar o SQL" e o resto do app funciona.
-- **Depois:** antes de "Sair da Família", mostrar o saldo de quem sai (regra do `MODELO-DO-ACERTO.md`). Ficou fora para não aumentar esta etapa.
+- ~~**Depois:** antes de "Sair da Família", mostrar o saldo de quem sai.~~ Feito no ambiente local em 18/12 (veja "Ajustes da Família, 18/12").
 
 **Para testar a etapa 2:**
 - [x] Rodar `supabase/acerto-etapa-2.sql` no projeto de testes. Todas as linhas da conferência no fim devem sair "OK".
@@ -314,6 +316,23 @@ Testes feitos em 17/12, todos funcionando. A etapa 1 continua só no ambiente lo
 - [x] Apagar o acerto e conferir que o saldo volta.
 - Ajustes pedidos depois dos testes (17/12): "Como chegamos nesse número" em duas colunas (a conta à esquerda, os acertos à direita), sem o espaço vazio à direita; e Pix na forma de pagamento da nova saída, ao lado de Débito e Crédito (nos dois espaços).
 - [ ] Publicar as etapas 1 e 2 (branch, prévia da Vercel, main). **Decidido em 17/12:** esperar o item 1 (e-mails pelo Gmail) ficar pronto e publicar tudo junto, numa vez só.
+
+### Ajustes da Família, 18/12/2026
+
+Pedidos do Sanmyr depois de revisar o que faltava na Família:
+
+1. **A Família cuida só dos gastos, não das entradas.** A renda de cada um fica no espaço pessoal. No Início, Transações e Orçamento da Família saem as entradas, a sobra, a previsão e o saldo das contas; a frase principal diz quanto somaram os gastos da casa no mês. A nova transação na Família é sempre saída. Sem SQL. Uma entrada antiga na Família continua na lista e ainda pode virar saída.
+2. **Proposta de divisão no sino.** `supabase/avisos-divisao.sql`: quem recebe a proposta ganha um aviso com a parte dele e o mês; retirar ou recusar apaga o aviso. Testado numa cópia do banco em 32 casos, com dois controles negativos (sem o gatilho, 10 falham; sem a cascata, 7 falham).
+3. **Saldo antes de sair da Família.** A janelinha do navegador virou uma confirmação na própria tela, com o saldo da casa de quem sai.
+
+**Para testar:**
+- [ ] Rodar `supabase/avisos-divisao.sql` no projeto de testes. As 6 linhas da conferência no fim devem sair "OK".
+- [ ] Rodar o mesmo arquivo no projeto real.
+- [ ] Com `npm run dev`, na Família: o Início mostra "Os gastos da casa somam…", sem "Entrou", "Nas contas" e o gráfico da renda. Transações e Orçamento sem entradas e sobra. A nova transação não tem o botão Entrada.
+- [ ] No espaço pessoal, tudo continua como antes (entradas, sobra, previsão, gráfico).
+- [ ] Propor uma divisão em Configurações › Família e, com a conta da outra pessoa, ver o aviso no sino e clicar em "Ver a proposta".
+- [ ] Recusar a proposta e conferir que o aviso some do sino.
+- [ ] Em Configurações › Família, clicar em "Sair da Família" e conferir o saldo na confirmação. Clicar em Cancelar (não precisa sair de verdade).
 
 ---
 
@@ -335,15 +354,15 @@ As maiores categorias de reclamação do Mobills são "cobrança indevida" e "n�
 
 ## Decisões pendentes
 
-1. **Item 3.2:** onde avisar das mudanças feitas pela outra pessoa e por quanto tempo guardar o histórico.
-2. **Item 2.2 (adiado):** o ajuste de saldo conta como entrada/saída do mês ou fica fora dos totais.
+1. **Item 2.2 (adiado):** o ajuste de saldo conta como entrada/saída do mês ou fica fora dos totais.
 
 Decidido:
 - o modelo do 3.4 (16/12/2026, `MODELO-DO-ACERTO.md`), com o acerto simples no lugar dos dois passos (17/12);
 - item 1: um Gmail só do A Par (17/12);
 - item 2.1: lixeira de 30 dias (17/12), feita e testada em 17/12;
 - item 2.2: adiado para quando houver Open Finance (17/12);
-- item 3.2: versão completa, depois da lixeira (17/12); virou o sino de avisos, com mensagens do administrador por uma tela no app e histórico de 30 dias.
+- item 3.2: versão completa, depois da lixeira (17/12); virou o sino de avisos, com mensagens do administrador por uma tela no app e histórico de 30 dias;
+- item 2.4: pagamento parcial da fatura só com um aviso na janela "Pagar fatura" (17/12).
 
 ## Fontes
 

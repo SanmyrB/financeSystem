@@ -53,7 +53,9 @@ export default function Privacidade() {
           <li>
             <strong>Avisos:</strong> quando outra pessoa da Família exclui ou
             edita um lançamento seu, guardamos quem fez, quando e o que mudou,
-            para avisar você no sino do app. As mensagens que o A Par envia
+            para avisar você no sino do app. Quando alguém propõe uma divisão
+            dos gastos da casa, o aviso guarda quem propôs, a sua parte e o mês
+            em que ela começa. As mensagens que o A Par envia
             ficam no mesmo lugar, com a data em que você as leu.
           </li>
           <li>

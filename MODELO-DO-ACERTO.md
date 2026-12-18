@@ -47,7 +47,7 @@ No Início da Família aparece uma frase só: **"Você deve R$ 800 à Ana"**, co
 
 - Num gasto pago com dinheiro próprio, **só quem pagou** muda o valor, a data e a forma de pagamento, ou exclui o gasto, porque isso mexe na fatura pessoal dele. Os outros membros mudam a categoria e a descrição, e entram no aviso do item 3.2 do plano.
 - **Compra parcelada da casa no cartão pessoal:** cada parcela conta no mês da fatura, nos dois espaços, pela regra que já existe (`utils/competencia.js`).
-- **Sair da Família com saldo aberto:** o app mostra o saldo antes de confirmar. Sair continua permitido, e o histórico fica com quem continua.
+- **Sair da Família com saldo aberto:** o app mostra o saldo antes de confirmar. Sair continua permitido, e o histórico fica com quem continua. Feito em 18/12/2026, na confirmação de "Sair da Família".
 
 ## O que muda no banco (esboço)
 

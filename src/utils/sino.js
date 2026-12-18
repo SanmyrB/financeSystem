@@ -17,6 +17,8 @@ export const textoDoNumero = (n) => (n > 9 ? "9+" : String(n));
 // A frase de cima de cada aviso
 export function frase(aviso) {
   if (aviso.tipo === "mensagem") return aviso.titulo;
+  if (aviso.tipo === "divisao")
+    return `${aviso.quem} propôs uma divisão nova dos gastos da casa`;
   if (aviso.tipo === "excluiu")
     return aviso.detalhes?.compra
       ? `${aviso.quem} excluiu a compra ${aviso.titulo}`
@@ -33,6 +35,20 @@ export function detalheDaExclusao(aviso, brl) {
     return `${n} ${n === 1 ? "parcela" : "parcelas"}, ${valor}`;
   }
   return d.data ? `${valor}, de ${dataBR(d.data)}` : valor;
+}
+
+// Proposta de divisão (supabase/avisos-divisao.sql):
+// "Sua parte: 40% (60% para Ana), a partir de janeiro de 2027."
+export function detalheDaDivisao(aviso) {
+  const d = aviso.detalhes ?? {};
+  const minha = Number(d.sua_parte ?? 0);
+  const outra =
+    Number(d.pessoas) === 2 ? ` (${100 - minha}% para ${aviso.quem})` : "";
+  const desde = String(d.valido_desde ?? "");
+  const mes = desde
+    ? `, a partir de ${new Date(Number(desde.slice(0, 4)), Number(desde.slice(5, 7)) - 1, 1).toLocaleDateString("pt-BR", { month: "long", year: "numeric" })}`
+    : "";
+  return `Sua parte: ${minha}%${outra}${mes}.`;
 }
 
 const CAMPOS = [

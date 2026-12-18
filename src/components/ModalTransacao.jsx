@@ -287,29 +287,32 @@ export default function ModalTransacao({ aberto, onFechar, onSalvo }) {
         </div>
 
         <form onSubmit={salvar} className="flex flex-col gap-4">
-          {/* Entrada / Saída (trocar o tipo limpa a categoria) */}
-          <div className="flex gap-2 rounded-xl bg-superficie p-1">
-            <button
-              type="button"
-              className={alternador(form.tipo === "entrada", "bg-entrada")}
-              onClick={() =>
-                set({
-                  tipo: "entrada",
-                  categoria_id: "",
-                  forma_pagamento: "debito",
-                })
-              }
-            >
-              Entrada
-            </button>
-            <button
-              type="button"
-              className={alternador(form.tipo === "saida", "bg-saida")}
-              onClick={() => set({ tipo: "saida", categoria_id: "" })}
-            >
-              Saída
-            </button>
-          </div>
+          {/* Entrada / Saída (trocar o tipo limpa a categoria). A Família
+              cuida só dos gastos: lá, toda transação nova é saída. */}
+          {!naFamilia && (
+            <div className="flex gap-2 rounded-xl bg-superficie p-1">
+              <button
+                type="button"
+                className={alternador(form.tipo === "entrada", "bg-entrada")}
+                onClick={() =>
+                  set({
+                    tipo: "entrada",
+                    categoria_id: "",
+                    forma_pagamento: "debito",
+                  })
+                }
+              >
+                Entrada
+              </button>
+              <button
+                type="button"
+                className={alternador(form.tipo === "saida", "bg-saida")}
+                onClick={() => set({ tipo: "saida", categoria_id: "" })}
+              >
+                Saída
+              </button>
+            </div>
+          )}
 
           <Campo label="Data">
             <input

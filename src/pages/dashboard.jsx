@@ -126,6 +126,20 @@ function fraseDaSobra({ r, tempo, mes, vazio, mostrar }) {
   return `Em ${mes}, entrou o mesmo que saiu.`;
 }
 
+// Na Família, que cuida só dos gastos da casa (sem entradas): quanto
+// saiu no mês, no lugar da sobra
+function fraseDosGastos({ r, tempo, mes, vazio, mostrar }) {
+  if (vazio || r.saidas <= 0)
+    return tempo === "passado"
+      ? `Nenhum gasto da casa em ${mes}.`
+      : `Nenhum gasto da casa em ${mes} ainda.`;
+  if (tempo === "futuro")
+    return `${maiuscula(mes)} já tem ${mostrar(r.saidas)} em gastos da casa.`;
+  return tempo === "passado"
+    ? `Os gastos da casa somaram ${mostrar(r.saidas)} em ${mes}.`
+    : `Os gastos da casa somam ${mostrar(r.saidas)} em ${mes} até agora.`;
+}
+
 // Como o mês deve fechar (só no mês atual; utils/previsao.js)
 function fraseDaPrevisao(p, mostrar) {
   const fecha = (v) =>
@@ -201,9 +215,22 @@ function ComoChegamos({ previsao: p, mostrar }) {
 }
 
 // O resumo do mês: o único bloco que chama atenção na página
-function Resumo({ r, saldo, previsao, tempo, mes, vazio, esperando, mostrar }) {
+// naFamilia: só os gastos (a Família não cuida das entradas), sem a sobra,
+// a previsão e o saldo das contas
+function Resumo({
+  r,
+  saldo,
+  previsao,
+  tempo,
+  mes,
+  vazio,
+  esperando,
+  mostrar,
+  naFamilia = false,
+}) {
   const carteiras = Object.entries(saldo.porCarteira);
-  const aportes = !vazio && r.investiu > 0 ? fraseDosAportes(r, mostrar) : "";
+  const aportes =
+    !naFamilia && !vazio && r.investiu > 0 ? fraseDosAportes(r, mostrar) : "";
   const linhaDeBaixo = [
     aportes,
     previsao ? fraseDaPrevisao(previsao, mostrar) : "",
@@ -228,7 +255,13 @@ function Resumo({ r, saldo, previsao, tempo, mes, vazio, esperando, mostrar }) {
               id="titulo-sobra"
               className="max-w-3xl text-balance text-[1.75rem] font-semibold leading-tight tracking-tight text-nevoa lg:text-4xl"
             >
-              {fraseDaSobra({ r, tempo, mes, vazio, mostrar })}
+              {(naFamilia ? fraseDosGastos : fraseDaSobra)({
+                r,
+                tempo,
+                mes,
+                vazio,
+                mostrar,
+              })}
             </h2>
             {linhaDeBaixo && (
               <p
@@ -243,14 +276,16 @@ function Resumo({ r, saldo, previsao, tempo, mes, vazio, esperando, mostrar }) {
       </div>
 
       <dl className="mt-8 grid grid-cols-2 gap-x-6 gap-y-5 sm:flex sm:flex-wrap sm:gap-x-12 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:mt-0 lg:grid lg:gap-x-12 lg:gap-y-6 lg:self-start lg:border-l lg:border-nevoa/20 lg:pl-12">
+        {!naFamilia && (
+          <Valor
+            rotulo="Entrou"
+            valor={r.entradas}
+            esperando={esperando}
+            mostrar={mostrar}
+          />
+        )}
         <Valor
-          rotulo="Entrou"
-          valor={r.entradas}
-          esperando={esperando}
-          mostrar={mostrar}
-        />
-        <Valor
-          rotulo="Saiu"
+          rotulo={naFamilia ? "Gastos" : "Saiu"}
           valor={r.saidas}
           esperando={esperando}
           mostrar={mostrar}
@@ -258,22 +293,24 @@ function Resumo({ r, saldo, previsao, tempo, mes, vazio, esperando, mostrar }) {
         {!esperando && r.investiu > 0 && (
           <Valor rotulo="Investido" valor={r.investiu} mostrar={mostrar} />
         )}
-        <Valor
-          rotulo="Nas contas"
-          valor={saldo.total}
-          esperando={esperando}
-          mostrar={mostrar}
-        >
-          {!esperando && carteiras.length > 1 && (
-            <ul className="mt-1 text-sm text-nevoa/75">
-              {carteiras.map(([carteira, valor]) => (
-                <li key={carteira} className="tabular-nums">
-                  {carteira}: {mostrar(valor)}
-                </li>
-              ))}
-            </ul>
-          )}
-        </Valor>
+        {!naFamilia && (
+          <Valor
+            rotulo="Nas contas"
+            valor={saldo.total}
+            esperando={esperando}
+            mostrar={mostrar}
+          >
+            {!esperando && carteiras.length > 1 && (
+              <ul className="mt-1 text-sm text-nevoa/75">
+                {carteiras.map(([carteira, valor]) => (
+                  <li key={carteira} className="tabular-nums">
+                    {carteira}: {mostrar(valor)}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Valor>
+        )}
       </dl>
 
       {!esperando && previsao && (
@@ -304,6 +341,8 @@ export default function DashboardPage({ session }) {
   const jogo = jogoLigado(session);
   // Espaço ativo e Família (home.jsx passa useEspacos pelo Outlet)
   const espacos = useOutletContext();
+  // A Família cuida só dos gastos da casa: sem renda, sobra e previsão
+  const naFamilia = !!espacos?.naFamilia;
 
   const hoje = new Date();
   const anoHoje = hoje.getFullYear();
@@ -424,7 +463,8 @@ export default function DashboardPage({ session }) {
   const pontoHoje = ritmo.pontos[ritmo.diaRef - 1];
   // Só no mês atual: quanto deve sobrar no fim dele (utils/previsao.js)
   const previsao = useMemo(() => {
-    if (!ehMesAtual || !categoriasOk || !limitesOk || !historico) return null;
+    if (naFamilia || !ehMesAtual || !categoriasOk || !limitesOk || !historico)
+      return null;
     const j = janelaDaPrevisao();
     return previsaoDaSobra({
       lancamentos,
@@ -433,6 +473,7 @@ export default function DashboardPage({ session }) {
       meses: mesesDaJanela(j.inicio, j.fim, limites.min),
     });
   }, [
+    naFamilia,
     ehMesAtual,
     categoriasOk,
     limitesOk,
@@ -487,11 +528,12 @@ export default function DashboardPage({ session }) {
         vazio={semDados}
         esperando={esperando}
         mostrar={mostrar}
+        naFamilia={naFamilia}
       />
 
       {/* Só na Família: quem deve a quem nos gastos da casa (acumulado, não
           muda com o mês escolhido) */}
-      {espacos?.naFamilia && (
+      {naFamilia && (
         <Secao titulo="Acerto da casa">
           <SaldoDaCasa familia={espacos.familia} versao={versao} />
         </Secao>
@@ -514,43 +556,47 @@ export default function DashboardPage({ session }) {
         data-tour="graficos"
         className="grid grid-cols-1 gap-12 lg:grid-cols-2 lg:gap-16"
       >
-        <Secao
-          titulo="Da renda até a sobra"
-          extra={
-            orcGrupo && (
-              <span className="flex items-center gap-1.5 text-sm text-muda">
-                <span className="inline-block w-4 border-t-2 border-dashed border-grafite" />
-                orçado
-              </span>
-            )
-          }
-        >
-          {esperando ? (
-            <Carregando altura="h-64" />
-          ) : semDados ? (
-            <Vazio
-              altura="h-64"
-              texto="O caminho da renda até a sobra aparece aqui. Registre o primeiro lançamento do mês em “Nova transação”."
-            />
-          ) : (
-            // No computador, o gráfico acompanha a altura da lista de
-            // categorias ao lado (mínimo de 16rem)
-            <div className="relative h-64 lg:h-auto lg:min-h-64 lg:flex-1">
-              <Suspense fallback={<Carregando altura="h-full" />}>
-                <GraficoCascata
-                  className="absolute inset-0"
-                  dados={dadosCascata}
-                  comOrcado={!!orcGrupo}
-                  mostrar={mostrar}
-                  eixo={compacto}
-                />
-              </Suspense>
-            </div>
-          )}
-        </Secao>
+        {/* Na Família não há renda: o gráfico fica só no espaço pessoal */}
+        {!naFamilia && (
+          <Secao
+            titulo="Da renda até a sobra"
+            extra={
+              orcGrupo && (
+                <span className="flex items-center gap-1.5 text-sm text-muda">
+                  <span className="inline-block w-4 border-t-2 border-dashed border-grafite" />
+                  orçado
+                </span>
+              )
+            }
+          >
+            {esperando ? (
+              <Carregando altura="h-64" />
+            ) : semDados ? (
+              <Vazio
+                altura="h-64"
+                texto="O caminho da renda até a sobra aparece aqui. Registre o primeiro lançamento do mês em “Nova transação”."
+              />
+            ) : (
+              // No computador, o gráfico acompanha a altura da lista de
+              // categorias ao lado (mínimo de 16rem)
+              <div className="relative h-64 lg:h-auto lg:min-h-64 lg:flex-1">
+                <Suspense fallback={<Carregando altura="h-full" />}>
+                  <GraficoCascata
+                    className="absolute inset-0"
+                    dados={dadosCascata}
+                    comOrcado={!!orcGrupo}
+                    mostrar={mostrar}
+                    eixo={compacto}
+                  />
+                </Suspense>
+              </div>
+            )}
+          </Secao>
+        )}
 
         <Secao
           titulo="Gastos por categoria"
+          className={naFamilia ? "lg:col-span-2" : ""}
           extra={
             qtdAlerta > 0 && (
               <span className="rounded-full bg-alerta/15 px-2.5 py-0.5 text-sm font-medium text-alerta">
