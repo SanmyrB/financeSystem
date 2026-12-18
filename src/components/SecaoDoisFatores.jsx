@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { ChevronDown, ShieldCheck } from "lucide-react";
 import Button from "./button";
 import CampoCodigo from "./CampoCodigo";
+import Input from "./input";
 import {
   ativadaDesde,
   cancelarAtivacao,
@@ -17,12 +18,14 @@ const dataBR = (iso) => new Date(iso).toLocaleDateString("pt-BR");
 // abertaNoInicio: já vem aberta (quando a pessoa clica no lembrete)
 // onMudou(ativa): avisa Meu perfil, que passa a pedir o código para trocar a
 // senha e apagar a conta
-export default function SecaoDoisFatores({ abertaNoInicio = false, onMudou }) {
+// email: o da conta, para conferir a senha antes de ativar e de desativar
+export default function SecaoDoisFatores({ abertaNoInicio = false, email, onMudou }) {
   const [aberta, setAberta] = useState(abertaNoInicio);
   const [desde, setDesde] = useState(undefined); // undefined = carregando | null = desativada
   const [ativacao, setAtivacao] = useState(null); // { id, qrCode, chave, link }
   const [verDesativar, setVerDesativar] = useState(false);
   const [codigo, setCodigo] = useState("");
+  const [senha, setSenha] = useState("");
   const [ocupado, setOcupado] = useState(false);
   const [aviso, setAviso] = useState(null); // { tipo, texto }
   const caixa = useRef(null);
@@ -53,11 +56,14 @@ export default function SecaoDoisFatores({ abertaNoInicio = false, onMudou }) {
     }
   }
 
-  const comecar = () =>
-    executar(async () => {
-      setAtivacao(await iniciarAtivacao());
+  const comecar = (e) => {
+    e.preventDefault();
+    return executar(async () => {
+      setAtivacao(await iniciarAtivacao(email, senha));
+      setSenha("");
       setCodigo("");
     });
+  };
 
   const confirmar = (e) => {
     e.preventDefault();
@@ -86,8 +92,9 @@ export default function SecaoDoisFatores({ abertaNoInicio = false, onMudou }) {
   const confirmarDesativar = (e) => {
     e.preventDefault();
     return executar(async () => {
-      await desativar(codigo);
+      await desativar(email, senha, codigo);
       setVerDesativar(false);
+      setSenha("");
       setCodigo("");
       setDesde(null);
       onMudou?.(false);
@@ -140,7 +147,7 @@ export default function SecaoDoisFatores({ abertaNoInicio = false, onMudou }) {
 
           {/* Desativada, antes de começar */}
           {desde === null && !ativacao && (
-            <>
+            <form onSubmit={comecar} className="flex flex-col gap-2">
               <p className="text-muda">
                 Além da senha, o A Par passa a pedir um código de 6 números que
                 muda a cada 30 segundos, gerado por um app no seu celular
@@ -148,10 +155,23 @@ export default function SecaoDoisFatores({ abertaNoInicio = false, onMudou }) {
                 gerenciador de senhas). Assim, mesmo quem descobrir a sua senha
                 não entra na sua conta.
               </p>
-              <Button type="button" onClick={comecar} carregando={ocupado} icon={<ShieldCheck size={18} />}>
+              <Input
+                label="Sua senha"
+                type="password"
+                value={senha}
+                onChange={(e) => setSenha(e.target.value)}
+                autoComplete="current-password"
+                ajuda="Para ativar, confirme que é você."
+              />
+              <Button
+                type="submit"
+                disabled={!senha}
+                carregando={ocupado}
+                icon={<ShieldCheck size={18} />}
+              >
                 Ativar
               </Button>
-            </>
+            </form>
           )}
 
           {/* Ativando: QR code e primeiro código */}
@@ -206,6 +226,7 @@ export default function SecaoDoisFatores({ abertaNoInicio = false, onMudou }) {
                 variante="secundario"
                 onClick={() => {
                   setVerDesativar(true);
+                  setSenha("");
                   setCodigo("");
                   setAviso(null);
                 }}
@@ -219,16 +240,33 @@ export default function SecaoDoisFatores({ abertaNoInicio = false, onMudou }) {
             <form onSubmit={confirmarDesativar} className="flex flex-col gap-2">
               <p className="text-muda">
                 Sem a verificação, a senha volta a ser a única proteção da
-                conta. Para confirmar, digite o código do app autenticador.
+                conta. Para confirmar, digite a sua senha e o código do app
+                autenticador.
               </p>
-              <CampoCodigo value={codigo} onChange={(e) => setCodigo(e.target.value)} autoFocus />
+              <Input
+                label="Sua senha"
+                type="password"
+                value={senha}
+                onChange={(e) => setSenha(e.target.value)}
+                autoComplete="current-password"
+                autoFocus
+              />
+              <CampoCodigo value={codigo} onChange={(e) => setCodigo(e.target.value)} />
               <div className="flex gap-2">
-                <Button type="button" variante="secundario" onClick={() => setVerDesativar(false)} disabled={ocupado}>
+                <Button
+                  type="button"
+                  variante="secundario"
+                  onClick={() => {
+                    setVerDesativar(false);
+                    setSenha("");
+                  }}
+                  disabled={ocupado}
+                >
                   Voltar
                 </Button>
                 <Button
                   type="submit"
-                  disabled={!codigo.trim()}
+                  disabled={!senha || !codigo.trim()}
                   carregando={ocupado}
                   className="!bg-erro !text-cartao hover:!bg-erro/90"
                 >

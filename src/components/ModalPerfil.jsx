@@ -285,6 +285,7 @@ function Formulario({ secaoInicial }) {
 
       <SecaoDoisFatores
         abertaNoInicio={secaoInicial === "doisFatores"}
+        email={perfil.email}
         onMudou={(ativa) => {
           setPerfil((p) => ({ ...p, doisFatores: ativa }));
           setSenha(SENHA_VAZIA);

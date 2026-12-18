@@ -35,9 +35,26 @@ export async function ativadaDesde() {
   return confirmados[0]?.created_at ?? null;
 }
 
-// Passo 1 da ativação: cria o app autenticador (ainda não confirmado) e
-// devolve o QR code. Antes, apaga tentativas que ficaram pela metade.
-export async function iniciarAtivacao() {
+// Confere a senha entrando de novo com ela, como em trocar a senha e apagar
+// a conta (services/perfil.js). Assim, quem só tem a sessão aberta, num
+// computador em que a pessoa esqueceu de sair, não liga a verificação com o
+// celular dele (e tranca o dono fora) nem a desliga.
+async function conferirSenha(email, senha) {
+  const { error } = await supabase.auth.signInWithPassword({
+    email,
+    password: senha,
+  });
+  if (!error) return;
+  // Muitas tentativas: mostra a mensagem de esperar, não a de senha errada
+  if (error.status === 429) throw error;
+  throw erro("senha_atual_errada");
+}
+
+// Passo 1 da ativação: confere a senha, cria o app autenticador (ainda não
+// confirmado) e devolve o QR code. Antes, apaga tentativas que ficaram pela
+// metade.
+export async function iniciarAtivacao(email, senha) {
+  await conferirSenha(email, senha);
   const { pendentes } = await fatores();
   for (const f of pendentes) await supabase.auth.mfa.unenroll({ factorId: f.id });
 
@@ -84,16 +101,23 @@ export async function verificarCodigo(texto) {
   throw ultimoErro;
 }
 
-// Desativa: pede o código de novo e remove os apps autenticadores
-export async function desativar(texto) {
-  await verificarCodigo(texto);
-  const { confirmados } = await fatores();
-  for (const f of confirmados) {
-    const { error } = await supabase.auth.mfa.unenroll({ factorId: f.id });
-    if (error) throw error;
-  }
-  // Atualiza a sessão guardada, que ainda listava o app autenticador
-  await supabase.auth.refreshSession();
+// Desativa: pede a senha e o código de novo e remove os apps autenticadores.
+// O login de conferência nasce em aal1, e o código o leva de volta a aal2
+// (o Supabase só remove o app autenticador em aal2). comConfirmacao segura a
+// tela de digitar o código enquanto isso.
+export function desativar(email, senha, texto) {
+  exigirCodigo(texto); // código mal digitado: nem entra de novo
+  return comConfirmacao(async () => {
+    await conferirSenha(email, senha);
+    await verificarCodigo(texto);
+    const { confirmados } = await fatores();
+    for (const f of confirmados) {
+      const { error } = await supabase.auth.mfa.unenroll({ factorId: f.id });
+      if (error) throw error;
+    }
+    // Atualiza a sessão guardada, que ainda listava o app autenticador
+    await supabase.auth.refreshSession();
+  });
 }
 
 // ---------------------------------------------------------------------

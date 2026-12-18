@@ -341,10 +341,25 @@ Testado em 18/12/2026 pelo Sanmyr: o SQL rodou nos dois projetos e todos os iten
 Pedido do Sanmyr: com dois cartões vencendo no mesmo mês, "Próximas faturas" mostrava duas linhas de janeiro, e o total do mês ficava confuso. Agora, com "Todos os cartões", cada mês aparece uma vez, com os cartões, o vencimento e o total. Ao clicar no mês, aparece a fatura de cada cartão (datas, status, valor e o botão Pagar) com os lançamentos e as parcelas. O pagamento continua por cartão, como no banco. Com um cartão escolhido no filtro, a tabela fica como antes. Sem SQL.
 
 **Para testar (no `npm run dev`):**
-- [ ] Com dois cartões vencendo no mesmo mês, "Próximas faturas" mostra o mês uma vez só, com o total dos dois.
-- [ ] Clicar no mês mostra os dois cartões, cada um com os lançamentos e o botão Pagar.
-- [ ] Pagar a fatura de um cartão: ela sai do mês, e o mês continua com a do outro cartão.
-- [ ] Escolher um cartão no filtro: a tabela fica como antes, uma linha por fatura.
+- [x] Com dois cartões vencendo no mesmo mês, "Próximas faturas" mostra o mês uma vez só, com o total dos dois.
+- [x] Clicar no mês mostra os dois cartões, cada um com os lançamentos e o botão Pagar.
+- [x] Pagar a fatura de um cartão: ela sai do mês, e o mês continua com a do outro cartão.
+- [x] Escolher um cartão no filtro: a tabela fica como antes, uma linha por fatura.
+
+Testado em 18/12/2026 pelo Sanmyr.
+
+### Segurança, 18/12/2026
+
+Pedidos do Sanmyr:
+
+1. **A proteção contra scripts (Content-Security-Policy) passou a valer.** Estava só observando desde 12/12. Conferido no computador com o site montado e os cabeçalhos do `vercel.json`: as 13 conferências de 12/12 passam (um script injetado e um envio para outro site são bloqueados), e as 6 abas internas abrem, na Família e no pessoal, sem nenhum bloqueio.
+2. **Ligar e desligar a verificação em duas etapas pedem a senha.** Antes, bastava estar com o A Par aberto: quem usasse a sessão de outra pessoa podia ligar a verificação com o próprio celular e trancar o dono fora. Agora, ativar pede a senha, e desativar pede a senha e o código. Era o achado 6 da auditoria de 16/12. A conferência é feita pela tela, porque o Supabase não tem como exigir isso no servidor. Sem SQL.
+
+**Para testar:**
+- [ ] Na prévia da Vercel, com o console aberto (F12 › Console), passar por todas as abas e abrir algumas janelas (nova transação, Meu perfil, sino). Não pode aparecer mensagem vermelha com "Content Security Policy". Avisos que citam vercel.live ou o Kaspersky podem ser ignorados.
+- [ ] No `npm run dev`, com a conta de teste, em Meu perfil › Verificação em duas etapas: clicar em Ativar com a senha errada mostra "A senha está errada." e não aparece o QR code.
+- [ ] Ativar com a senha certa: aparece o QR code, e a ativação segue como antes.
+- [ ] Desativar com a senha errada não desativa; com a senha e o código certos, desativa.
 
 ---
 

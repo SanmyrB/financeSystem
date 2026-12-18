@@ -179,7 +179,7 @@ No plano gratuito, o Supabase pausa o projeto que passa uma semana com pouca ati
 
 ## Verificação em duas etapas
 
-Opcional e recomendada: cada pessoa ativa em Meu perfil, lendo um QR code com um app autenticador (Google Authenticator, Microsoft Authenticator, gerenciador de senhas). Depois disso, o login pede o código de 6 números logo após a senha, e trocar a senha ou apagar a conta também pedem o código. Enquanto a pessoa não ativa, uma faixa no topo das páginas recomenda ativar; "Agora não" esconde a faixa por 30 dias.
+Opcional e recomendada: cada pessoa ativa em Meu perfil, confirmando a senha e lendo um QR code com um app autenticador (Google Authenticator, Microsoft Authenticator, gerenciador de senhas). Depois disso, o login pede o código de 6 números logo após a senha, e trocar a senha ou apagar a conta também pedem o código. Desativar pede a senha e o código. Pedir a senha para ativar e desativar impede que alguém com o A Par de outra pessoa aberto (num computador em que ela esqueceu de sair) ligue a verificação com o próprio celular e tranque o dono fora, ou a desligue. Essa conferência é feita pela tela: o Supabase não tem uma regra no servidor para isso. Enquanto a pessoa não ativa, uma faixa no topo das páginas recomenda ativar; "Agora não" esconde a faixa por 30 dias.
 
 A tela não é a única proteção: o banco também recusa tudo de quem ativou e ainda não digitou o código (`supabase/dois-fatores.sql`, rodado no SQL Editor). Assim, quem descobrir só a senha não consegue pular a tela chamando o Supabase direto.
 
@@ -189,7 +189,7 @@ A tela não é a única proteção: o banco também recusa tudo de quem ativou e
 
 O `vercel.json` manda ao navegador, em todas as páginas do site publicado, cabeçalhos que impedem outro site de abrir o A Par numa moldura (`X-Frame-Options`), desligam câmera, microfone e localização (`Permissions-Policy`) e evitam que endereços com código vazem para outros sites (`Referrer-Policy`). Eles não valem no `npm run dev`.
 
-A **Content-Security-Policy** deixa rodar só scripts do próprio site e só permite conexões com o Supabase do projeto. As fontes também vêm do próprio site (pacotes `@fontsource`), e não do Google Fonts. Por enquanto ela está **só observando** (`Content-Security-Policy-Report-Only`): o navegador avisa no console o que seria bloqueado, mas não bloqueia nada. Para ela passar a valer, troque o nome do cabeçalho para `Content-Security-Policy`.
+A **Content-Security-Policy** deixa rodar só scripts do próprio site e só permite conexões com o Supabase do projeto. As fontes também vêm do próprio site (pacotes `@fontsource`), e não do Google Fonts. Ela **está valendo** desde 18/12/2026: o navegador bloqueia o que estiver fora da lista e avisa no console. Antes, ela ficou só observando (`Content-Security-Policy-Report-Only`) desde 12/12. Se algo do próprio app for bloqueado, o console mostra uma mensagem com "Content Security Policy"; para voltar a só observar, troque o nome do cabeçalho de volta.
 
 - **Se o endereço do Supabase mudar** (projeto novo, outra região), troque-o também no `connect-src` da política. Senão, com a política valendo, o app não consegue falar com o banco.
 - **Script novo** precisa estar num arquivo do projeto, como o `public/tema.js`. Script escrito dentro do HTML é bloqueado.
@@ -219,7 +219,6 @@ Ideias já discutidas e anotadas, mas ainda não implementadas. A ordem não é 
 ### Infraestrutura e qualidade
 
 - **Domínio próprio** (fiqueapar.com.br), quando o projeto puder ter custo.
-- **Content-Security-Policy valendo:** trocar o modo só observando pelo que bloqueia, depois de usar o app com o console aberto sem nenhum aviso.
 - **Testes a cada envio ao GitHub** (integração contínua).
 - **Atualizar as dependências** com correções de segurança.
 - **Instalar o app no celular** (PWA) e **prévia do link** ao compartilhar (Open Graph).
