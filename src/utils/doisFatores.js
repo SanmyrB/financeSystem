@@ -46,6 +46,7 @@ export function mensagemErroDoisFatores(err) {
   console.error(err);
   const codigo = err?.code ?? "";
   if (codigo === "codigo_invalido") return "Digite os 6 números do app autenticador.";
+  if (codigo === "senha_atual_errada") return "A senha está errada.";
   if (codigo === "mfa_verification_failed" || codigo === "mfa_challenge_expired")
     return "Código errado ou vencido. Espere o próximo código do app e tente de novo.";
   if (codigo === "mfa_totp_enroll_not_enabled" || codigo === "mfa_totp_verify_not_enabled")
