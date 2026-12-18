@@ -22,6 +22,10 @@ Cada aba tem um tour guiado, que aparece sozinho na primeira vez que a pessoa a 
 
 Os botões dizem o que fazem ("Criar cartão", "Salvar alterações", "Registrar aporte"), e cada ação termina com uma confirmação curta no canto da tela, com o mesmo verbo ("Cartão criado"). Quando algo dá errado, a mensagem diz o que aconteceu e o que fazer: sem internet, sessão encerrada, falta de permissão ou nome repetido (`src/utils/erros.js`). Um mês sem lançamentos indica onde registrar o primeiro.
 
+As janelas (nova transação, categoria, cartão, carteira, meta, aplicação, movimento e as demais) só fecham pelo X, pelo Cancelar ou pela tecla Esc. Clicar fora não fecha, para um clique sem querer não apagar o que foi digitado.
+
+A janela "Nova transação" não fecha ao salvar: ela fica pronta para a próxima, com a mesma data, tipo, conta e forma de pagamento, e mostra quantas foram lançadas desde que abriu. Para sair, é só fechar no X. A lista de categorias termina em "+ Nova categoria", que abre ali mesmo os campos Nome e, na saída, Classificação; a categoria criada já fica escolhida, sem perder o que estava preenchido. Categoria privada e valor orçado continuam em Orçamento.
+
 Se uma tela quebrar, aparece um aviso no lugar dela, e não a página em branco, com o número do erro e os botões "Recarregar a página" e "Relatar o problema". A barra lateral continua funcionando, e trocar de aba tenta desenhar a tela de novo (`src/components/LimiteDeErro.jsx`).
 
 ## E-mails do login
@@ -37,6 +41,17 @@ No menu, abaixo de Ver tutorial (no celular, em Mais), o item Relatar um problem
 Quando algo que o app não esperava dá errado com alguém logado (uma tela que quebra, um erro solto na página ou uma mensagem genérica de "o servidor não respondeu"), o navegador manda um resumo técnico para a tabela `erros_app` do Supabase. Isso inclui a mensagem, a parte do código, a página, o navegador resumido e a versão (o commit publicado). Antes de mandar, o app tira e-mails, ids, códigos de link e valores (`src/utils/registroDeErros.js`). Não são registrados os erros esperados (sem internet, sessão vencida, publicação nova), os de extensões ou antivírus nem, no `npm run dev`, nenhum erro. Para testar o envio, use `npm run build` e `npm run preview`.
 
 O banco só aceita pela função `registrar_erro` (`supabase/registro-de-erros.sql`, rodado no SQL Editor). O mesmo erro em 24 h só soma uma vez, há limite de 20 erros novos por pessoa e 300 no total por hora, e cada erro some 90 dias depois da última ocorrência, ou na hora em que a pessoa apaga a conta. Ninguém lê a tabela pelo app: os erros são vistos no painel (Table Editor › erros_app). O número que aparece na tela de erro e no e-mail do Relatar um problema é o id da linha.
+
+## Sino de avisos
+
+O sino no alto de cada tela, ao lado do olho, mostra os avisos dos últimos 30 dias, com um número quando há algo novo. Abrir o sino marca tudo como lido; o que era novo fica destacado até fechar.
+
+- **Família:** quando outra pessoa exclui ou edita um lançamento que você fez, chega um aviso com quem foi, quando e o que mudou ("Valor: R$ 85,00 → R$ 90,00"). Na exclusão, o aviso traz "Restaurar" enquanto o lançamento estiver na Lixeira. A compra parcelada excluída inteira vira um aviso só. Não geram aviso: o que a própria pessoa faz, lançamentos privados, o espaço pessoal e as mudanças que o próprio banco faz. Quem sai da Família deixa de ver os avisos dela.
+- **Mensagens do A Par:** o administrador escreve mensagens para todas as contas ou para uma pessoa (pelo e-mail da conta). Elas aparecem no sino assinadas "A Par", só como texto: um link não fica clicável.
+
+Tudo fica no banco (`supabase/avisos.sql`): um gatilho grava o aviso quando o lançamento muda, e as tabelas `avisos`, `mensagens` e `administradores` não abrem para o app; tudo passa por funções que conferem quem pede. O agendador do banco apaga, toda madrugada, o que passou de 30 dias.
+
+**Administrador.** O administrador é uma conta separada, cujo e-mail fica só no `supabase/avisos.sql` (seção 8, fora do git); é esse arquivo que a cadastra, nunca o app. Para ela, o menu da conta ganha "Mensagens do A Par": escrever, enviar (com confirmação), ver as enviadas com quantas pessoas leram e apagar uma mensagem do sino de todos. Todas as funções de administrador exigem a verificação em duas etapas na conta do administrador.
 
 ## Ocultar valores
 
@@ -85,6 +100,8 @@ Ao selecionar um lançamento, é possível editá-lo, alterando a descrição, a
 
 Também é possível selecionar vários lançamentos de uma vez para excluí-los ou mudar a categoria de todos. A troca de categoria só fica disponível quando a seleção tem apenas entradas ou apenas saídas.
 
+**Lixeira de 30 dias.** Excluir não apaga de vez: o lançamento vai para a Lixeira (botão ao lado de Exportar), onde fica 30 dias e pode ser restaurado. Logo depois de excluir, o aviso traz um botão "Desfazer". Vale para um lançamento, para vários de uma vez, para a compra parcelada inteira (as parcelas vão e voltam juntas) e para os movimentos de investimento. Desfazer o pagamento de uma fatura também manda o pagamento para a Lixeira, e o aviso oferece "Voltar a pagar"; restaurar um pagamento de fatura traz a fatura de volta como paga, a não ser que ela já tenha sido paga de novo. O gasto da casa pago com o próprio dinheiro vai para a Lixeira junto com a saída pessoal de quem pagou, e só quem pagou o restaura. Na Família, todos veem a Lixeira e quem excluiu, menos os lançamentos privados de outras pessoas. As regras ficam no banco (`supabase/lixeira.sql`): uma regra de leitura esconde o que está na Lixeira de todas as telas e totais, e o agendador do banco (`pg_cron`) apaga de vez, toda madrugada, o que passou de 30 dias. Apagar a conta, sair da Família e o fim da Família continuam apagando de vez, sem passar pela Lixeira.
+
 Quando a busca e os filtros não encontram nada, a tela traz um botão para limpar os filtros.
 
 ## Carteira
@@ -93,7 +110,7 @@ A Carteira é a aba destinada à gestão dos cartões de crédito. Nela, é poss
 
 A aba também mostra o saldo atual de cada carteira, seja ela conta-corrente, VA, VR, VT ou outra cadastrada, além do total disponível.
 
-Por fim, a tela apresenta uma tabela com as próximas faturas. A referência de cada fatura é o mês do vencimento, o mesmo mês em que as compras dela contam nas outras abas. Ao clicar em uma delas, são exibidos todos os lançamentos daquele mês, e é possível registrar o pagamento da fatura, informando o valor e a carteira de onde o dinheiro sai. As faturas já pagas também podem ser consultadas.
+Por fim, a tela apresenta uma tabela com as próximas faturas. A referência de cada fatura é o mês do vencimento, o mesmo mês em que as compras dela contam nas outras abas. Ao clicar em uma delas, são exibidos todos os lançamentos daquele mês, e é possível registrar o pagamento da fatura, informando o valor e a carteira de onde o dinheiro sai. Qualquer pagamento marca a fatura inteira como paga; se o valor for menor que a fatura, a janela avisa quanto falta e que esse restante não passa sozinho para a próxima fatura (se o banco cobrar o restante com juros, lance o valor cobrado como uma compra no cartão). As faturas já pagas também podem ser consultadas.
 
 Os cartões e as carteiras podem ser editados nos próprios cards.
 
@@ -135,11 +152,13 @@ As categorias ficam no Orçamento, no botão Categorias, agrupadas pela classifi
 
 Os Termos de Uso (`/termos`) e a Política de Privacidade (`/privacidade`) ficam abertos a qualquer pessoa, com links na tela de login e no menu. Quem cria a conta aceita os dois no cadastro; quem já tinha conta vê uma tela de aceite no próximo acesso, e a tela volta sempre que os textos mudam de versão.
 
-Em Meu perfil, a pessoa pode apagar a própria conta, confirmando a senha. O espaço pessoal e tudo dele são apagados; na Família, os lançamentos privados de quem saiu são apagados e os outros continuam com quem fica, sem autor.
+Em Meu perfil, a pessoa pode apagar a própria conta, confirmando a senha. O espaço pessoal e tudo dele são apagados; na Família, os lançamentos privados de quem saiu são apagados e os outros continuam com quem fica, sem autor. Lançamentos excluídos ficam 30 dias na Lixeira e depois são apagados de vez (veja Transações).
 
 ## Testes
 
 Os cálculos do sistema (saldos, cartão, orçamento, metas, investimentos, leitura do extrato e importação) têm testes automáticos, que rodam com `npm test`.
+
+`src/utils/concorrentes.test.js` reúne os casos que mais dão problema nos apps parecidos: centavos da compra parcelada (a soma das parcelas é sempre o total), parcelas no mês certo (inclusive na virada do ano, no dia 31 e em fevereiro), fatura que soma exatamente as compras dela, excluir uma parcela ou a compra inteira, editar uma parcela, pagar e desfazer o pagamento. Um dos testes confere, para todas as datas de compra de 14 meses e todos os dias de fechamento, que cada parcela cai numa fatura seguida da anterior.
 
 ## Backup
 

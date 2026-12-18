@@ -90,7 +90,7 @@ export const buscarFaturasPagas = comCache(
   async (espaco, desde) => {
     const { data, error } = await supabase
       .from("faturas_pagas")
-      .select("id, cartao_id, vencimento, valor, pago_em, carteira_id")
+      .select("id, cartao_id, vencimento, valor, pago_em, carteira_id, lancamento_id")
       .eq("espaco_id", espaco)
       .gte("vencimento", desde);
     if (error) throw error;
@@ -171,8 +171,9 @@ export async function cartoesPagosPelaCarteira(id) {
   return data;
 }
 
-// Desfaz o "paga": apaga o registro e o lançamento de pagamento (se houver).
-// O saldo da carteira e o limite do cartão voltam como estavam.
+// Desfaz o "paga": apaga o registro e manda o lançamento de pagamento (se
+// houver) para a lixeira, de onde ele volta com a fatura paga. O saldo da
+// carteira e o limite do cartão voltam como estavam.
 export const desfazerPagamentoFatura = gravacao(
   ["faturas_pagas", "lancamentos"],
   async (id) => {

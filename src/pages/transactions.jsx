@@ -18,6 +18,7 @@ import Esqueleto from "../components/Esqueleto";
 import SeletorMes from "../components/selectMonth";
 import ModalTransacao from "../components/ModalTransacao";
 import JanelaExportar from "../components/JanelaExportar";
+import JanelaLixeira from "../components/JanelaLixeira";
 import Button from "../components/button";
 import useMoeda from "../hooks/useMoeda";
 import {
@@ -30,6 +31,8 @@ import {
   excluirCompraParcelada,
   atualizarVariosLancamentos,
   excluirVariosLancamentos,
+  restaurarDaLixeira,
+  restaurarCompra,
 } from "../services/searchData";
 import { periodoDoMes } from "../utils/data";
 import { nomeDoMes, paraFaturasSeguintes } from "../utils/competencia";
@@ -187,6 +190,7 @@ const Transactions = ({ session }) => {
   const [salvando, setSalvando] = useState(false);
   const [confirmarExclusao, setConfirmarExclusao] = useState(false);
   const [exportando, setExportando] = useState(false);
+  const [vendoLixeira, setVendoLixeira] = useState(false);
 
   const [versao, setVersao] = useState(0);
   const chave = `${periodo.ano}-${periodo.mes}-${versao}`;
@@ -312,11 +316,12 @@ const Transactions = ({ session }) => {
           categoria_id: Number(categoriaLote),
         });
       const n = ids.length;
-      avisar(
-        acao === "excluir"
-          ? `${n} ${n === 1 ? "transação excluída" : "transações excluídas"}`
-          : `Categoria trocada em ${n} ${n === 1 ? "transação" : "transações"}`,
-      );
+      if (acao === "excluir")
+        avisar(`${n} ${n === 1 ? "transação excluída" : "transações excluídas"}`, {
+          acao: desfazer(() => restaurarDaLixeira(ids)),
+        });
+      else
+        avisar(`Categoria trocada em ${n} ${n === 1 ? "transação" : "transações"}`);
       limparSelecao();
       fechar();
       recarregar();
@@ -397,13 +402,31 @@ const Transactions = ({ session }) => {
     }
   }
 
+  // Botão "Desfazer" do aviso: tira da lixeira o que acabou de ir para lá
+  function desfazer(restaurar) {
+    return {
+      rotulo: "Desfazer",
+      executar: async () => {
+        await restaurar();
+        avisar("Exclusão desfeita");
+        recarregar();
+      },
+    };
+  }
+
   async function excluir(l, inteira) {
     setSalvando(true);
     setErro("");
     try {
       if (inteira) await excluirCompraParcelada(l.compra_parcelada_id);
       else await excluirLancamento(l.id);
-      avisar(inteira ? "Compra excluída" : "Transação excluída");
+      avisar(inteira ? "Compra excluída" : "Transação excluída", {
+        acao: desfazer(() =>
+          inteira
+            ? restaurarCompra(l.compra_parcelada_id)
+            : restaurarDaLixeira([l.id]),
+        ),
+      });
       fechar();
       recarregar();
     } catch (err) {
@@ -744,7 +767,7 @@ const Transactions = ({ session }) => {
             <span className="mr-2 font-medium text-erro">
               {parcela
                 ? "Excluir só esta parcela ou a compra inteira?"
-                : "Excluir este lançamento? Não dá para desfazer."}
+                : "Excluir este lançamento? Ele fica 30 dias na Lixeira."}
             </span>
             <button
               type="button"
@@ -922,6 +945,17 @@ const Transactions = ({ session }) => {
           >
             <span className="hidden sm:inline">Exportar</span>
           </Button>
+          <Button
+            type="button"
+            variante="fantasma"
+            onClick={() => setVendoLixeira(true)}
+            icon={<Trash2 size={16} />}
+            title="O que foi excluído fica 30 dias na Lixeira e pode voltar"
+            aria-label="Lixeira"
+            className="!w-auto shrink-0 ring-1 ring-borda"
+          >
+            <span className="hidden sm:inline">Lixeira</span>
+          </Button>
         </div>
 
         {/* Filtros */}
@@ -1012,7 +1046,8 @@ const Transactions = ({ session }) => {
                 <span>
                   Excluir {selecionados.length}{" "}
                   {selecionados.length === 1 ? "lançamento" : "lançamentos"}?
-                  Não dá para desfazer.
+                  {selecionados.length === 1 ? " Ele fica" : " Eles ficam"} 30
+                  dias na Lixeira.
                 </span>
                 <button
                   type="button"
@@ -1204,6 +1239,13 @@ const Transactions = ({ session }) => {
         onFechar={() => setExportando(false)}
         onTabela={exportar}
         linhasNaTabela={visiveis.length}
+      />
+
+      <JanelaLixeira
+        aberto={vendoLixeira}
+        onFechar={() => setVendoLixeira(false)}
+        autores={autores}
+        onRestaurado={recarregar}
       />
 
       <TutorialDaPagina

@@ -8,13 +8,13 @@ Plano montado em 16/12/2026 a partir da pesquisa no Reclame Aqui sobre apps pare
 |---|---|---|---|---|
 | 0 | Fechar os itens 2, 3 e 4 (relatar problema, registro de erros, banco ativo) | 1 | Feito (17/12) | Não |
 | 1 | E-mails que chegam a qualquer pessoa (SMTP próprio) | 1 | Em andamento (17/12): Gmail criado, código pronto no ambiente local, falta o painel | Não |
-| 2.1 | Desfazer exclusões | 2 | Não começado | Sim: lixeira ou "Desfazer" |
-| 2.2 | Conferir o saldo com o do banco | 2 | Não começado | Sim: como o ajuste conta no mês |
+| 2.1 | Desfazer exclusões | 2 | Pronto e testado (17/12): `supabase/lixeira.sql` nos dois projetos e a tela Lixeira; publicar junto com o item 1 | Não |
+| 2.2 | Conferir o saldo com o do banco | 2 | Adiado (17/12): fazer quando houver Open Finance | Não |
 | 2.3 | Projeto de testes e teste de restauração do backup | 2 | Feito (17/12): backup restaurado e conferido | Não |
-| 2.4 | Testes com os casos que quebram nos concorrentes | 2 | Em parte coberto | Não |
+| 2.4 | Testes com os casos que quebram nos concorrentes | 2 | Feito (17/12): `src/utils/concorrentes.test.js`, corrigido um caso de parcela na fatura errada e aviso de pagamento parcial na janela Pagar fatura | Não |
 | 3.1 | Mostrar quem lançou, na Família | 3 | Feito (17/12): publicado e testado com a conta da outra pessoa | Não |
-| 3.2 | Avisar quando a outra pessoa mexe no que é seu | 3 | Não começado | Sim: onde avisar |
-| 3.3 | Testar o convite do começo ao fim | 3 | Não começado | Não |
+| 3.2 | Avisar quando a outra pessoa mexe no que é seu | 3 | Pronto e testado (17/12): sino de avisos + mensagens do administrador, `supabase/avisos.sql` nos dois projetos; publicar junto com o item 1 | Não |
+| 3.3 | Testar o convite do começo ao fim | 3 | Feito (17/12) com a conta de teste do A Par. Refazer o caso "pessoa sem conta" quando o item 1 estiver no ar | Não |
 | 3.4 | Divisão e acerto entre o casal | 3 | Etapas 1 e 2 prontas e testadas (17/12), SQL nos dois projetos; publicar junto com o item 1 | Não |
 | 4 | Regras para quando o app for pago | 4 | Só anotar | Não |
 
@@ -120,7 +120,28 @@ Plano montado em 16/12/2026 a partir da pesquisa no Reclame Aqui sobre apps pare
 
 **Opção B: "Desfazer" por alguns segundos.** O app só exclui de fato uns 8 segundos depois. Se a pessoa clicar em "Desfazer", nada acontece. É simples, mas não protege quem percebe depois, nem um lançamento apagado pela outra pessoa da Família.
 
-**Decisão pendente:** lixeira de 30 dias ou só "Desfazer".
+**Decidido em 17/12/2026:** lixeira de 30 dias (opção A).
+
+**Feito em 17/12/2026, só no ambiente local (sem commit):**
+- Banco, `supabase/lixeira.sql`: excluir pelo app vira "mover para a lixeira" (gatilho no banco), uma regra de leitura esconde o que está na lixeira de todas as telas, funções para ver e restaurar, e o `pg_cron` apaga de vez, todo dia às 03:15, o que passou de 30 dias. Mudou um pouco do desenho de cima: a coluna ficou só em `lancamentos` (a compra parcelada fica, e as parcelas vão para a lixeira), e as telas não precisaram mudar as leituras, porque a regra do banco já esconde.
+- Testado numa cópia do banco (PGlite): 82 de 82 casos, e as três proteções principais, desligadas de propósito, fazem os testes falharem. Os 103 casos do acerto (etapa 1) continuam passando, com uma mudança de propósito: o gasto da casa que a outra pessoa exclui depois que quem pagou saiu fica na lixeira, então a saída pessoal de quem pagou só fica solta quando a faxina apaga o gasto.
+- App: botão "Desfazer" no aviso depois de excluir (um, vários, compra inteira, movimento de investimento); "Voltar a pagar" depois de desfazer o pagamento de uma fatura; janela "Lixeira" em Transações, com "Restaurar"; textos "Não dá para desfazer" trocados; a Política diz que o excluído fica 30 dias (mesma versão 2026-12-17 do item 1, sem novo aceite).
+- Fica de fora: as atualizações de saldo dos investimentos ("hoje vale X") continuam apagando de vez, porque não são lançamentos.
+
+**Para testar a lixeira:**
+1. [x] Rodar `supabase/lixeira.sql` no **projeto de testes**. O fim mostra duas tabelas: "faxina agendada todo dia" e a conferência de 8 linhas, todas "OK".
+2. [x] Sem erro, rodar no **projeto real** e conferir as mesmas linhas.
+3. [x] No `npm run dev`, no espaço pessoal: excluir um lançamento e clicar em "Desfazer" no aviso. Ele volta.
+4. [x] Excluir de novo, abrir Transações → Lixeira: ele aparece com "Fica mais 30 dias". "Restaurar" traz de volta, e os totais do mês e do Início voltam a contar.
+5. [x] Selecionar dois lançamentos, excluir e desfazer pelo aviso.
+6. [x] Compra parcelada: "Compra inteira" e "Desfazer" (as parcelas voltam todas); "Só esta parcela" e restaurar pela Lixeira.
+7. [x] Carteira: desfazer o pagamento de uma fatura e clicar em "Voltar a pagar". A fatura volta paga e o saldo da carteira volta.
+8. [x] Metas e investimentos: excluir um movimento e desfazer.
+9. [x] Família: excluir um gasto com o dinheiro da Família; a outra pessoa vê na Lixeira dela "por (seu nome)" e consegue restaurar.
+10. [x] Família: excluir um gasto da casa pago com o seu dinheiro; a saída pessoal some junto e volta junto ao restaurar. A outra pessoa vê o gasto na Lixeira, mas "Restaurar" diz que só quem pagou pode.
+11. [x] Lançamento privado na Família: a outra pessoa não o vê na Lixeira.
+
+**Testado em 17/12/2026:** SQL rodado no projeto de testes e no real, conferência OK, e os 11 passos acima deram certo.
 
 ### 2.2 Conferir o saldo com o do banco
 
@@ -132,7 +153,7 @@ Plano montado em 16/12/2026 a partir da pesquisa no Reclame Aqui sobre apps pare
 3. O app mostra a diferença e as últimas movimentações da conta, para ajudar a achar o que faltou.
 4. Se a pessoa quiser, o app cria um lançamento "Ajuste de saldo", visível e com a data de hoje, sem esconder nada.
 
-**Decisão pendente:** o ajuste conta como entrada ou saída do mês (mexe na sobra) ou fica fora dos totais, como os aportes? Recomendo fora dos totais, com uma etiqueta própria.
+**Adiado em 17/12/2026:** fica para quando o A Par tiver Open Finance, que traz o saldo do banco sem a pessoa digitar. Até lá, continua em aberto se o ajuste conta como entrada ou saída do mês (mexe na sobra) ou fica fora dos totais, como os aportes. A recomendação é fora dos totais, com uma etiqueta própria.
 
 **Testes:** diferença para mais, para menos e zero, e conta de benefício (VA/VR).
 
@@ -165,15 +186,20 @@ No Reclame Aqui aparecem: parcelas no mês errado, lançamentos em dobro, fatura
 - cartão sem os dias cadastrados;
 - compra de dezembro que conta na fatura de janeiro.
 
-**A cobrir:**
-- [ ] Pagamento parcial da fatura: o que sobra e como aparece no mês seguinte. Conferir o comportamento atual antes de escrever o teste.
-- [ ] Desfazer o pagamento de uma fatura.
-- [ ] Centavos da compra parcelada (100 em 3x = 33,34 + 33,33 + 33,33).
-- [ ] Excluir só uma parcela e excluir a compra inteira.
-- [ ] Editar o valor de uma parcela.
-- [ ] Compra parcelada que atravessa o ano.
-- [ ] Importação de extrato: hoje só existe no primeiro acesso, por isso não há como importar o mesmo extrato duas vezes. Se a importação passar a valer depois, ela precisa detectar lançamentos repetidos.
-- [ ] Antecipação de parcelas: o A Par não tem. Se tiver um dia, entra aqui.
+**Cobertos em 17/12/2026** (`src/utils/concorrentes.test.js`, 18 testes):
+- [x] Pagamento parcial da fatura: comportamento atual conferido e travado no teste. Hoje, pagar qualquer valor marca a fatura inteira como paga; o que faltou não ocupa o limite nem vai para a fatura seguinte. **Decisão pendente:** ver abaixo.
+- [x] Desfazer o pagamento de uma fatura: a fatura volta com o mesmo valor e ocupa o limite de novo (e, no banco, o pagamento vai para a Lixeira: testes do `lixeira.sql`).
+- [x] Centavos da compra parcelada: 100 em 3x = 33,34 + 33,33 + 33,33, e a soma confere em 10 valores de 1 a 48 parcelas.
+- [x] Excluir só uma parcela e excluir a compra inteira.
+- [x] Editar o valor de uma parcela: muda só a fatura dela (o total guardado na compra não aparece em nenhuma tela).
+- [x] Compra parcelada que atravessa o ano, dia 31 e 29/02 do ano bissexto.
+- [x] Lançamento em dobro: a janela de nova transação ignora um segundo Enter ou clique enquanto salva.
+- Importação de extrato: hoje só existe no primeiro acesso, por isso não há como importar o mesmo extrato duas vezes. Se a importação passar a valer depois, ela precisa detectar lançamentos repetidos.
+- Antecipação de parcelas: o A Par não tem. Se tiver um dia, entra aqui.
+
+**Erro achado e corrigido (17/12):** numa compra parcelada feita perto do fim do mês, uma parcela podia pular uma fatura. Ex.: compra em 29/01 em 4x, num cartão que fecha dia 30. A 2ª parcela ficava em 28/02, que já é o fechamento de fevereiro, e ia para a fatura de abril junto com a 3ª, deixando a de março sem parcela. Agora a data da parcela respeita o fechamento (a 2ª fica em 27/02). Pelas contas, acontecia em 44 de 13.268 combinações de data e fechamento. As compras que já estão gravadas não mudam.
+
+**Pagamento parcial, decidido em 17/12/2026: o aviso simples.** No banco de verdade, o que falta pagar de uma fatura vai para a fatura seguinte, com juros. No A Par, a fatura continua sendo marcada como paga, mas a janela "Pagar fatura" agora avisa, quando o valor é menor que a fatura, quanto falta e sugere lançar o valor cobrado pelo banco como uma compra no cartão, com a data de hoje. A versão completa (lançar o restante sozinho) ficou de fora porque o A Par não sabe os juros.
 
 ---
 
@@ -200,6 +226,28 @@ Lançamentos de quem apagou a conta aparecem como "sem autor". Se for ler o nome
 - **Restaurar:** com a lixeira (2.1), dá para restaurar dali mesmo.
 
 **Decisão pendente:** onde avisar (Início, Transações ou os dois) e por quanto tempo guardar o histórico.
+
+**Decidido em 17/12/2026:** em vez do bloco no Início, um **sino** no alto de todas as telas, que junta os avisos da Família (exclusão e edição, dizendo o que mudou) e **mensagens do administrador** (uma conta separada, com o e-mail na seção 8 do `supabase/avisos.sql`), escritas numa tela dentro do app. Histórico de 30 dias.
+
+**Feito em 17/12/2026, só no ambiente local (sem commit):**
+- Banco, `supabase/avisos.sql`: gatilho que grava o aviso, funções para ver, marcar como lido, enviar, listar e apagar mensagens, cadastro do administrador pelo e-mail e faxina diária às 03:20. As tabelas não abrem para o app, e as funções de administrador exigem a verificação em duas etapas na conta do administrador.
+- Testado numa cópia do banco (PGlite): 59 de 59 casos, com 3 controles negativos que falham como deviam. Os casos da lixeira (82) e do acerto continuam iguais.
+- App: o sino no cabeçalho (`SinoDeAvisos.jsx`), com "Restaurar" nos avisos de exclusão; "Mensagens do A Par" no menu da conta do administrador (`JanelaMensagens.jsx`); a Política diz o que os avisos guardam e por quanto tempo (mesma versão 2026-12-17, sem novo aceite).
+
+**Para testar o sino:**
+1. [x] Rodar `supabase/avisos.sql` no **projeto de testes**. O fim mostra três tabelas: "faxina dos avisos agendada todo dia" = OK; "administrador cadastrado" = FALTA (esperado no projeto de testes, que não tem essa conta); e a conferência de 5 linhas, todas "OK".
+2. [x] Criar a conta do administrador no projeto **real**: no painel do Supabase, Authentication › Users › Add user › Create new user, com o e-mail do administrador (o da seção 8 do `supabase/avisos.sql`), uma senha e "Auto Confirm User" marcado (o e-mail de confirmação ainda não chega a quem é de fora do time, até o item 1 ficar pronto).
+3. [x] Rodar `supabase/avisos.sql` no **projeto real** e conferir: "administrador cadastrado" = OK e as outras linhas "OK".
+4. [x] No `npm run dev`, entrar com a conta do administrador, passar pelo primeiro acesso e ativar a verificação em duas etapas em Meu perfil. Sair e entrar de novo com o código.
+5. [x] Menu da conta › "Mensagens do A Par": enviar para "Uma pessoa", com o e-mail da sua conta pessoal. Na sua conta pessoal, o sino mostra o número 1 e a mensagem assinada "A Par"; ao abrir, o número some. Na tela do administrador, "Lida por 1 de 1".
+6. [x] Enviar uma para "Todas as contas" e depois apagá-la: ela sai do sino de todos.
+7. [x] Na sua conta pessoal, o menu não mostra "Mensagens do A Par".
+8. [x] Família (com a outra pessoa): ela edita o valor de um lançamento seu e você vê no sino "(nome) editou ..." com o valor antes e depois.
+9. [x] Ela exclui um lançamento seu: o aviso traz "Restaurar", que traz de volta. Excluir a compra parcelada inteira gera um aviso só.
+10. [x] O que você mesmo edita ou exclui não gera aviso para você.
+
+**Testado em 17/12/2026:** SQL rodado no projeto de testes e no real, conta do administrador criada e cadastrada, e os 10 passos acima deram certo.
+
 
 ### 3.3 Testar o convite do começo ao fim
 
@@ -287,12 +335,15 @@ As maiores categorias de reclamação do Mobills são "cobrança indevida" e "n�
 
 ## Decisões pendentes
 
-1. **Item 1:** criar um Gmail só do A Par ou usar o seu.
-2. **Item 2.1:** lixeira de 30 dias ou só "Desfazer" por alguns segundos.
-3. **Item 2.2:** o ajuste de saldo conta como entrada/saída do mês ou fica fora dos totais.
-4. **Item 3.2:** onde avisar das mudanças feitas pela outra pessoa e por quanto tempo guardar o histórico.
+1. **Item 3.2:** onde avisar das mudanças feitas pela outra pessoa e por quanto tempo guardar o histórico.
+2. **Item 2.2 (adiado):** o ajuste de saldo conta como entrada/saída do mês ou fica fora dos totais.
 
-Decidido: o modelo do 3.4 (16/12/2026, `MODELO-DO-ACERTO.md`).
+Decidido:
+- o modelo do 3.4 (16/12/2026, `MODELO-DO-ACERTO.md`), com o acerto simples no lugar dos dois passos (17/12);
+- item 1: um Gmail só do A Par (17/12);
+- item 2.1: lixeira de 30 dias (17/12), feita e testada em 17/12;
+- item 2.2: adiado para quando houver Open Finance (17/12);
+- item 3.2: versão completa, depois da lixeira (17/12); virou o sino de avisos, com mensagens do administrador por uma tela no app e histórico de 30 dias.
 
 ## Fontes
 
