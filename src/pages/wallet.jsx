@@ -1,5 +1,5 @@
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
-import { ChevronDown, Pencil, Plus, X } from "lucide-react";
+import { ChevronDown, Pencil, Plus, TriangleAlert, X } from "lucide-react";
 import Button from "../components/button";
 import CarrosselCartoes from "../components/carrosselCartoes";
 import Cabecalho from "../components/Cabecalho";
@@ -16,6 +16,7 @@ import {
   pagarFatura,
 } from "../services/searchCards";
 import {
+  faltaPagar,
   hojeISO,
   inicioDaBusca,
   limiteDoCartao,
@@ -23,8 +24,12 @@ import {
 } from "../utils/cartao";
 import { saldosDasCarteiras } from "../utils/carteira";
 import { paraNumero } from "../utils/numero";
+// Sem o olho de ocultar: o valor pago é o que a pessoa digitou
+import { brl as reais } from "../utils/moeda";
 import useMoeda from "../hooks/useMoeda";
 import { mensagemDoErro } from "../utils/erros";
+import { avisar } from "../utils/avisos";
+import { restaurarDaLixeira } from "../services/searchData";
 
 const dataCurta = (iso) =>
   new Date(iso + "T12:00").toLocaleDateString("pt-BR", {
@@ -122,6 +127,13 @@ function PagarFatura({ fatura, cartao, carteiras, onFechar, onPago }) {
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState("");
 
+  // Pagando menos que a fatura (e não só marcando como paga sem valor)
+  const pago = paraNumero(valor) ?? 0;
+  const falta =
+    Number.isFinite(pago) && pago >= 0 && (pago > 0 || gerarSaida)
+      ? faltaPagar(fatura.valor, pago)
+      : 0;
+
   async function confirmar(e) {
     e.preventDefault();
     const numero = paraNumero(valor) ?? 0; // vazio = 0
@@ -154,11 +166,9 @@ function PagarFatura({ fatura, cartao, carteiras, onFechar, onPago }) {
 
   return (
     <div
-      onClick={onFechar}
       className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 backdrop-blur-sm sm:items-center sm:p-4"
     >
       <div
-        onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
         className="w-full max-w-md rounded-t-2xl bg-cartao p-6 shadow-xl sm:rounded-2xl"
@@ -237,6 +247,20 @@ function PagarFatura({ fatura, cartao, carteiras, onFechar, onPago }) {
               Só marca como paga. Use para faturas que você pagou antes de
               registrar no app.
             </p>
+          )}
+
+          {falta > 0 && (
+            <div className="flex gap-2.5 rounded-xl bg-alerta/10 px-4 py-3 text-sm text-grafite">
+              <TriangleAlert size={18} className="mt-0.5 shrink-0 text-alerta" aria-hidden />
+              <p>
+                Você está pagando {reais(pago)} de uma fatura de{" "}
+                {reais(fatura.valor)}. O A Par marca a fatura como paga, e os{" "}
+                {reais(falta)} que faltam não passam sozinhos para a próxima
+                fatura. Se o banco cobrar o restante (com juros) na próxima
+                fatura, lance o valor cobrado como uma compra neste cartão, com
+                a data de hoje.
+              </p>
+            </div>
           )}
 
           {erro && <p className="text-sm text-erro">{erro}</p>}
@@ -364,12 +388,30 @@ const Wallet = ({ session }) => {
     [pagas, filtroCartao, cartoes, carteiras],
   );
 
-  async function desfazer(id) {
+  async function desfazer(paga) {
     setErroDesfazer("");
     try {
-      await desfazerPagamentoFatura(id);
+      await desfazerPagamentoFatura(paga.id);
       setDesfazendo(null);
       setVersao((v) => v + 1);
+      // Com lançamento de pagamento, ele foi para a lixeira e volta junto
+      // com a fatura paga
+      const lanc = paga.lancamento_id;
+      avisar(
+        "Pagamento desfeito",
+        lanc
+          ? {
+              acao: {
+                rotulo: "Voltar a pagar",
+                executar: async () => {
+                  await restaurarDaLixeira([lanc]);
+                  avisar("Fatura paga de novo");
+                  setVersao((v) => v + 1);
+                },
+              },
+            }
+          : undefined,
+      );
     } catch (e) {
       console.error(e);
       setErroDesfazer(mensagemDoErro(e, "desfazer o pagamento"));
@@ -793,7 +835,7 @@ const Wallet = ({ session }) => {
                             </button>
                             <button
                               type="button"
-                              onClick={() => desfazer(p.id)}
+                              onClick={() => desfazer(p)}
                               className="font-semibold"
                             >
                               Sim
@@ -821,8 +863,10 @@ const Wallet = ({ session }) => {
               )}
               {verPagas && (
                 <p className="mt-2 text-sm text-muda">
-                  Desfazer apaga o pagamento: a fatura volta para a lista, o
-                  valor volta para a carteira e o limite volta a ser usado.
+                  Desfazer tira o pagamento: a fatura volta para a lista, o
+                  valor volta para a carteira e o limite volta a ser usado. O
+                  lançamento do pagamento fica 30 dias na Lixeira, em
+                  Transações.
                 </p>
               )}
             </div>

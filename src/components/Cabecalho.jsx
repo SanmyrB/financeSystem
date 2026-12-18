@@ -2,6 +2,7 @@ import { useCallback, useState } from "react";
 import { Plus } from "lucide-react";
 import Button from "./button";
 import BotaoOlho from "./BotaoOlho";
+import SinoDeAvisos from "./SinoDeAvisos";
 import MenuUsuario from "./MenuUsuario";
 
 // "Ana Maria Souza" -> "Ana"
@@ -50,6 +51,7 @@ export default function Cabecalho({
             </Button>
           )}
           <div className="flex items-center gap-2">
+            <SinoDeAvisos />
             {!semValores && <BotaoOlho />}
             <MenuUsuario session={session} />
           </div>

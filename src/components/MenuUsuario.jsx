@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { User, Users } from "lucide-react";
+import { Megaphone, User, Users } from "lucide-react";
 import EscolhaTema from "./EscolhaTema";
 import ModalPerfil from "./ModalPerfil";
+import JanelaMensagens from "./JanelaMensagens";
+import { souAdministrador } from "../services/avisos";
 
 function Item({ icone: Icone, children, ...props }) {
   return (
@@ -21,14 +23,29 @@ function Item({ icone: Icone, children, ...props }) {
 const Divisor = () => <div className="my-1 border-t border-borda/50" />;
 
 // O círculo com a inicial (canto direito de todas as páginas) abre este
-// menu: perfil, Família e tema (Sair fica na barra lateral)
+// menu: perfil, Família e tema (Sair fica na barra lateral). Para o
+// administrador, também "Mensagens do A Par".
 export default function MenuUsuario({ session }) {
   const [aberto, setAberto] = useState(false);
   const [perfil, setPerfil] = useState(false);
+  const [mensagens, setMensagens] = useState(false);
+  const [admin, setAdmin] = useState(() => souAdministrador.agora() === true);
   const caixa = useRef(null);
   const navigate = useNavigate();
   const nome = session?.user?.user_metadata?.Complete_Name || "Usuário";
   const email = session?.user?.email ?? "";
+
+  // A permissão de verdade fica no banco; aqui só decide se mostra o item
+  useEffect(() => {
+    let ativo = true;
+    souAdministrador().then(
+      (sim) => ativo && setAdmin(sim),
+      () => {},
+    );
+    return () => {
+      ativo = false;
+    };
+  }, []);
 
   // Fecha ao clicar fora ou apertar Esc
   useEffect(() => {
@@ -82,6 +99,14 @@ export default function MenuUsuario({ session }) {
           <Item icone={Users} onClick={() => irPara("/home/configuracoes")}>
             Família
           </Item>
+          {admin && (
+            <Item icone={Megaphone} onClick={() => {
+              setAberto(false);
+              setMensagens(true);
+            }}>
+              Mensagens do A Par
+            </Item>
+          )}
           <Divisor />
           <div className="px-3 py-2">
             <p className="mb-2 text-xs text-muda">Tema</p>
@@ -91,6 +116,9 @@ export default function MenuUsuario({ session }) {
       )}
 
       <ModalPerfil aberto={perfil} onFechar={() => setPerfil(false)} />
+      {admin && (
+        <JanelaMensagens aberto={mensagens} onFechar={() => setMensagens(false)} />
+      )}
     </div>
   );
 }

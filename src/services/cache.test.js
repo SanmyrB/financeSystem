@@ -15,6 +15,7 @@ const searchCategory = await import("./searchCategory");
 const investimentos = await import("./investimentos");
 const familia = await import("./familia");
 const primeiroAcesso = await import("./primeiroAcesso");
+const avisos = await import("./avisos");
 
 const MODULOS = {
   searchData,
@@ -23,6 +24,7 @@ const MODULOS = {
   investimentos,
   familia,
   primeiroAcesso,
+  avisos,
 };
 
 // Funções exportadas dos serviços, com o módulo de onde vêm
@@ -43,6 +45,7 @@ const LEITURAS_SEM_CACHE = [
   "buscarConviteAtivo",
   "verConvite",
   "buscarConfiguracao",
+  "buscarMensagensEnviadas",
 ];
 
 // Argumentos de exemplo de cada leitura com cache
@@ -73,6 +76,9 @@ const ARGUMENTOS = {
   buscarCarteirasDeConta: [],
   buscarDadosInvestimentos: ["2026-12-13"],
   buscarMetasCalculadas: ["2026-12-13"],
+  buscarLixeira: [],
+  buscarAvisos: [],
+  souAdministrador: [],
 };
 
 // Argumentos de exemplo das gravações (as que não estão aqui recebem um id)
@@ -82,6 +88,7 @@ const ARGUMENTOS_GRAVACAO = {
   ],
   pagarFatura: [{ cartaoId: 1, vencimento: "2026-12-10", valor: 10, data: "2026-12-10" }],
   registrarAtualizacao: [{ aplicacao_id: 1, data: "2026-12-13", saldo: 10 }],
+  enviarMensagem: [{ titulo: "Oi", texto: "Texto" }],
   salvarMetasRegra: [{ necessidades: 50, superfluos: 30, investimentos: 20 }],
 };
 
@@ -95,6 +102,9 @@ const INVALIDA = {
   excluirLancamento: ["lancamentos", "compras_parceladas", "faturas_pagas"],
   excluirVariosLancamentos: ["lancamentos", "compras_parceladas", "faturas_pagas"],
   excluirCompraParcelada: ["lancamentos", "compras_parceladas"],
+  // Lixeira: restaurar traz de volta parcelas e faturas pagas
+  restaurarDaLixeira: ["lancamentos", "compras_parceladas", "faturas_pagas"],
+  restaurarCompra: ["lancamentos", "compras_parceladas", "faturas_pagas"],
   // Gasto da casa pago com o próprio dinheiro (Família + reflexo pessoal)
   lancarGastoDaCasa: ["lancamentos"],
   // Pagamento de fatura
@@ -122,6 +132,10 @@ const INVALIDA = {
   excluirMovimento: ["lancamentos"],
   registrarAtualizacao: ["aplicacao_atualizacoes"],
   excluirAtualizacao: ["aplicacao_atualizacoes"],
+  // Sino de avisos e mensagens do administrador
+  marcarAvisosLidos: ["avisos"],
+  enviarMensagem: ["avisos"],
+  apagarMensagem: ["avisos"],
   // Importação de extrato (configuração inicial) e Família: apagam tudo
   concluirConfiguracao: TUDO,
   criarFamilia: TUDO,

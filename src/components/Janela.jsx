@@ -2,7 +2,8 @@ import { useEffect } from "react";
 import { X } from "lucide-react";
 
 // Moldura das janelas (mesmo visual de "Nova carteira"): fundo escurecido,
-// título, botão de fechar e Esc fecha
+// título, botão de fechar e Esc fecha. Clicar fora NÃO fecha (em nenhuma
+// janela do app): um clique sem querer fazia perder o que foi digitado.
 // largura: classe max-w-* (padrão max-w-lg)
 export default function Janela({
   aberto,
@@ -22,11 +23,9 @@ export default function Janela({
 
   return (
     <div
-      onClick={onFechar}
       className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 backdrop-blur-sm sm:items-center sm:p-4"
     >
       <div
-        onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
         aria-label={titulo}

@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useOutletContext } from "react-router-dom";
 import { X } from "lucide-react";
 import Button from "./button";
@@ -10,6 +10,12 @@ import {
   lancarGastoDaCasa,
 } from "../services/searchData";
 import { buscarCarteiras, buscarCartoes } from "../services/searchCards";
+import { criarCategoria } from "../services/searchCategory";
+import {
+  CLASSIFICACOES,
+  camposDaClassificacao,
+  mensagemDeErro,
+} from "../utils/orcamento";
 import { paraNumero as lerValor } from "../utils/numero";
 // Sem o olho de ocultar: o valor da parcela vem do que a pessoa digitou
 import { brl } from "../utils/moeda";
@@ -55,6 +61,15 @@ const SEM_CONTAS = { carteiras: [], cartoes: [] };
 // Vazio ou inválido conta como 0 (a validação pede valor maior que zero)
 const paraNumero = (v) => lerValor(v) || 0;
 
+// Opção da lista de categorias que abre o "Nova categoria" dentro da janela
+const NOVA_CATEGORIA = "__nova__";
+// Classificações que a categoria de saída pode ter ao ser criada aqui
+const CLASSES_DE_SAIDA = CLASSIFICACOES.filter(
+  (c) => c.tipo === "saida" && c.valor !== "a_classificar",
+);
+
+// Salvar não fecha a janela: ela fica pronta para a próxima transação (com
+// a mesma data, tipo, conta e forma de pagamento) até a pessoa fechar no X.
 export default function ModalTransacao({ aberto, onFechar, onSalvo }) {
   // Os espaços vêm de pages/home.jsx. Na Família, a saída pode ser paga com
   // o dinheiro de quem lança.
@@ -66,6 +81,14 @@ export default function ModalTransacao({ aberto, onFechar, onSalvo }) {
   const [carteiras, setCarteiras] = useState([]);
   const [cartoes, setCartoes] = useState([]);
   const [pessoais, setPessoais] = useState(SEM_CONTAS);
+  // Quantas foram salvas desde que a janela abriu
+  const [lancadas, setLancadas] = useState(0);
+  // Categoria nova sendo criada aqui: { nome, classificacao } ou null
+  const [novaCat, setNovaCat] = useState(null);
+  const [criandoCat, setCriandoCat] = useState(false);
+  const [erroCat, setErroCat] = useState("");
+  const descricaoRef = useRef(null);
+  const enviando = useRef(false);
 
   // Ao abrir: formulário limpo
   const [abertoAntes, setAbertoAntes] = useState(aberto);
@@ -74,6 +97,9 @@ export default function ModalTransacao({ aberto, onFechar, onSalvo }) {
     if (aberto) {
       setForm(vazio());
       setErro("");
+      setLancadas(0);
+      setNovaCat(null);
+      setErroCat("");
     }
   }
 
@@ -138,6 +164,11 @@ export default function ModalTransacao({ aberto, onFechar, onSalvo }) {
       );
     if (credito && (qtdParcelas < 1 || qtdParcelas > 48))
       return setErro("Informe de 1 a 48 parcelas.");
+    if (credito && Math.round(valorNum * 100) < qtdParcelas)
+      return setErro("Cada parcela precisa ter pelo menos R$ 0,01.");
+    // Um segundo Enter ou clique enquanto salva não lança de novo
+    if (enviando.current) return;
+    enviando.current = true;
 
     setSalvando(true);
     setErro("");
@@ -158,18 +189,66 @@ export default function ModalTransacao({ aberto, onFechar, onSalvo }) {
           ...base,
           valorTotal: valorNum,
           parcelas: qtdParcelas,
+          // Para cada parcela cair numa fatura (utils/cartao.js)
+          diaFechamento: listaCartoes.find((c) => String(c.id) === String(cartaoId))
+            ?.dia_fechamento,
         });
       } else {
         await criarLancamento({ ...base, valor: valorNum });
       }
       avisar("Transação salva");
       onSalvo?.();
-      onFechar();
+      // Pronta para a próxima: mantém data, tipo, conta e forma
+      setLancadas((n) => n + 1);
+      setForm((p) => ({
+        ...p,
+        descricao: "",
+        valor: "",
+        categoria_id: "",
+        parcelas: 1,
+      }));
+      descricaoRef.current?.focus();
     } catch (err) {
       console.error(err);
       setErro(mensagemDoErro(err));
     } finally {
+      enviando.current = false;
       setSalvando(false);
+    }
+  }
+
+  function escolherCategoria(e) {
+    if (e.target.value === NOVA_CATEGORIA) {
+      setErroCat("");
+      setNovaCat({ nome: "", classificacao: "essencial" });
+    } else mudar(e);
+  }
+
+  // Cria a categoria sem sair da janela e já a deixa escolhida
+  async function criarCat() {
+    const nome = novaCat.nome.trim();
+    if (!nome) return setErroCat("Dê um nome para a categoria.");
+    setCriandoCat(true);
+    setErroCat("");
+    try {
+      const cat = await criarCategoria({
+        nome,
+        privada: false,
+        ...camposDaClassificacao(
+          form.tipo === "entrada" ? "entrada" : novaCat.classificacao,
+        ),
+      });
+      setCategorias((cs) =>
+        [...cs, cat].sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR")),
+      );
+      set({ categoria_id: String(cat.id) });
+      setNovaCat(null);
+      avisar("Categoria criada");
+    } catch (err) {
+      console.error(err);
+      setErroCat(mensagemDeErro(err));
+    } finally {
+      setCriandoCat(false);
     }
   }
 
@@ -180,17 +259,23 @@ export default function ModalTransacao({ aberto, onFechar, onSalvo }) {
 
   return (
     <div
-      onClick={onFechar}
       className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 backdrop-blur-sm sm:items-center sm:p-4"
     >
       <div
-        onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
         className="max-h-[95vh] w-full max-w-lg overflow-y-auto rounded-t-2xl bg-cartao p-6 shadow-xl sm:rounded-2xl"
       >
         <div className="mb-5 flex items-center justify-between">
-          <h2 className="text-xl font-bold text-ardosia">Nova transação</h2>
+          <div>
+            <h2 className="text-xl font-bold text-ardosia">Nova transação</h2>
+            {lancadas > 0 && (
+              <p className="text-sm text-muda" aria-live="polite">
+                {lancadas} {lancadas === 1 ? "lançada" : "lançadas"} agora.
+                Feche no X quando terminar.
+              </p>
+            )}
+          </div>
           <button
             type="button"
             onClick={onFechar}
@@ -239,6 +324,7 @@ export default function ModalTransacao({ aberto, onFechar, onSalvo }) {
 
           <Campo label="Descrição">
             <input
+              ref={descricaoRef}
               name="descricao"
               value={form.descricao}
               onChange={mudar}
@@ -252,7 +338,7 @@ export default function ModalTransacao({ aberto, onFechar, onSalvo }) {
               <select
                 name="categoria_id"
                 value={form.categoria_id}
-                onChange={mudar}
+                onChange={escolherCategoria}
                 className={CAMPO}
                 required
               >
@@ -264,6 +350,7 @@ export default function ModalTransacao({ aberto, onFechar, onSalvo }) {
                     {c.nome}
                   </option>
                 ))}
+                <option value={NOVA_CATEGORIA}>+ Nova categoria</option>
               </select>
             </Campo>
 
@@ -279,6 +366,74 @@ export default function ModalTransacao({ aberto, onFechar, onSalvo }) {
               />
             </Campo>
           </div>
+
+          {novaCat && (
+            <div className="flex flex-col gap-3 rounded-xl border border-borda p-4">
+              <p className="text-sm font-semibold text-grafite">
+                Nova categoria de {form.tipo === "entrada" ? "entrada" : "saída"}
+              </p>
+              <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2">
+                <Campo label="Nome">
+                  <input
+                    value={novaCat.nome}
+                    autoFocus
+                    onChange={(e) =>
+                      setNovaCat((n) => ({ ...n, nome: e.target.value }))
+                    }
+                    // Enter cria a categoria (e não salva a transação)
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        criarCat();
+                      }
+                    }}
+                    className={CAMPO}
+                  />
+                </Campo>
+                {form.tipo === "saida" && (
+                  <Campo label="Classificação">
+                    <select
+                      value={novaCat.classificacao}
+                      onChange={(e) =>
+                        setNovaCat((n) => ({ ...n, classificacao: e.target.value }))
+                      }
+                      className={CAMPO}
+                    >
+                      {CLASSES_DE_SAIDA.map((c) => (
+                        <option key={c.valor} value={c.valor}>
+                          {c.rotulo}
+                        </option>
+                      ))}
+                    </select>
+                  </Campo>
+                )}
+              </div>
+              {erroCat && <p className="text-sm text-erro">{erroCat}</p>}
+              <p className="text-xs text-muda">
+                Categoria privada e valor orçado ficam em Orçamento.
+              </p>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={criarCat}
+                  disabled={criandoCat}
+                  className="rounded-lg bg-ardosia px-3 py-1.5 text-sm font-semibold text-cartao transition hover:bg-ardosia-forte focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-celeste/60 disabled:opacity-50"
+                >
+                  {criandoCat ? "Criando…" : "Criar categoria"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setNovaCat(null);
+                    setErroCat("");
+                  }}
+                  className="rounded-lg px-3 py-1.5 text-sm font-semibold text-grafite transition hover:bg-nevoa"
+                >
+                  Cancelar
+                </button>
+              </div>
+            </div>
+          )}
 
           {naFamilia && form.tipo === "saida" && (
             <div className="flex flex-col gap-1 text-sm">
@@ -413,7 +568,7 @@ export default function ModalTransacao({ aberto, onFechar, onSalvo }) {
 
           <div className="mt-2 flex gap-3">
             <Button type="button" variante="secundario" onClick={onFechar}>
-              Cancelar
+              {lancadas > 0 ? "Fechar" : "Cancelar"}
             </Button>
             <Button type="submit" carregando={salvando}>
               Salvar transação

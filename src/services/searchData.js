@@ -1,6 +1,6 @@
 import { supabase } from "../services/connectionLogin";
 import { saldosDasCarteiras } from "../utils/carteira";
-import { hojeISO } from "../utils/cartao";
+import { hojeISO, parcelasDaCompra } from "../utils/cartao";
 import { espacoAtivo, espacoIndividual } from "./espacoAtivo";
 import { lerEmPaginas } from "../utils/paginacao";
 import { comCache, gravacao } from "./cache";
@@ -69,17 +69,6 @@ export const criarLancamento = gravacao(
   },
 );
 
-// "AAAA-MM-DD" + n meses, mantendo o dia (31 em fevereiro vira 28/29)
-function somarMeses(data, n) {
-  const [ano, mes, dia] = data.split("-").map(Number);
-  const t = ano * 12 + (mes - 1) + n;
-  const a = Math.floor(t / 12);
-  const m = (t % 12) + 1;
-  const ultimo = new Date(a, m, 0).getDate();
-  const p = (x) => String(x).padStart(2, "0");
-  return `${a}-${p(m)}-${p(Math.min(dia, ultimo))}`;
-}
-
 // Gasto da casa pago com o dinheiro de quem lança (supabase/acerto-etapa-1.sql):
 // o banco grava o gasto na Família (sem conta, com "pago_por") e, no espaço
 // pessoal de quem pagou, a saída da conta ou do cartão escolhido, os dois
@@ -139,12 +128,19 @@ export const buscarContasPessoais = comCache(
   },
 );
 
-// Compra parcelada no crédito: cria a compra e uma linha por parcela,
-// uma por mês a partir da data da compra. Os centavos que sobram da
-// divisão vão na 1ª parcela (ex.: 100 em 3x = 33,34 + 33,33 + 33,33).
+// Compra parcelada no crédito: cria a compra e uma linha por parcela, uma
+// por mês, cada uma numa fatura (utils/cartao.js, parcelasDaCompra; os
+// centavos que sobram vão na 1ª). diaFechamento: o do cartão, se tiver.
 export const criarCompraParcelada = gravacao(
   ["lancamentos", "compras_parceladas"],
-  async ({ valorTotal, parcelas, ...base }) => {
+  async ({ valorTotal, parcelas, diaFechamento, ...base }) => {
+    // Confere antes de gravar qualquer coisa
+    const divisao = parcelasDaCompra({
+      valorTotal,
+      parcelas,
+      data: base.data,
+      diaFechamento,
+    });
     const espaco_id = await espacoAtivo();
     const { data: compra, error } = await supabase
       .from("compras_parceladas")
@@ -158,15 +154,13 @@ export const criarCompraParcelada = gravacao(
       .single();
     if (error) throw error;
 
-    const centavos = Math.round(valorTotal * 100);
-    const parcela = Math.floor(centavos / parcelas);
-    const linhas = Array.from({ length: parcelas }, (_, i) => ({
+    const linhas = divisao.map((p) => ({
       ...base,
       espaco_id,
-      data: somarMeses(base.data, i),
-      valor: (i === 0 ? centavos - parcela * (parcelas - 1) : parcela) / 100,
+      data: p.data,
+      valor: p.valor,
       compra_parcelada_id: compra.id,
-      parcela: i + 1,
+      parcela: p.parcela,
     }));
 
     const { error: erroParcelas } = await supabase
@@ -211,8 +205,10 @@ export const atualizarLancamento = gravacao(
   },
 );
 
-// Apagar um lançamento pode levar junto o registro de uma fatura paga
-// (quando é o pagamento dela) e muda o que resta de uma compra parcelada
+// Excluir manda o lançamento para a lixeira, onde fica 30 dias (o banco
+// faz isso sozinho, veja supabase/lixeira.sql). Pode levar junto o
+// registro de uma fatura paga (quando é o pagamento dela) e muda o que
+// resta de uma compra parcelada.
 export const excluirLancamento = gravacao(
   ["lancamentos", "compras_parceladas", "faturas_pagas"],
   async (id) => {
@@ -381,7 +377,7 @@ export const buscarContas = comCache(
   },
 );
 
-// Apaga a compra parcelada inteira (as parcelas vão junto, pelo cascade)
+// Exclui a compra parcelada inteira: as parcelas vão para a lixeira
 export const excluirCompraParcelada = gravacao(
   ["lancamentos", "compras_parceladas"],
   async (compraId) => {
@@ -412,5 +408,46 @@ export const excluirVariosLancamentos = gravacao(
   async (ids) => {
     const { error } = await supabase.from(realeases).delete().in("id", ids);
     if (error) throw error;
+  },
+);
+
+// ---------- Lixeira (30 dias) ----------
+
+// O que está na lixeira do espaço em uso, do mais recente para o mais
+// antigo, com os nomes de categoria, conta, cartão e aplicação
+export const buscarLixeira = comCache(
+  "lixeira",
+  ["lancamentos", "categorias", "carteiras", "cartoes", "aplicacoes"],
+  async (espaco) => {
+    const { data, error } = await supabase.rpc("ver_lixeira", {
+      p_espaco: espaco,
+    });
+    if (error) throw error;
+    return data;
+  },
+);
+
+// Restaurar pode trazer de volta o registro de uma fatura paga e as
+// parcelas de uma compra. Devolve quantos lançamentos voltaram.
+export const restaurarDaLixeira = gravacao(
+  ["lancamentos", "compras_parceladas", "faturas_pagas"],
+  async (ids) => {
+    const { data, error } = await supabase.rpc("restaurar_da_lixeira", {
+      p_ids: ids,
+    });
+    if (error) throw error;
+    return data;
+  },
+);
+
+// "Desfazer" logo depois de excluir a compra inteira
+export const restaurarCompra = gravacao(
+  ["lancamentos", "compras_parceladas", "faturas_pagas"],
+  async (compraId) => {
+    const { data, error } = await supabase.rpc("restaurar_compra", {
+      p_compra: compraId,
+    });
+    if (error) throw error;
+    return data;
   },
 );

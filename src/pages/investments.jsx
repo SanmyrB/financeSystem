@@ -13,6 +13,8 @@ import {
   excluirAtualizacao,
   excluirMovimento,
 } from "../services/investimentos";
+import { restaurarDaLixeira } from "../services/searchData";
+import { avisar } from "../utils/avisos";
 import {
   CLASSES,
   LIQUIDEZ,
@@ -152,8 +154,23 @@ const Investments = ({ session }) => {
 
   async function excluir(item) {
     try {
-      if (item.origem === "atualizacao") await excluirAtualizacao(item.id);
-      else await excluirMovimento(item.id);
+      if (item.origem === "atualizacao") {
+        await excluirAtualizacao(item.id);
+        avisar("Atualização excluída");
+      } else {
+        // O movimento vai para a Lixeira (em Transações), onde fica 30 dias
+        await excluirMovimento(item.id);
+        avisar("Movimento excluído", {
+          acao: {
+            rotulo: "Desfazer",
+            executar: async () => {
+              await restaurarDaLixeira([item.id]);
+              avisar("Exclusão desfeita");
+              recarregar();
+            },
+          },
+        });
+      }
       setExcluindo(null);
       recarregar();
     } catch (err) {

@@ -51,6 +51,12 @@ export default function Privacidade() {
             papel (dono ou membro) e os convites que você cria.
           </li>
           <li>
+            <strong>Avisos:</strong> quando outra pessoa da Família exclui ou
+            edita um lançamento seu, guardamos quem fez, quando e o que mudou,
+            para avisar você no sino do app. As mensagens que o A Par envia
+            ficam no mesmo lugar, com a data em que você as leu.
+          </li>
+          <li>
             <strong>Preferências:</strong> tema, tutoriais já vistos e a data
             em que você aceitou estes termos.
           </li>
@@ -145,6 +151,13 @@ export default function Privacidade() {
           dele, e os seus lançamentos privados na Família. Os outros
           lançamentos que você fez na Família continuam com ela, sem o seu
           nome, porque fazem parte das contas de quem continua.
+        </p>
+        <p>
+          Um lançamento que você exclui fica 30 dias na Lixeira, onde pode ser
+          restaurado, e depois é apagado de vez. Na Família, as outras pessoas
+          também veem a Lixeira, menos os seus lançamentos privados. Apagar a
+          conta não passa pela Lixeira. Os avisos do sino ficam 30 dias e
+          depois são apagados.
         </p>
         <p>
           Toda semana fazemos uma cópia de segurança criptografada do banco,

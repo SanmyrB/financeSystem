@@ -41,6 +41,54 @@ export function faturaDaCompra(data, diaFechamento, diaVencimento) {
   };
 }
 
+// Parcelas de uma compra no crédito: [{ parcela, data, valor }], uma por
+// mês a partir da data da compra, cada uma na fatura seguinte à da anterior.
+// Os centavos que sobram da divisão vão na 1ª (100 em 3x = 33,34 + 33,33 +
+// 33,33), e a soma dá sempre o total.
+// diaFechamento (opcional): num mês mais curto, a data da parcela não pode
+// trocar de lado do fechamento. Ex.: compra em 29/01 num cartão que fecha
+// dia 30. Fevereiro fecha dia 28, então a 2ª parcela fica em 27/02 (em
+// 28/02 ela pularia a fatura de março e iria para a de abril, junto com a
+// 3ª). Da mesma forma, a compra feita no fechamento ou depois mantém as
+// parcelas no fechamento ou depois.
+export function parcelasDaCompra({ valorTotal, parcelas, data, diaFechamento }) {
+  const centavos = Math.round(Number(valorTotal) * 100);
+  if (!Number.isInteger(parcelas) || parcelas < 1)
+    throw new Error("Informe de 1 a 48 parcelas.");
+  if (centavos < parcelas)
+    throw new Error("Cada parcela precisa ter pelo menos R$ 0,01.");
+  const parcela = Math.floor(centavos / parcelas);
+  const [ano, mes, dia] = data.split("-").map(Number);
+  const fechaNoMes = (a, m) => Math.min(diaFechamento, diasNoMes(a, m));
+  const antesDoFechamento = diaFechamento
+    ? dia < fechaNoMes(ano, mes)
+    : null;
+
+  return Array.from({ length: parcelas }, (_, i) => {
+    const alvo = somarMes(ano, mes, i);
+    let d = Math.min(dia, diasNoMes(alvo.ano, alvo.mes));
+    if (i > 0 && antesDoFechamento !== null) {
+      const fecha = fechaNoMes(alvo.ano, alvo.mes);
+      if (antesDoFechamento && d >= fecha) d = fecha - 1;
+      if (!antesDoFechamento && d < fecha) d = fecha;
+    }
+    return {
+      parcela: i + 1,
+      data: dataISO(alvo.ano, alvo.mes, d),
+      valor: (i === 0 ? centavos - parcela * (parcelas - 1) : parcela) / 100,
+    };
+  });
+}
+
+// Pagamento menor que a fatura: quanto falta (0 se pagou tudo ou mais).
+// O A Par marca a fatura inteira como paga; o restante não passa sozinho
+// para a fatura seguinte (a janela "Pagar fatura" avisa).
+export function faltaPagar(valorDaFatura, valorPago) {
+  const falta =
+    Math.round(Number(valorDaFatura) * 100) - Math.round(Number(valorPago) * 100);
+  return falta > 0 ? falta / 100 : 0;
+}
+
 // Quanto do limite está comprometido?
 // Regra: toda compra no crédito cuja fatura NÃO foi paga ocupa o limite
 // (fatura aberta + fechada + atrasada + parcelas futuras).
