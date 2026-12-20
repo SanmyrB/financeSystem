@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useOutletContext } from "react-router-dom";
 import { X } from "lucide-react";
 import Button from "./button";
 import { atualizarCategoria, criarCategoria } from "../services/searchCategory";
@@ -30,6 +31,10 @@ const inicial = (categoria) => ({
   privada: categoria?.privada ?? false,
 });
 
+// Na Família só há categorias de saída, e nenhuma é privada (os gastos
+// vêm das categorias pessoais divididas, supabase/familia-janela-migracao.sql)
+const CLASSES_DA_FAMILIA = CLASSIFICACOES.filter((c) => c.tipo === "saida");
+
 // categoria (opcional): quando vem, o modal edita essa categoria
 export default function ModalCategoria({
   aberto,
@@ -38,6 +43,8 @@ export default function ModalCategoria({
   categoria,
 }) {
   const editando = !!categoria;
+  // Os espaços vêm de pages/home.jsx
+  const naFamilia = !!useOutletContext()?.naFamilia;
   const [form, setForm] = useState(() => inicial(categoria));
   const [confirmarDesativar, setConfirmarDesativar] = useState(false);
   const [salvando, setSalvando] = useState(false);
@@ -142,7 +149,7 @@ export default function ModalCategoria({
               onChange={mudar}
               className={CAMPO}
             >
-              {CLASSIFICACOES.map((c) => (
+              {(naFamilia ? CLASSES_DA_FAMILIA : CLASSIFICACOES).map((c) => (
                 <option key={c.valor} value={c.valor}>
                   {c.rotulo}
                 </option>
@@ -150,21 +157,24 @@ export default function ModalCategoria({
             </select>
           </Campo>
 
-          <label className="flex cursor-pointer items-start gap-2 text-sm text-grafite">
-            <input
-              type="checkbox"
-              name="privada"
-              checked={form.privada}
-              onChange={mudar}
-              className="mt-0.5 size-4 accent-ardosia"
-            />
-            <span>
-              Categoria privada
-              <span className="block text-xs text-muda">
-                Os lançamentos dela ficam privados. Na Família, só você vê.
+          {!naFamilia && (
+            <label className="flex cursor-pointer items-start gap-2 text-sm text-grafite">
+              <input
+                type="checkbox"
+                name="privada"
+                checked={form.privada}
+                onChange={mudar}
+                className="mt-0.5 size-4 accent-ardosia"
+              />
+              <span>
+                Categoria privada
+                <span className="block text-xs text-muda">
+                  Os lançamentos dela ficam só com você, e ela não pode ser
+                  dividida com a Família.
+                </span>
               </span>
-            </span>
-          </label>
+            </label>
+          )}
 
           {erro && <p className="text-sm text-erro">{erro}</p>}
 

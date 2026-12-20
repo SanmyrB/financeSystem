@@ -257,13 +257,10 @@ export function porCategoria(lanc, orcamentos = []) {
   );
   const m = {};
   lanc.filter(ehGasto).forEach((x) => {
-    // Sem categoria por ser a saída pessoal de um gasto da casa (o reflexo,
-    // supabase/acerto-etapa-1.sql): a categoria fica na Família
-    const casa = !x.categoria_id && !!x.reflexo_de;
-    const id = x.categoria_id ?? (casa ? "casa" : "sem");
+    const id = x.categoria_id ?? "sem";
     m[id] ??= {
       id,
-      categoria: x.categorias?.nome || (casa ? "Gasto da casa" : "Sem categoria"),
+      categoria: x.categorias?.nome || "Sem categoria",
       grupo: x.categorias?.grupo ?? null,
       gasto: 0,
     };

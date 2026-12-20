@@ -59,14 +59,16 @@ export default function Termos() {
             contando o dono, e cada convite vale 7 dias e uma única entrada.
           </li>
           <li>
-            Todos da Família veem os dados do espaço Família, menos os
-            lançamentos de categorias privadas, que só quem registrou vê. Só o
-            dono marca uma categoria como privada.
+            Cada pessoa lança no próprio espaço pessoal e escolhe quais
+            categorias divide com a Família, e com quem. Quem divide com você
+            vê a categoria, o valor, a data e o cartão dos gastos dessas
+            categorias, sem a descrição. Só quem lançou muda um lançamento.
           </li>
           <li>
-            Quem sai da Família ou apaga a conta tem os lançamentos privados
-            apagados; os outros continuam com a Família. Se o dono sair, a
-            Família passa para quem entrou primeiro.
+            Quem sai da Família ou apaga a conta deixa de dividir os gastos. Na
+            Família fica só um resumo por mês desses gastos, para o saldo de
+            quem continua. Se o dono sair, a Família passa para quem entrou
+            primeiro.
           </li>
           <li>Convide só pessoas em quem você confia.</li>
         </Lista>

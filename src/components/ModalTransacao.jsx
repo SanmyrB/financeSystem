@@ -1,13 +1,10 @@
 import { useState, useEffect, useRef } from "react";
-import { useOutletContext } from "react-router-dom";
 import { X } from "lucide-react";
 import Button from "./button";
 import {
   buscarCategoriasAtivas,
-  buscarContasPessoais,
   criarCompraParcelada,
   criarLancamento,
-  lancarGastoDaCasa,
 } from "../services/searchData";
 import { buscarCarteiras, buscarCartoes } from "../services/searchCards";
 import { criarCategoria } from "../services/searchCategory";
@@ -51,12 +48,7 @@ const vazio = () => ({
   forma_pagamento: "debito",
   cartao_id: "",
   parcelas: 1,
-  // Na Família: "familia" (conta ou cartão da Família) ou "meu" (o dinheiro
-  // de quem lança, supabase/acerto-etapa-1.sql)
-  pagoCom: "familia",
 });
-
-const SEM_CONTAS = { carteiras: [], cartoes: [] };
 
 // Vazio ou inválido conta como 0 (a validação pede valor maior que zero)
 const paraNumero = (v) => lerValor(v) || 0;
@@ -71,16 +63,12 @@ const CLASSES_DE_SAIDA = CLASSIFICACOES.filter(
 // Salvar não fecha a janela: ela fica pronta para a próxima transação (com
 // a mesma data, tipo, conta e forma de pagamento) até a pessoa fechar no X.
 export default function ModalTransacao({ aberto, onFechar, onSalvo }) {
-  // Os espaços vêm de pages/home.jsx. Na Família, a saída pode ser paga com
-  // o dinheiro de quem lança.
-  const naFamilia = !!useOutletContext()?.naFamilia;
   const [form, setForm] = useState(vazio);
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState("");
   const [categorias, setCategorias] = useState([]);
   const [carteiras, setCarteiras] = useState([]);
   const [cartoes, setCartoes] = useState([]);
-  const [pessoais, setPessoais] = useState(SEM_CONTAS);
   // Quantas foram salvas desde que a janela abriu
   const [lancadas, setLancadas] = useState(0);
   // Categoria nova sendo criada aqui: { nome, classificacao } ou null
@@ -112,13 +100,11 @@ export default function ModalTransacao({ aberto, onFechar, onSalvo }) {
         setCartoes(cs);
       })
       .catch(console.error);
-    if (naFamilia)
-      buscarContasPessoais().then(setPessoais).catch(console.error);
 
     const esc = (e) => e.key === "Escape" && onFechar();
     window.addEventListener("keydown", esc);
     return () => window.removeEventListener("keydown", esc);
-  }, [aberto, onFechar, naFamilia]);
+  }, [aberto, onFechar]);
 
   if (!aberto) return null;
 
@@ -132,36 +118,21 @@ export default function ModalTransacao({ aberto, onFechar, onSalvo }) {
   // Crédito e Pix só aparecem na saída; a entrada fica como débito
   const credito = form.tipo === "saida" && form.forma_pagamento === "credito";
   const pix = form.tipo === "saida" && form.forma_pagamento === "pix";
-  // Gasto da casa pago com o próprio dinheiro: as contas são as pessoais,
-  // e só à vista (a compra parcelada da casa vem depois)
-  const meuDinheiro =
-    naFamilia && form.tipo === "saida" && form.pagoCom === "meu";
-  const listaCarteiras = meuDinheiro ? pessoais.carteiras : carteiras;
-  const listaCartoes = meuDinheiro ? pessoais.cartoes : cartoes;
   const valorNum = paraNumero(form.valor);
-  const qtdParcelas = credito && !meuDinheiro ? Number(form.parcelas) || 0 : 1;
+  const qtdParcelas = credito ? Number(form.parcelas) || 0 : 1;
 
   // Sem escolha feita, usa a primeira carteira / o primeiro cartão
-  const carteiraId = form.carteira_id || listaCarteiras[0]?.id || "";
-  const cartaoId = form.cartao_id || listaCartoes[0]?.id || "";
+  const carteiraId = form.carteira_id || carteiras[0]?.id || "";
+  const cartaoId = form.cartao_id || cartoes[0]?.id || "";
   const categoriasDoTipo = categorias.filter((c) => c.tipo === form.tipo);
 
   async function salvar(e) {
     e.preventDefault();
     if (valorNum <= 0) return setErro("Informe um valor maior que zero.");
     if (!form.categoria_id) return setErro("Escolha uma categoria.");
-    if (credito && !cartaoId)
-      return setErro(
-        meuDinheiro
-          ? "Cadastre um cartão no seu espaço pessoal antes."
-          : "Cadastre um cartão antes.",
-      );
+    if (credito && !cartaoId) return setErro("Cadastre um cartão antes.");
     if (!credito && !carteiraId)
-      return setErro(
-        meuDinheiro
-          ? "Cadastre uma carteira no seu espaço pessoal antes."
-          : "Cadastre uma carteira antes.",
-      );
+      return setErro("Cadastre uma carteira antes.");
     if (credito && (qtdParcelas < 1 || qtdParcelas > 48))
       return setErro("Informe de 1 a 48 parcelas.");
     if (credito && Math.round(valorNum * 100) < qtdParcelas)
@@ -182,15 +153,13 @@ export default function ModalTransacao({ aberto, onFechar, onSalvo }) {
         carteira_id: credito ? null : Number(carteiraId),
         cartao_id: credito ? Number(cartaoId) : null,
       };
-      if (meuDinheiro) {
-        await lancarGastoDaCasa({ ...base, valor: valorNum });
-      } else if (credito && qtdParcelas >= 2) {
+      if (credito && qtdParcelas >= 2) {
         await criarCompraParcelada({
           ...base,
           valorTotal: valorNum,
           parcelas: qtdParcelas,
           // Para cada parcela cair numa fatura (utils/cartao.js)
-          diaFechamento: listaCartoes.find((c) => String(c.id) === String(cartaoId))
+          diaFechamento: cartoes.find((c) => String(c.id) === String(cartaoId))
             ?.dia_fechamento,
         });
       } else {
@@ -287,32 +256,29 @@ export default function ModalTransacao({ aberto, onFechar, onSalvo }) {
         </div>
 
         <form onSubmit={salvar} className="flex flex-col gap-4">
-          {/* Entrada / Saída (trocar o tipo limpa a categoria). A Família
-              cuida só dos gastos: lá, toda transação nova é saída. */}
-          {!naFamilia && (
-            <div className="flex gap-2 rounded-xl bg-superficie p-1">
-              <button
-                type="button"
-                className={alternador(form.tipo === "entrada", "bg-entrada")}
-                onClick={() =>
-                  set({
-                    tipo: "entrada",
-                    categoria_id: "",
-                    forma_pagamento: "debito",
-                  })
-                }
-              >
-                Entrada
-              </button>
-              <button
-                type="button"
-                className={alternador(form.tipo === "saida", "bg-saida")}
-                onClick={() => set({ tipo: "saida", categoria_id: "" })}
-              >
-                Saída
-              </button>
-            </div>
-          )}
+          {/* Entrada / Saída (trocar o tipo limpa a categoria) */}
+          <div className="flex gap-2 rounded-xl bg-superficie p-1">
+            <button
+              type="button"
+              className={alternador(form.tipo === "entrada", "bg-entrada")}
+              onClick={() =>
+                set({
+                  tipo: "entrada",
+                  categoria_id: "",
+                  forma_pagamento: "debito",
+                })
+              }
+            >
+              Entrada
+            </button>
+            <button
+              type="button"
+              className={alternador(form.tipo === "saida", "bg-saida")}
+              onClick={() => set({ tipo: "saida", categoria_id: "" })}
+            >
+              Saída
+            </button>
+          </div>
 
           <Campo label="Data">
             <input
@@ -438,38 +404,6 @@ export default function ModalTransacao({ aberto, onFechar, onSalvo }) {
             </div>
           )}
 
-          {naFamilia && form.tipo === "saida" && (
-            <div className="flex flex-col gap-1 text-sm">
-              Pago com
-              <div className="flex gap-2 rounded-xl bg-superficie p-1">
-                <button
-                  type="button"
-                  className={alternador(!meuDinheiro)}
-                  onClick={() =>
-                    set({ pagoCom: "familia", carteira_id: "", cartao_id: "" })
-                  }
-                >
-                  Dinheiro da Família
-                </button>
-                <button
-                  type="button"
-                  className={alternador(meuDinheiro)}
-                  onClick={() =>
-                    set({ pagoCom: "meu", carteira_id: "", cartao_id: "" })
-                  }
-                >
-                  Meu dinheiro
-                </button>
-              </div>
-              {meuDinheiro && (
-                <p className="text-muda">
-                  O gasto entra na Família e sai da sua conta pessoal. Na
-                  Família, todos veem que você pagou, mas não de qual conta.
-                </p>
-              )}
-            </div>
-          )}
-
           {form.tipo === "saida" && (
             <div className="flex flex-col gap-1 text-sm">
               Forma de pagamento
@@ -502,17 +436,17 @@ export default function ModalTransacao({ aberto, onFechar, onSalvo }) {
           {/* Débito, Pix e entrada: carteira | Crédito: cartão + parcelas */}
           {credito ? (
             <>
-              <Campo label={meuDinheiro ? "Seu cartão" : "Cartão"}>
+              <Campo label="Cartão">
                 <select
                   name="cartao_id"
                   value={cartaoId}
                   onChange={mudar}
                   className={CAMPO}
                 >
-                  {listaCartoes.length === 0 && (
+                  {cartoes.length === 0 && (
                     <option value="">Nenhum cartão cadastrado</option>
                   )}
-                  {listaCartoes.map((c) => (
+                  {cartoes.map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.nome}
                     </option>
@@ -520,45 +454,38 @@ export default function ModalTransacao({ aberto, onFechar, onSalvo }) {
                 </select>
               </Campo>
 
-              {meuDinheiro ? (
-                <p className="text-sm text-muda">
-                  À vista. Compra parcelada da casa no seu cartão ainda não dá:
-                  para parcelar, use o cartão da Família.
-                </p>
-              ) : (
-                <div className="flex items-end gap-3">
-                  <Campo label="Parcelas" className="w-full">
-                    <input
-                      type="number"
-                      name="parcelas"
-                      min={1}
-                      max={48}
-                      value={form.parcelas}
-                      onChange={mudar}
-                      className={CAMPO}
-                    />
-                  </Campo>
-                  {valorNum > 0 && qtdParcelas >= 2 && (
-                    <p className="shrink-0 pb-3 text-sm text-muda">
-                      {qtdParcelas}x de{" "}
-                      <strong>{brl(valorNum / qtdParcelas)}</strong>
-                    </p>
-                  )}
-                </div>
-              )}
+              <div className="flex items-end gap-3">
+                <Campo label="Parcelas" className="w-full">
+                  <input
+                    type="number"
+                    name="parcelas"
+                    min={1}
+                    max={48}
+                    value={form.parcelas}
+                    onChange={mudar}
+                    className={CAMPO}
+                  />
+                </Campo>
+                {valorNum > 0 && qtdParcelas >= 2 && (
+                  <p className="shrink-0 pb-3 text-sm text-muda">
+                    {qtdParcelas}x de{" "}
+                    <strong>{brl(valorNum / qtdParcelas)}</strong>
+                  </p>
+                )}
+              </div>
             </>
           ) : (
-            <Campo label={meuDinheiro ? "Sua carteira" : "Carteira"}>
+            <Campo label="Carteira">
               <select
                 name="carteira_id"
                 value={carteiraId}
                 onChange={mudar}
                 className={CAMPO}
               >
-                {listaCarteiras.length === 0 && (
+                {carteiras.length === 0 && (
                   <option value="">Nenhuma carteira cadastrada</option>
                 )}
-                {listaCarteiras.map((c) => (
+                {carteiras.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.nome}
                   </option>

@@ -59,7 +59,6 @@ const ARGUMENTOS = {
   buscarLimitesDeData: [],
   buscarCategoriasAtivas: [],
   buscarContas: [],
-  buscarContasPessoais: [],
   buscarDivisoes: ["f1"],
   buscarGastosDivididos: ["f1"],
   buscarComprasDaCasaNoCredito: ["2026-12-01"],
@@ -117,7 +116,6 @@ const INVALIDA = {
   restaurarDaLixeira: ["lancamentos", "compras_parceladas", "faturas_pagas"],
   restaurarCompra: ["lancamentos", "compras_parceladas", "faturas_pagas"],
   // Gasto da casa pago com o próprio dinheiro (Família + reflexo pessoal)
-  lancarGastoDaCasa: ["lancamentos"],
   // Pagamento de fatura
   pagarFatura: ["faturas_pagas", "lancamentos"],
   desfazerPagamentoFatura: ["faturas_pagas", "lancamentos"],

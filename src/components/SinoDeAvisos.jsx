@@ -1,24 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Bell, RotateCcw } from "lucide-react";
-import useMoeda from "../hooks/useMoeda";
+import { Bell } from "lucide-react";
 import { buscarAvisos, marcarAvisosLidos } from "../services/avisos";
-import { restaurarCompra, restaurarDaLixeira } from "../services/searchData";
 import {
   detalheDaDivisao,
-  detalheDaExclusao,
   frase,
-  mudancas,
   naoLidos,
   quando,
   textoDoNumero,
 } from "../utils/sino";
 import { mensagemDoErro } from "../utils/erros";
-import { avisar } from "../utils/avisos";
 
-// Um aviso: a frase, o que mudou (ou o texto da mensagem) e de onde veio
-function Item({ aviso, novo, brl, restaurando, onRestaurar, onResponder }) {
-  const lista = aviso.tipo === "editou" ? mudancas(aviso, brl) : [];
+// Um aviso: a frase, o texto da mensagem (ou da proposta) e de onde veio
+function Item({ aviso, novo, onResponder }) {
   return (
     <li
       className={`flex flex-col gap-1 rounded-lg px-3 py-3 ${novo ? "bg-celeste/15" : ""}`}
@@ -33,20 +27,8 @@ function Item({ aviso, novo, brl, restaurando, onRestaurar, onResponder }) {
           {aviso.texto}
         </p>
       )}
-      {aviso.tipo === "excluiu" && (
-        <p className="text-sm text-muda">{detalheDaExclusao(aviso, brl)}</p>
-      )}
       {aviso.tipo === "divisao" && (
         <p className="text-sm text-muda">{detalheDaDivisao(aviso)}</p>
-      )}
-      {lista.length > 0 && (
-        <ul className="text-sm text-muda">
-          {lista.map((m) => (
-            <li key={m.campo}>
-              {m.campo}: {m.antes} → {m.depois}
-            </li>
-          ))}
-        </ul>
       )}
       <div className="flex items-center justify-between gap-3">
         <p className="text-xs text-muda">
@@ -63,17 +45,6 @@ function Item({ aviso, novo, brl, restaurando, onRestaurar, onResponder }) {
             Ver a proposta
           </button>
         )}
-        {aviso.pode_restaurar && (
-          <button
-            type="button"
-            onClick={() => onRestaurar(aviso)}
-            disabled={restaurando !== null}
-            className="flex shrink-0 items-center gap-1.5 rounded-lg border border-borda px-2.5 py-1 text-xs font-semibold text-grafite transition hover:bg-nevoa focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-celeste/60 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <RotateCcw size={12} aria-hidden />
-            {restaurando === aviso.id ? "Restaurando…" : "Restaurar"}
-          </button>
-        )}
       </div>
     </li>
   );
@@ -84,12 +55,10 @@ function Item({ aviso, novo, brl, restaurando, onRestaurar, onResponder }) {
 // abrir o painel marca tudo como lido (o que era novo fica destacado até
 // fechar).
 export default function SinoDeAvisos() {
-  const { brl } = useMoeda();
   const [lista, setLista] = useState(() => buscarAvisos.agora() ?? null);
   const [aberto, setAberto] = useState(false);
   const [novos, setNovos] = useState(() => new Set());
   const [erro, setErro] = useState("");
-  const [restaurando, setRestaurando] = useState(null); // id do aviso
   const caixa = useRef(null);
   const navigate = useNavigate();
 
@@ -155,22 +124,6 @@ export default function SinoDeAvisos() {
     }
   }
 
-  async function restaurar(aviso) {
-    setRestaurando(aviso.id);
-    setErro("");
-    try {
-      if (aviso.detalhes?.compra) await restaurarCompra(aviso.detalhes.compra);
-      else await restaurarDaLixeira([aviso.lancamento_id]);
-      avisar(aviso.detalhes?.compra ? "Compra restaurada" : "Lançamento restaurado");
-      await carregar();
-    } catch (err) {
-      console.error(err);
-      setErro(mensagemDoErro(err, "restaurar"));
-    } finally {
-      setRestaurando(null);
-    }
-  }
-
   const n = naoLidos(lista);
 
   return (
@@ -225,9 +178,6 @@ export default function SinoDeAvisos() {
                   key={a.id}
                   aviso={a}
                   novo={novos.has(a.id)}
-                  brl={brl}
-                  restaurando={restaurando}
-                  onRestaurar={restaurar}
                   onResponder={responder}
                 />
               ))}

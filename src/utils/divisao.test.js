@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   dataDeHoje,
   divisaoDoMes,
-  ehGastoDaCasa,
   fraseDoSaldo,
   saldoPorPar,
   temSaldoEmAberto,
@@ -14,13 +13,11 @@ import {
   mesDeHoje,
   partesIguais,
   propostasEmAberto,
-  quemPagouQuanto,
   situacaoDaProposta,
   somarMeses,
   textoDasPartes,
   validarProposta,
 } from "./divisao";
-import { nomesDosMembros } from "./transacoes";
 
 const membros = [
   { id: "eu", nome: "Sanmyr Borges", eu: true },
@@ -138,50 +135,6 @@ describe("divisão que vale no mês", () => {
       motivo: "A Família mudou desde esta proposta.",
       faltam: ["você", "Bia"],
     });
-  });
-});
-
-describe("quem pagou quanto", () => {
-  const autores = nomesDosMembros(membros);
-  const l = (valor, extra) => ({
-    tipo: "saida",
-    valor,
-    carteira_id: null,
-    cartao_id: null,
-    categorias: { grupo: "essencial" },
-    ...extra,
-  });
-
-  it("soma por quem pagou, com as contas da Família à parte", () => {
-    const lista = [
-      l(800, { pago_por: "eu" }),
-      l(2000, { pago_por: "ana" }),
-      l(200, { pago_por: "eu" }),
-      l(150.1, { carteira_id: 30 }), // conta da Família
-      l(99, { pago_por: "eu", privado: true }), // privado não entra
-      l(500, { pago_por: "eu", categorias: { grupo: "investimento" } }), // não é gasto
-      l(70, { pago_por: "bia" }), // saiu da Família
-      l(30, { pago_por: null }), // conta apagada
-      { tipo: "entrada", valor: 5000, carteira_id: 30 },
-      { tipo: "pagamento_fatura", valor: 300, carteira_id: 30, cartao_id: 50 },
-    ];
-    expect(quemPagouQuanto(lista, autores)).toEqual({
-      total: 3250.1,
-      linhas: [
-        { chave: "ana", rotulo: "Ana", valor: 2000, eu: false },
-        { chave: "eu", rotulo: "Você", valor: 1000, eu: true },
-        { chave: "familia", rotulo: "Contas da Família", valor: 150.1, eu: false },
-        { chave: "saiu", rotulo: "Quem saiu da Família", valor: 70, eu: false },
-        { chave: "apagado", rotulo: "Conta apagada", valor: 30, eu: false },
-      ],
-    });
-  });
-
-  it("gasto da casa: saída que não é investimento nem privada", () => {
-    expect(ehGastoDaCasa(l(1, {}))).toBe(true);
-    expect(ehGastoDaCasa(l(1, { categorias: null }))).toBe(true);
-    expect(ehGastoDaCasa(l(1, { privado: true }))).toBe(false);
-    expect(ehGastoDaCasa({ tipo: "aporte", valor: 1 })).toBe(false);
   });
 });
 

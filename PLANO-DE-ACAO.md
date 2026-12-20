@@ -16,7 +16,7 @@ Plano montado em 16/12/2026 a partir da pesquisa no Reclame Aqui sobre apps pare
 | 3.2 | Avisar quando a outra pessoa mexe no que é seu | 3 | Pronto e testado (17/12): sino de avisos + mensagens do administrador, `supabase/avisos.sql` nos dois projetos; publicar junto com o item 1 | Não |
 | 3.3 | Testar o convite do começo ao fim | 3 | Feito (17/12) com a conta de teste do A Par. Refazer o caso "pessoa sem conta" quando o item 1 estiver no ar | Não |
 | 3.4 | Divisão e acerto entre o casal | 3 | Etapas 1 e 2 prontas e testadas (17/12), SQL nos dois projetos. A Família vai mudar com o 3.5, por isso não publica antes dele | Não |
-| 3.5 | A Família como janela das contas pessoais (modelo 2) | 3 | Decidido em 19/12 (`MODELO-DO-ACERTO.md`). Banco parte 1 (`familia-janela.sql`) rodado nos dois projetos; telas parte 1 (escolha das categorias) testada; parte 2 (Início e Transações como janela) testada; parte 3 (acerto por par) testada; partes 1 a 6 testadas; parte 7 (sino só no pessoal) pronta para testar; depois, o banco parte 2 e os textos antigos na publicação | Sim |
+| 3.5 | A Família como janela das contas pessoais (modelo 2) | 3 | Decidido em 19/12 (`MODELO-DO-ACERTO.md`). Banco parte 1 (`familia-janela.sql`) rodado nos dois projetos; telas parte 1 (escolha das categorias) testada; parte 2 (Início e Transações como janela) testada; parte 3 (acerto por par) testada; telas partes 1 a 7 testadas; pacote da publicação pronto no ambiente local (20/12): banco parte 2 (`familia-janela-migracao.sql`) testado no PGlite, textos novos e limpeza do código antigo. Falta rodar a parte 2 no projeto de testes; no real, só na publicação | Não |
 | 4 | Regras para quando o app for pago | 4 | Só anotar | Não |
 
 **Ordem sugerida:** 0 → 1 → 2.3 → 3.3 → 3.1 → 3.4 → 2.1 → 3.2 → 2.2, com o 2.4 ao longo do caminho e o 4 anotado já.
@@ -422,10 +422,48 @@ Em 19/12/2026: o Sanmyr testou as correções da parte 6 (resgate e metas encerr
 
 **Telas, parte 7: o sino só no espaço pessoal, 19/12/2026.** Com a Família em uso, o sino some do cabeçalho de todas as páginas. Os avisos são da pessoa, inclusive os da Família (proposta de divisão, categoria dividida com você), e aparecem no sino quando ela volta para **Eu**. Nada muda no banco. Conferido num navegador com dados de mentira (Início, Transações, Carteira, Orçamento, Metas e Configurações na Família, e o Início pessoal).
 
-- [ ] Trocar para **Família**: o sino não aparece no topo de nenhuma página.
-- [ ] Voltar para **Eu**: o sino aparece, com o número de avisos novos.
-- [ ] Com a outra pessoa, começar a dividir uma categoria com você (ou propor uma divisão): o aviso chega no sino do espaço **Eu**, mesmo se você estiver na Família na hora.
+- [x] Trocar para **Família**: o sino não aparece no topo de nenhuma página.
+- [x] Voltar para **Eu**: o sino aparece, com o número de avisos novos.
+- [x] Com a outra pessoa, começar a dividir uma categoria com você (ou propor uma divisão): o aviso chega no sino do espaço **Eu**, mesmo se você estiver na Família na hora.
+
+Em 19/12/2026: o Sanmyr testou a parte 7 e aprovou. As telas do modelo 2 estão prontas; falta o pacote da publicação (banco parte 2, textos antigos de Configurações › Família e limpeza do código do modelo antigo).
 - [x] No Orçamento da **Família**, em Investimentos, a meta aparece com o orçado por mês e o aporte do mês no realizado.
+
+**Pacote da publicação, 20/12/2026.** Três partes, prontas no ambiente local:
+
+1. **Banco, parte 2 (`supabase/familia-janela-migracao.sql`).**
+   - Os gastos da casa pagos com dinheiro próprio ficam só no espaço pessoal de quem pagou, com uma categoria do mesmo nome, que passa a ser dividida com a Família.
+   - Todo o resto que estava na Família é apagado: lançamentos, contas, cartões, compras parceladas, aplicações e a categoria "Contribuições".
+   - A Família passa a recusar lançamentos novos.
+   - Testado numa cópia do banco (PGlite): 61 casos, rodando duas vezes seguidas, com 7 controles negativos. Detalhes em `MODELO-DO-ACERTO.md`, "Parte 2".
+2. **Textos.** Atualizados para o modelo novo: Configurações › Família (criar, sair, explicação), a página do convite, a Política de Privacidade e os Termos de Uso. A versão dos termos passou para 19/12/2026: todo mundo aceita de novo no próximo acesso.
+3. **Limpeza do código do modelo antigo.**
+   - Saíram o "Pago com" da nova transação, o "Lançado por" e o "Quem pagou os gastos da casa" das Transações pessoais, os avisos de exclusão e de edição do sino e o texto da Lixeira da Família.
+   - Na Família, a janela "Nova categoria" não oferece mais "Entrada" nem "Categoria privada".
+   - O app não lê mais as colunas `pago_por` e `reflexo_de`: funciona com o banco antes e depois da parte 2.
+   - Conferido com os testes automáticos (507), o ESLint, o build e um navegador com dados de mentira (24 cenários).
+
+Agora, no projeto de **testes**:
+
+- [ ] No SQL Editor do projeto de testes, rodar `supabase/familia-janela-migracao.sql`. A conferência do fim tem 14 linhas, todas "OK".
+- [ ] Rodar o mesmo arquivo de novo: tudo "OK", e a última linha ("resumo desta rodada") diz "nada a trocar (já tinha rodado)".
+
+No ambiente local (ele usa o banco real, que ainda não tem a parte 2; o app novo funciona assim mesmo):
+
+- [ ] Ao entrar, aparece de novo a tela "Termos de Uso e Privacidade". Aceitar.
+- [ ] Configurações › Família: os textos falam em categorias divididas e em lançar no espaço pessoal.
+- [ ] **Eu** › Nova transação: Entrada e Saída, sem o "Pago com".
+- [ ] **Eu** › Transações: sem a coluna "Lançado por" e sem o filtro de pessoas. A Lixeira diz "Só você vê a sua Lixeira."
+- [ ] **Família** › Orçamento › Categorias › Nova categoria: a classificação não tem "Entrada", e não aparece "Categoria privada".
+
+Na publicação (junto com o item 1), nesta ordem:
+
+- [ ] Rodar o backup: GitHub › Actions › backup › Run workflow. Esperar terminar.
+- [ ] Publicar a branch na `main` e esperar o deploy da Vercel terminar.
+- [ ] Logo depois, rodar `supabase/familia-janela-migracao.sql` no projeto **real**. Conferência toda "OK". A última linha diz quantos gastos da casa ficaram no pessoal e quantos registros da Família foram apagados.
+- [ ] **Eu** › Transações: os gastos que eram "Gasto da casa" agora têm categoria e a marca "dividido".
+- [ ] **Família** › Transações: esses gastos aparecem, sem descrição.
+- [ ] O sino não tem mais avisos de "excluiu" ou "editou".
 
 ### Ajustes da Família, 18/12/2026
 

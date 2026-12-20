@@ -79,8 +79,9 @@ function ConfirmarSaida({ familia, saindo, onCancelar, onSair }) {
       </p>
       {sozinho ? (
         <p>
-          Você é a única pessoa na {familia.nome}. Ao sair, ela é apagada com
-          todos os lançamentos.
+          Você é a única pessoa na {familia.nome}. Ao sair, ela é apagada, com
+          as metas, o orçamento e os acertos. Os seus lançamentos continuam no
+          seu espaço pessoal.
         </p>
       ) : (
         <>
@@ -95,9 +96,9 @@ function ConfirmarSaida({ familia, saindo, onCancelar, onSair }) {
             </p>
           )}
           <p>
-            Os lançamentos continuam com quem fica, menos os seus de categorias
-            privadas, que são apagados. Para voltar, alguém precisa convidar
-            você de novo.
+            Os seus gastos deixam de aparecer na Família e as suas categorias
+            deixam de ser divididas. Nada é apagado do seu espaço pessoal. Para
+            voltar, alguém precisa convidar você de novo.
           </p>
         </>
       )}
@@ -230,8 +231,9 @@ export default function SecaoFamilia({ embutida = false }) {
           </h2>
         )}
         <p className="text-sm text-muda">
-          Um espaço a mais, para dividir as finanças da casa. As suas finanças
-          pessoais continuam só suas.
+          Para acompanhar juntos os gastos da casa. Você escolhe quais
+          categorias do seu espaço pessoal aparecem na Família, e para quem. O
+          resto continua só seu.
         </p>
       </div>
 
@@ -261,8 +263,8 @@ export default function SecaoFamilia({ embutida = false }) {
             Criar a Família
           </Button>
           <p className="text-sm text-muda">
-            Vem com as categorias da casa e uma conta. Depois é só convidar
-            quem mora com você.
+            Vem com as categorias do orçamento da casa. Depois, convide quem
+            mora com você e escolha as categorias que vão dividir.
           </p>
         </form>
       )}
@@ -380,9 +382,9 @@ export default function SecaoFamilia({ embutida = false }) {
           )}
 
           <p className="text-sm text-muda">
-            Na Família, todos veem os lançamentos, menos os de categorias
-            privadas. Para ver ou lançar nela, escolha “Família” na barra
-            lateral.
+            A Família mostra os gastos das categorias divididas, sem a
+            descrição. Você continua lançando no seu espaço pessoal. Para ver a
+            Família, escolha “Família” na barra lateral.
           </p>
 
           {saindo ? (

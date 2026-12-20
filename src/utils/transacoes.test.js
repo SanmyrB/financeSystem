@@ -1,18 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
-  AUTOR_APAGADO,
-  AUTOR_SAIU,
   ajustarRascunho,
-  autorDe,
-  autoresDoMes,
-  chaveConta,
-  contasDoMes,
-  ehReflexo,
   filtrar,
   nomeDaConta,
-  pagoComDinheiroProprio,
-  podeMudarValor,
-  quemPagou,
   selecionaveis,
   gerarCSV,
   ordenar,
@@ -105,6 +95,17 @@ describe("gerarCSV", () => {
     expect(linhas(csv.replace('"linha 1\rlinha 2"', "X"))[1]).toBe(
       "05/12/2026;X;Transferência;;Conta → Reserva;Pix;;0,00",
     );
+  });
+});
+
+describe("nomeDaConta", () => {
+  it("cartão no crédito, carteira no resto, origem e destino na transferência", () => {
+    expect(nomeDaConta({ forma_pagamento: "credito", cartao_id: 5 }, nomes)).toBe("Nubank");
+    expect(nomeDaConta({ forma_pagamento: "pix", carteira_id: 1 }, nomes)).toBe("Conta");
+    expect(
+      nomeDaConta({ tipo: "transferencia", carteira_id: 1, carteira_destino_id: 2 }, nomes),
+    ).toBe("Conta → Reserva");
+    expect(nomeDaConta({ forma_pagamento: "debito", carteira_id: 99 }, nomes)).toBe("—");
   });
 });
 
@@ -238,7 +239,7 @@ describe("edição na tabela", () => {
   });
 });
 
-describe("quem lançou (Família)", () => {
+describe("nomes das pessoas da Família", () => {
   const membros = [
     { id: "eu", nome: "Sanmyr Borges", eu: true },
     { id: "ana", nome: "Ana Souza", eu: false },
@@ -260,225 +261,16 @@ describe("quem lançou (Família)", () => {
     expect(m.get("b").nome).toBe("Ana  Lima");
     expect(m.get("c").nome).toBe("Sem nome");
   });
-
-  it("você, outro membro, quem saiu e conta apagada", () => {
-    expect(autorDe({ criado_por: "eu" }, autores)).toMatchObject({
-      chave: "eu",
-      rotulo: "Você",
-      frase: "você",
-      nome: "Sanmyr",
-    });
-    expect(autorDe({ criado_por: "ana" }, autores)).toMatchObject({
-      chave: "ana",
-      rotulo: "Ana",
-      frase: "Ana",
-    });
-    expect(autorDe({ criado_por: "bia" }, autores)).toMatchObject({
-      chave: AUTOR_SAIU,
-      rotulo: "Saiu da Família",
-    });
-    expect(autorDe({ criado_por: null }, autores)).toMatchObject({
-      chave: AUTOR_APAGADO,
-      rotulo: "Conta apagada",
-    });
-  });
-
-  const lista = [
-    { id: 1, tipo: "saida", descricao: "Mercado", criado_por: "ana", forma_pagamento: "pix", carteira_id: 1 },
-    { id: 2, tipo: "saida", descricao: "Farmácia", criado_por: null, forma_pagamento: "pix", carteira_id: 1 },
-    { id: 3, tipo: "saida", descricao: "Padaria", criado_por: "eu", forma_pagamento: "pix", carteira_id: 1 },
-    { id: 4, tipo: "saida", descricao: "Luz", criado_por: "bia", forma_pagamento: "pix", carteira_id: 1 },
-    { id: 5, tipo: "entrada", descricao: "Salário", criado_por: "ana", forma_pagamento: "pix", carteira_id: 1 },
-  ];
-
-  it("filtro: você primeiro, depois os outros, quem saiu e as contas apagadas", () => {
-    expect(autoresDoMes(lista, autores)).toEqual([
-      { chave: "eu", rotulo: "Você" },
-      { chave: "ana", rotulo: "Ana" },
-      { chave: AUTOR_SAIU, rotulo: "Saiu da Família" },
-      { chave: AUTOR_APAGADO, rotulo: "Conta apagada" },
-    ]);
-  });
-
-  const base = { busca: "", tipo: "todos", categoria: "", conta: "", forma: "", autor: "" };
-  const ids = (filtros, a = autores) =>
-    filtrar(lista, { ...base, ...filtros }, nomes, a).map((l) => l.id);
-
-  it("filtra por quem lançou e junta com os outros filtros", () => {
-    expect(ids({ autor: "ana" })).toEqual([1, 5]);
-    expect(ids({ autor: "ana", tipo: "saida" })).toEqual([1]);
-    expect(ids({ autor: AUTOR_SAIU })).toEqual([4]);
-    expect(ids({ autor: AUTOR_APAGADO })).toEqual([2]);
-  });
-
-  it("busca pelo nome de quem lançou, e por \"você\"", () => {
-    expect(ids({ busca: "ana" })).toEqual([1, 5]);
-    expect(ids({ busca: "voce" })).toEqual([3]);
-    expect(ids({ busca: "sanmyr" })).toEqual([3]);
-  });
-
-  it("fora da Família, sem autores, nada muda", () => {
-    expect(ids({}, null)).toEqual([1, 2, 3, 4, 5]);
-    expect(ids({ busca: "ana" }, null)).toEqual([]);
-  });
-
-  it("a planilha da Família ganha \"Lançado por\", com o nome e sem \"Você\"", () => {
-    const csv = gerarCSV(
-      [
-        { ...lista[2], data: "2026-12-05", valor: "10" },
-        { ...lista[0], data: "2026-12-06", valor: "20" },
-      ],
-      nomes,
-      { autores },
-    );
-    const [cabecalho, primeira, segunda] = csv.replace(String.fromCharCode(0xfeff), "").split("\r\n");
-    expect(cabecalho.split(";").slice(0, 3)).toEqual(["Data", "Descrição", "Lançado por"]);
-    expect(primeira.split(";")[2]).toBe("Sanmyr");
-    expect(segunda.split(";")[2]).toBe("Ana");
-  });
-
-  it("nome que começa com = não vira fórmula na planilha", () => {
-    const perigo = nomesDosMembros([{ id: "x", nome: "=HYPERLINK(\"a\")" }]);
-    const csv = gerarCSV(
-      [{ ...lista[0], criado_por: "x", data: "2026-12-05", valor: "1" }],
-      nomes,
-      { autores: perigo },
-    );
-    expect(csv).toContain(`"'=HYPERLINK(""a"")"`);
-  });
 });
 
-describe("gasto da casa pago com o dinheiro de alguém (Família)", () => {
-  const membros = [
-    { id: "eu", nome: "Sanmyr Borges", eu: true },
-    { id: "ana", nome: "Ana Souza", eu: false },
-  ];
-  const autores = nomesDosMembros(membros);
-  const gasto = (pago_por, extra = {}) => ({
-    id: 9,
-    data: "2026-12-10",
-    descricao: "Mercado",
-    tipo: "saida",
-    valor: 800,
-    forma_pagamento: "credito",
-    categoria_id: 3,
-    carteira_id: null,
-    cartao_id: null,
-    pago_por,
-    ...extra,
-  });
-
-  it("reconhece o gasto sem conta e o reflexo", () => {
-    expect(pagoComDinheiroProprio(gasto("eu"))).toBe(true);
-    expect(pagoComDinheiroProprio(gasto(null))).toBe(true); // conta apagada
-    expect(pagoComDinheiroProprio(gasto("eu", { cartao_id: 5 }))).toBe(false);
-    expect(pagoComDinheiroProprio(gasto("eu", { tipo: "entrada" }))).toBe(false);
-    expect(ehReflexo({ reflexo_de: 9 })).toBe(true);
-    expect(ehReflexo({ reflexo_de: null })).toBe(false);
-  });
-
-  it("quem pagou: você, outro membro, quem saiu e conta apagada", () => {
-    expect(quemPagou(gasto("eu"), autores)).toMatchObject({
-      rotulo: "Seu dinheiro",
-      planilha: "Dinheiro de Sanmyr",
-      eu: true,
-      membro: true,
-    });
-    expect(quemPagou(gasto("ana"), autores)).toMatchObject({
-      rotulo: "Dinheiro de Ana",
-      eu: false,
-      membro: true,
-    });
-    expect(quemPagou(gasto("bia"), autores)).toMatchObject({
-      chave: AUTOR_SAIU,
-      rotulo: "Dinheiro de quem saiu",
-    });
-    expect(quemPagou(gasto(null), autores)).toMatchObject({
-      chave: AUTOR_APAGADO,
-      rotulo: "Dinheiro de conta apagada",
-    });
-  });
-
-  it("só quem pagou muda o valor; se saiu ou apagou a conta, quem ficou pode", () => {
-    expect(podeMudarValor(gasto("eu"), autores)).toBe(true);
-    expect(podeMudarValor(gasto("ana"), autores)).toBe(false);
-    expect(podeMudarValor(gasto("bia"), autores)).toBe(true);
-    expect(podeMudarValor(gasto(null), autores)).toBe(true);
-    // lançamento comum: sem trava
-    expect(podeMudarValor(gasto("ana", { cartao_id: 5 }), autores)).toBe(true);
-  });
-
-  it("coluna Conta, filtro por conta e planilha", () => {
-    expect(nomeDaConta(gasto("ana"), nomes, autores)).toBe("Dinheiro de Ana");
-    expect(nomeDaConta(gasto("ana"), nomes)).toBe("Dinheiro de quem pagou");
-    expect(chaveConta(gasto("ana"), autores)).toBe("dinheiro:ana");
-    expect(chaveConta(gasto("bia"), autores)).toBe(`dinheiro:${AUTOR_SAIU}`);
+describe("seleção em lote", () => {
+  it("só entradas e saídas entram", () => {
     const lista = [
-      gasto("ana"),
-      gasto("eu", { id: 10 }),
-      gasto("ana", { id: 11, cartao_id: 5 }),
+      { id: 1, tipo: "saida" },
+      { id: 2, tipo: "entrada" },
+      { id: 3, tipo: "transferencia" },
+      { id: 4, tipo: "pagamento_fatura" },
     ];
-    expect(contasDoMes(lista, nomes, autores)).toEqual([
-      { chave: "dinheiro:ana", nome: "Dinheiro de Ana" },
-      { chave: "cartao:5", nome: "Nubank (cartão)" },
-      { chave: "dinheiro:eu", nome: "Seu dinheiro" },
-    ]);
-    const filtros = {
-      busca: "",
-      tipo: "todos",
-      categoria: "",
-      conta: "dinheiro:ana",
-      forma: "",
-      autor: "",
-    };
-    expect(filtrar(lista, filtros, nomes, autores).map((l) => l.id)).toEqual([9]);
-    expect(
-      filtrar(lista, { ...filtros, conta: "", busca: "seu dinheiro" }, nomes, autores).map(
-        (l) => l.id,
-      ),
-    ).toEqual([10]);
-    // A planilha pode ir para a outra pessoa: nada de "Seu dinheiro"
-    const csv = gerarCSV([gasto("eu", { criado_por: "eu" })], nomes, { autores });
-    expect(csv).toContain("Dinheiro de Sanmyr");
-    expect(csv).not.toContain("Seu dinheiro");
-  });
-
-  it("edição pela Família: muda valor, data, descrição e categoria, nunca a conta nem a forma", () => {
-    const r = paraRascunho(gasto("eu"));
-    expect(r.dinheiroProprio).toBe(true);
-    // trocar a descrição não inventa uma conta da Família
-    const n = ajustarRascunho(r, { descricao: "Feira" }, nomes);
-    expect(n.cartao_id).toBe("");
-    expect(validarRascunho({ ...n, valor: "900" })).toBe("");
-    expect(paraBanco({ ...n, valor: "900", data: "2026-12-12" })).toEqual({
-      data: "2026-12-12",
-      descricao: "Feira",
-      valor: 900,
-      categoria_id: 3,
-    });
-  });
-
-  it("reflexo: sem categoria, e só a conta, o cartão e a forma vão para o banco", () => {
-    const reflexo = {
-      ...gasto(null),
-      pago_por: null,
-      categoria_id: null,
-      cartao_id: 5,
-      reflexo_de: 9,
-    };
-    const r = paraRascunho(reflexo);
-    expect(r.reflexo).toBe(true);
-    expect(validarRascunho(r)).toBe("");
-    const n = ajustarRascunho(r, { forma_pagamento: "debito" }, nomes);
-    expect(paraBanco(n)).toEqual({
-      forma_pagamento: "debito",
-      carteira_id: 1,
-      cartao_id: null,
-    });
-  });
-
-  it("o reflexo não entra na seleção em lote", () => {
-    const lista = [gasto("eu"), { ...gasto(null), id: 12, cartao_id: 5, reflexo_de: 9 }];
-    expect(selecionaveis(lista).map((l) => l.id)).toEqual([9]);
+    expect(selecionaveis(lista).map((l) => l.id)).toEqual([1, 2]);
   });
 });

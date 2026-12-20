@@ -43,12 +43,8 @@ export const textoParcela = (l) =>
     ? `${l.parcela}/${l.compras_parceladas?.total_parcelas ?? "?"}`
     : "";
 
-// De onde saiu / para onde foi: cartão no crédito, carteira no resto.
-// Gasto da casa pago com o dinheiro de alguém: de quem foi o dinheiro
-// (autores: Map de nomesDosMembros, só na Família)
-export function nomeDaConta(l, nomes, autores = null) {
-  if (pagoComDinheiroProprio(l))
-    return autores ? quemPagou(l, autores).rotulo : "Dinheiro de quem pagou";
+// De onde saiu / para onde foi: cartão no crédito, carteira no resto
+export function nomeDaConta(l, nomes) {
   const achar = (lista, id) => lista.find((x) => x.id === id)?.nome ?? "—";
   if (l.forma_pagamento === "credito") return achar(nomes.cartoes, l.cartao_id);
   const origem = achar(nomes.carteiras, l.carteira_id);
@@ -77,24 +73,17 @@ export function categoriasDoMes(lista) {
 const semAcento = (t) =>
   (t ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
-// Conta do lançamento como texto único: "carteira:1", "cartao:2" ou, no
-// gasto pago com o dinheiro de alguém, "dinheiro:<quem pagou>"
-export function chaveConta(l, autores = null) {
-  if (pagoComDinheiroProprio(l))
-    return `dinheiro:${autores ? quemPagou(l, autores).chave : (l.pago_por ?? AUTOR_APAGADO)}`;
+// Conta do lançamento como texto único: "carteira:1" ou "cartao:2"
+export function chaveConta(l) {
   return l.forma_pagamento === "credito"
     ? `cartao:${l.cartao_id}`
     : `carteira:${l.carteira_id}`;
 }
 
 // Contas que aparecem no mês, para o filtro: [{ chave, nome }]
-export function contasDoMes(lista, contas, autores = null) {
+export function contasDoMes(lista, contas) {
   const mapa = new Map();
   for (const l of lista) {
-    if (pagoComDinheiroProprio(l)) {
-      mapa.set(chaveConta(l, autores), nomeDaConta(l, contas, autores));
-      continue;
-    }
     const [tipo, id] = chaveConta(l).split(":");
     const fonte = tipo === "cartao" ? contas.cartoes : contas.carteiras;
     const nome = fonte.find((c) => String(c.id) === id)?.nome ?? "—";
@@ -109,7 +98,7 @@ export function contasDoMes(lista, contas, autores = null) {
 export const formasDoMes = (lista) =>
   Object.keys(FORMAS).filter((f) => lista.some((l) => l.forma_pagamento === f));
 
-// ---------- Quem lançou (só no espaço Família) ----------
+// ---------- Nomes das pessoas da Família ----------
 
 // membros: [{ id, nome, eu }] (services/familia.js, buscarFamilia).
 // Devolve Map id -> { nome, eu }, com o nome curto: o primeiro nome, ou o
@@ -133,135 +122,22 @@ export function nomesDosMembros(membros) {
   );
 }
 
+// Quem saiu da Família (o saldo dessa pessoa fica numa linha só,
+// utils/divisao.js)
 export const AUTOR_SAIU = "saiu";
-export const AUTOR_APAGADO = "apagado";
-
-// Quem lançou: { chave, rotulo, frase, nome, eu }
-//   chave: o id da pessoa, ou AUTOR_SAIU / AUTOR_APAGADO (para o filtro)
-//   rotulo: para a coluna e o filtro ("Você", "Ana", "Saiu da Família")
-//   frase: para o meio de uma frase ("Lançado por você.")
-//   nome: para a planilha, que pode ir para a outra pessoa (sem "Você")
-// O autor fica vazio quando a conta dele é apagada. Quem saiu da Família
-// não está mais entre os membros, e o nome dele deixa de ser visível.
-export function autorDe(l, autores) {
-  if (!l.criado_por)
-    return {
-      chave: AUTOR_APAGADO,
-      rotulo: "Conta apagada",
-      frase: "alguém que apagou a conta",
-      nome: "Conta apagada",
-      eu: false,
-    };
-  const membro = autores.get(l.criado_por);
-  if (!membro)
-    return {
-      chave: AUTOR_SAIU,
-      rotulo: "Saiu da Família",
-      frase: "alguém que saiu da Família",
-      nome: "Saiu da Família",
-      eu: false,
-    };
-  return {
-    chave: l.criado_por,
-    rotulo: membro.eu ? "Você" : membro.nome,
-    frase: membro.eu ? "você" : membro.nome,
-    nome: membro.nome,
-    eu: membro.eu,
-  };
-}
-
-// Quem lançou algo no mês, para o filtro: [{ chave, rotulo }], com você
-// primeiro, os outros membros em ordem alfabética e, no fim, quem saiu e
-// as contas apagadas
-export function autoresDoMes(lista, autores) {
-  const mapa = new Map();
-  for (const l of lista) {
-    const a = autorDe(l, autores);
-    mapa.set(a.chave, a);
-  }
-  const peso = (a) =>
-    a.eu ? 0 : a.chave === AUTOR_SAIU ? 2 : a.chave === AUTOR_APAGADO ? 3 : 1;
-  return [...mapa.values()]
-    .sort(
-      (a, b) => peso(a) - peso(b) || a.rotulo.localeCompare(b.rotulo, "pt-BR"),
-    )
-    .map(({ chave, rotulo }) => ({ chave, rotulo }));
-}
-
-// ---------- Gasto da casa pago com o dinheiro de alguém ----------
-// (supabase/acerto-etapa-1.sql e MODELO-DO-ACERTO.md)
-
-// Na Família: gasto sem conta nem cartão, pago com o dinheiro de quem
-// lançou. pago_por fica vazio quando essa pessoa apaga a conta.
-export const pagoComDinheiroProprio = (l) =>
-  l.tipo === "saida" && !l.carteira_id && !l.cartao_id;
-
-// No espaço pessoal de quem pagou: a saída da conta ou do cartão dele.
-// Valor, data e descrição seguem o gasto da Família.
-export const ehReflexo = (l) => !!l.reflexo_de;
-
-// Quem pagou: { chave, rotulo, planilha, eu, membro }
-//   rotulo: para a coluna Conta ("Seu dinheiro", "Dinheiro de Ana")
-//   planilha: para o arquivo, que pode ir para a outra pessoa (sem "Seu")
-export function quemPagou(l, autores) {
-  if (!l.pago_por)
-    return {
-      chave: AUTOR_APAGADO,
-      rotulo: "Dinheiro de conta apagada",
-      planilha: "Dinheiro de conta apagada",
-      eu: false,
-      membro: false,
-    };
-  const membro = autores.get(l.pago_por);
-  if (!membro)
-    return {
-      chave: AUTOR_SAIU,
-      rotulo: "Dinheiro de quem saiu",
-      planilha: "Dinheiro de quem saiu",
-      eu: false,
-      membro: false,
-    };
-  return {
-    chave: l.pago_por,
-    rotulo: membro.eu ? "Seu dinheiro" : `Dinheiro de ${membro.nome}`,
-    planilha: `Dinheiro de ${membro.nome}`,
-    eu: membro.eu,
-    membro: true,
-  };
-}
-
-// Valor, data e exclusão do gasto pago com o dinheiro de alguém ficam com
-// quem pagou. Se essa pessoa saiu da Família ou apagou a conta, quem ficou
-// pode. (O banco tem as mesmas regras.)
-export function podeMudarValor(l, autores) {
-  if (!pagoComDinheiroProprio(l) || !autores) return true;
-  const q = quemPagou(l, autores);
-  return q.eu || !q.membro;
-}
 
 // filtros: { busca, tipo: "todos" | "entrada" | "saida",
-//            categoria: "" | id, conta: "" | chaveConta, forma: "" | forma,
-//            autor: "" | chave de autorDe }
-// autores (Map de nomesDosMembros, só na Família): libera o filtro por quem
-// lançou e a busca pelo nome de quem lançou
-export function filtrar(lista, filtros, nomes, autores = null) {
+//            categoria: "" | id, conta: "" | chaveConta, forma: "" | forma }
+export function filtrar(lista, filtros, nomes) {
   const termo = semAcento(filtros.busca.trim());
   return lista.filter((l) => {
     if (filtros.tipo !== "todos" && l.tipo !== filtros.tipo) return false;
     if (filtros.categoria && String(l.categoria_id) !== filtros.categoria)
       return false;
-    if (filtros.conta && chaveConta(l, autores) !== filtros.conta) return false;
+    if (filtros.conta && chaveConta(l) !== filtros.conta) return false;
     if (filtros.forma && l.forma_pagamento !== filtros.forma) return false;
-    const autor = autores ? autorDe(l, autores) : null;
-    if (filtros.autor && autor?.chave !== filtros.autor) return false;
     if (!termo) return true;
-    const texto = [
-      l.descricao,
-      l.categorias?.nome,
-      nomeDaConta(l, nomes, autores),
-      autor?.nome,
-      autor?.rotulo,
-    ]
+    const texto = [l.descricao, l.categorias?.nome, nomeDaConta(l, nomes)]
       .map(semAcento)
       .join(" ");
     return texto.includes(termo);
@@ -291,10 +167,8 @@ export const proximaOrdem = (ordem, campo) =>
 
 // ---------- Seleção em lote ----------
 
-// Só entrada e saída entram na seleção (as mesmas que se editam). O
-// reflexo de um gasto da casa fica de fora: muda pela Família.
-export const selecionaveis = (lista) =>
-  lista.filter((l) => ehEditavel(l) && !ehReflexo(l));
+// Só entrada e saída entram na seleção (as mesmas que se editam)
+export const selecionaveis = (lista) => lista.filter(ehEditavel);
 
 // Tipo comum dos selecionados ("entrada" | "saida"), ou null se misturar.
 // Recategorizar só faz sentido com um tipo só.
@@ -309,9 +183,7 @@ export function tipoDaSelecao(lista) {
 // ";" separa colunas, vírgula decimal, BOM para os acentos.
 // espacos ([{ id, nome }], opcional): acrescenta a coluna "Espaço", para a
 // planilha com os lançamentos de todos os espaços (utils/exportacao.js)
-// autores (Map de nomesDosMembros, opcional): acrescenta "Lançado por",
-// para a tabela da Família
-export function gerarCSV(lista, nomes, { espacos, autores } = {}) {
+export function gerarCSV(lista, nomes, { espacos } = {}) {
   const celula = (v) => {
     const t = String(v ?? "");
     return /[;"\r\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
@@ -329,7 +201,6 @@ export function gerarCSV(lista, nomes, { espacos, autores } = {}) {
     ...(espacos ? ["Espaço"] : []),
     "Data",
     "Descrição",
-    ...(autores ? ["Lançado por"] : []),
     "Tipo",
     "Categoria",
     "Conta",
@@ -341,14 +212,9 @@ export function gerarCSV(lista, nomes, { espacos, autores } = {}) {
     ...(espacos ? [texto(espaco(l.espaco_id))] : []),
     l.data.split("-").reverse().join("/"),
     texto(l.descricao),
-    ...(autores ? [texto(autorDe(l, autores).nome)] : []),
     texto(TIPOS[l.tipo] ?? l.tipo),
     texto(l.categorias?.nome ?? ""),
-    texto(
-      pagoComDinheiroProprio(l) && autores
-        ? quemPagou(l, autores).planilha
-        : nomeDaConta(l, nomes),
-    ),
+    texto(nomeDaConta(l, nomes)),
     texto(FORMAS[l.forma_pagamento] ?? l.forma_pagamento),
     texto(textoParcela(l)),
     (sinal(l) * Number(l.valor)).toFixed(2).replace(".", ","),
@@ -385,11 +251,7 @@ export const formasDoTipo = (tipo) =>
 const paraNumero = (v) => lerValor(v) || 0;
 
 // Lançamento do banco -> rascunho da linha (ids como texto por causa dos <select>)
-//   dinheiroProprio: gasto da casa pago com o dinheiro de alguém (Família)
-//   reflexo: a saída desse gasto no espaço pessoal de quem pagou
 export const paraRascunho = (l) => ({
-  dinheiroProprio: pagoComDinheiroProprio(l),
-  reflexo: ehReflexo(l),
   tipo: l.tipo,
   data: l.data,
   descricao: l.descricao ?? "",
@@ -403,8 +265,6 @@ export const paraRascunho = (l) => ({
 // Ao trocar o tipo ou a forma, ajusta o que deixa de fazer sentido
 export function ajustarRascunho(r, campos, contas) {
   const n = { ...r, ...campos };
-  // Sem conta da Família: a conta é de quem pagou, no espaço dele
-  if (r.dinheiroProprio) return n;
   if (campos.tipo && campos.tipo !== r.tipo) n.categoria_id = "";
   if (n.tipo !== "saida" && n.forma_pagamento === "credito")
     n.forma_pagamento = "debito";
@@ -419,10 +279,8 @@ export function ajustarRascunho(r, campos, contas) {
 export function validarRascunho(r) {
   if (!r.data) return "Informe a data.";
   if (!r.descricao.trim()) return "Informe a descrição.";
-  // O reflexo não tem categoria: a categoria fica no gasto da Família
-  if (!r.reflexo && !r.categoria_id) return "Escolha uma categoria.";
+  if (!r.categoria_id) return "Escolha uma categoria.";
   if (paraNumero(r.valor) <= 0) return "Informe um valor maior que zero.";
-  if (r.dinheiroProprio) return "";
   if (r.forma_pagamento === "credito" && !r.cartao_id)
     return "Escolha um cartão.";
   if (r.forma_pagamento !== "credito" && !r.carteira_id)
@@ -430,24 +288,9 @@ export function validarRascunho(r) {
   return "";
 }
 
-// Rascunho -> campos do update (crédito usa cartão; o resto usa carteira).
-// Gasto da casa pago com o dinheiro de alguém: a conta, a forma e o tipo
-// não mudam pela Família. Reflexo: só a conta, o cartão e a forma mudam.
+// Rascunho -> campos do update (crédito usa cartão; o resto usa carteira)
 export function paraBanco(r) {
   const credito = r.forma_pagamento === "credito";
-  if (r.dinheiroProprio)
-    return {
-      data: r.data,
-      descricao: r.descricao.trim(),
-      valor: paraNumero(r.valor),
-      categoria_id: Number(r.categoria_id),
-    };
-  if (r.reflexo)
-    return {
-      forma_pagamento: r.forma_pagamento,
-      carteira_id: credito ? null : Number(r.carteira_id),
-      cartao_id: credito ? Number(r.cartao_id) : null,
-    };
   return {
     data: r.data,
     descricao: r.descricao.trim(),

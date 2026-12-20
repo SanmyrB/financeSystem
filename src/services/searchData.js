@@ -1,7 +1,7 @@
 import { supabase } from "../services/connectionLogin";
 import { saldosDasCarteiras } from "../utils/carteira";
 import { hojeISO, parcelasDaCompra } from "../utils/cartao";
-import { espacoAtivo, espacoIndividual } from "./espacoAtivo";
+import { espacoAtivo } from "./espacoAtivo";
 import { lerEmPaginas } from "../utils/paginacao";
 import { comCache, gravacao } from "./cache";
 import { diasDosCartoes, lerPeloMesQueConta } from "./mesQueConta";
@@ -46,7 +46,7 @@ export const buscarLancamentosDoMes = comCache(
       supabase
         .from(realeases)
         .select(
-          "id, data, descricao, tipo, valor, forma_pagamento, categoria_id, carteira_id, cartao_id, parcela, reflexo_de, categorias(nome, grupo)",
+          "id, data, descricao, tipo, valor, forma_pagamento, categoria_id, carteira_id, cartao_id, parcela, categorias(nome, grupo)",
           opcoes,
         )
         .eq("espaco_id", espaco)
@@ -66,65 +66,6 @@ export const criarLancamento = gravacao(
       .single();
     if (error) throw error;
     return data;
-  },
-);
-
-// Gasto da casa pago com o dinheiro de quem lança (supabase/acerto-etapa-1.sql):
-// o banco grava o gasto na Família (sem conta, com "pago_por") e, no espaço
-// pessoal de quem pagou, a saída da conta ou do cartão escolhido, os dois
-// juntos. Só à vista. Devolve o id do gasto da Família.
-export const lancarGastoDaCasa = gravacao(
-  ["lancamentos"],
-  async ({
-    data,
-    descricao,
-    categoria_id,
-    valor,
-    forma_pagamento,
-    carteira_id = null,
-    cartao_id = null,
-  }) => {
-    const familia = await espacoAtivo();
-    const { data: id, error } = await supabase.rpc("lancar_gasto_da_casa", {
-      p_familia: familia,
-      p_data: data,
-      p_descricao: descricao,
-      p_categoria_id: categoria_id,
-      p_valor: valor,
-      p_forma: forma_pagamento,
-      p_carteira_id: carteira_id,
-      p_cartao_id: cartao_id,
-    });
-    if (error) throw error;
-    return id;
-  },
-);
-
-// Contas e cartões ativos do espaço pessoal, para lançar na Família um gasto
-// pago com o próprio dinheiro: { carteiras: [{ id, nome }], cartoes: [...] }.
-// Lê sempre o espaço pessoal de quem está usando (nunca o de outra pessoa).
-export const buscarContasPessoais = comCache(
-  "contasPessoais",
-  ["carteiras", "cartoes"],
-  async () => {
-    const eu = await espacoIndividual();
-    const [carteiras, cartoes] = await Promise.all([
-      supabase
-        .from("carteiras")
-        .select("id, nome")
-        .eq("espaco_id", eu)
-        .eq("ativa", true)
-        .order("nome"),
-      supabase
-        .from("cartoes")
-        .select("id, nome")
-        .eq("espaco_id", eu)
-        .eq("ativo", true)
-        .order("nome"),
-    ]);
-    if (carteiras.error) throw carteiras.error;
-    if (cartoes.error) throw cartoes.error;
-    return { carteiras: carteiras.data, cartoes: cartoes.data };
   },
 );
 
@@ -344,7 +285,7 @@ export const buscarTransacoes = comCache(
       supabase
         .from(realeases)
         .select(
-          "id, data, descricao, tipo, valor, forma_pagamento, categoria_id, carteira_id, carteira_destino_id, cartao_id, compra_parcelada_id, parcela, criado_por, privado, pago_por, reflexo_de, categorias(nome, grupo), compras_parceladas(total_parcelas)",
+          "id, data, descricao, tipo, valor, forma_pagamento, categoria_id, carteira_id, carteira_destino_id, cartao_id, compra_parcelada_id, parcela, criado_por, privado, categorias(nome, grupo), compras_parceladas(total_parcelas)",
           opcoes,
         )
         .eq("espaco_id", espaco)

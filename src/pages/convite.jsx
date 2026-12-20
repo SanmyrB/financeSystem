@@ -132,12 +132,12 @@ function ConviteAceitar({ codigo }) {
           </p>
           <ul className="mt-4 list-disc space-y-1 pl-5 text-sm text-muda">
             <li>
-              As suas finanças pessoais continuam só suas. A Família é um
-              espaço a mais, que vocês dividem.
+              Você continua lançando no seu espaço pessoal. Só aparecem na
+              Família os gastos das categorias que você escolher dividir.
             </li>
             <li>
-              Na Família, todos veem os lançamentos, menos os de categorias
-              privadas.
+              Na Família, os outros veem a categoria, o valor e a data desses
+              gastos. A descrição continua só sua.
             </li>
             <li>Dá para sair quando quiser, em Configurações.</li>
           </ul>

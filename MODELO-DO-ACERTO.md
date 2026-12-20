@@ -131,22 +131,27 @@ Só acrescenta. O app de hoje continua funcionando igual, e nenhum dado muda. Po
   - se ela voltar, os gastos dela até a saída não aparecem de novo, porque já estão no registro fixo.
 - **Aviso no sino:** quando alguém liga, desliga ou muda com quem divide uma categoria, cada pessoa afetada recebe "começou" ou "parou". O banco não avisa nada quando a mudança vem de uma saída da Família.
 
-### Parte 2: `supabase/familia-janela-migracao.sql` (ainda não escrita)
+### Parte 2: `supabase/familia-janela-migracao.sql` (escrita e testada em 20/12)
 
-Roda junto com a publicação das telas novas, porque muda o que o app de hoje usa.
+Roda junto com a publicação das telas novas, logo depois delas, porque muda o que o app antigo usa. Testada numa cópia do banco (PGlite) em 61 casos, rodando duas vezes seguidas, com 7 controles negativos.
 
-- **Bloquear lançamentos novos na Família**, inclusive contas, cartões e compras parceladas.
+- **Bloqueia lançamentos novos na Família:** lançamentos, contas, cartões, compras parceladas, aplicações e categorias de entrada. Quem tentar recebe uma mensagem dizendo para lançar no espaço pessoal.
 - **Migração:**
-  - os gastos pagos com dinheiro próprio já têm a cópia no espaço pessoal, sem categoria. A cópia recebe uma categoria pessoal com o mesmo nome da categoria que tinha na Família (criada se não existir), essa categoria passa a ser dividida, e o lançamento da Família é apagado;
-  - os gastos que só existem na Família são apagados direto, sem planilha (decisão de 19/12);
-  - o backup semanal guarda o estado anterior.
+  - cada gasto pago com dinheiro próprio já tem a cópia no espaço pessoal, sem categoria. Se quem pagou ainda está na Família, a cópia recebe uma categoria pessoal com o mesmo nome da categoria que tinha na Família. O nome é comparado sem acento, sem diferença de maiúsculas e sem espaços a mais;
+  - se a pessoa não tem uma categoria de saída com esse nome, o banco cria uma. Se o nome já é de uma categoria privada ou de entrada, a nova se chama "Nome (Família)";
+  - essa categoria passa a ser dividida com as outras pessoas que estão na Família hoje, se ainda não for. Se quem pagou já saiu, a cópia fica como está. Uma divisão que a pessoa já fez não é mexida. A cópia que está na Lixeira ganha a categoria, mas não liga a divisão;
+  - todos os lançamentos da Família são apagados, com as contas, os cartões, as compras parceladas, as faturas pagas, as aplicações e as categorias de entrada da Família;
+  - os avisos de exclusão e de edição dentro da Família são apagados;
+  - o backup semanal guarda o estado anterior. Rodar o backup na hora, antes da migração.
 - **Saem:**
-  - `lancar_gasto_da_casa`, as colunas `pago_por` e `reflexo_de` e as travas de membro;
-  - as contas e os cartões da Família e a categoria "Contribuições";
-  - a lixeira e os avisos de edição dentro da Família.
+  - `lancar_gasto_da_casa`, os gatilhos do gasto da casa e do aviso de edição, as colunas `pago_por` e `reflexo_de` e as regras delas;
+  - a categoria "Contribuições" e a carteira em Famílias novas (`criar_familia` passa a criar só as categorias de saída);
+  - na Lixeira, as partes do gasto da casa.
+- **Volta:** a regra de antes, de que todo lançamento tem uma conta, ou um cartão no crédito.
 - **Continuam:**
-  - `metas` e as categorias da Família, estas só como linhas do orçamento (nome e `valor_orcado`);
+  - `metas` e as categorias de saída da Família, estas só como linhas do orçamento (nome e `valor_orcado`);
   - `divisoes`, `divisao_aceites` e `acertos`.
+- **Pode rodar de novo:** a segunda vez não muda nada. Se der qualquer erro, nada muda.
 
 ## Decisões (19/12/2026)
 
@@ -171,7 +176,7 @@ Detalhes decididos por mim ao escrever, que podem mudar:
 
 ## Ordem sugerida
 
-1. Banco, parte 1 (`familia-janela.sql`): escrita e testada no PGlite em 19/12 (93 casos, 9 controles negativos). Falta rodar no projeto de testes e no real.
+1. Banco, parte 1 (`familia-janela.sql`): escrita e testada no PGlite em 19/12 (93 casos, 9 controles negativos). Rodada no projeto de testes e no real em 19/12.
 2. Telas, em partes que dá para testar separadas:
    - Configurações › Família, com a escolha das categorias e a recomendação de nomes;
    - Início e Transações como janela, mais a marca no espaço pessoal;
@@ -179,7 +184,7 @@ Detalhes decididos por mim ao escrever, que podem mudar:
    - Orçamento;
    - Metas.
 3. Sino só no pessoal, com os avisos novos.
-4. Banco, parte 2 (migração e limpeza das peças do modelo 1), junto com a publicação.
+4. Banco, parte 2 (migração e limpeza das peças do modelo 1): escrita e testada em 20/12. Roda no projeto de testes antes, e no real só na publicação, logo depois das telas novas.
 
 **Publicação:** a parte da Família espera o modelo 2. O resto (lixeira, sino, faturas por mês, segurança e testes automáticos) pode ir para a `main` junto com o item 1 (e-mails).
 

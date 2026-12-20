@@ -12,12 +12,7 @@
 //            proposto_por, criado_em, combinada_em, aceites: [id, ...] }
 // membros: [{ id, nome, eu }] (services/familia.js, buscarFamilia)
 // ---------------------------------------------------------------------
-import {
-  AUTOR_SAIU,
-  nomesDosMembros,
-  pagoComDinheiroProprio,
-  quemPagou,
-} from "./transacoes";
+import { AUTOR_SAIU, nomesDosMembros } from "./transacoes";
 
 const p2 = (n) => String(n).padStart(2, "0");
 
@@ -131,58 +126,6 @@ export function textoDasPartes(partes, membros) {
   const fora = Object.keys(partes).filter((id) => !membros.some((m) => m.id === id));
   for (const id of fora) itens.push(`quem saiu ${partes[id]}%`);
   return itens.join(", ");
-}
-
-// ---------- Quem pagou quanto ----------
-
-// Gasto da casa: saída que não é investimento nem de categoria privada.
-// Os privados não entram na divisão: se entrassem, o total revelaria o
-// valor deles (MODELO-DO-ACERTO.md).
-export const ehGastoDaCasa = (l) =>
-  l.tipo === "saida" &&
-  !l.privado &&
-  (l.categorias?.grupo ?? "discricionario") !== "investimento";
-
-export const CONTAS_DA_FAMILIA = "familia";
-
-// Quanto cada um pagou dos gastos da casa na lista (o que conta no mês):
-// { total, linhas: [{ chave, rotulo, valor, eu }] }, do maior para o menor.
-// Gasto com conta ou cartão da Família entra em "Contas da Família".
-// autores: Map de nomesDosMembros.
-export function quemPagouQuanto(lista, autores) {
-  const linhas = new Map();
-  let total = 0;
-  for (const l of lista) {
-    if (!ehGastoDaCasa(l)) continue;
-    const valor = Number(l.valor);
-    total += valor;
-    let chave, rotulo, eu = false;
-    if (!pagoComDinheiroProprio(l)) {
-      chave = CONTAS_DA_FAMILIA;
-      rotulo = "Contas da Família";
-    } else {
-      const q = quemPagou(l, autores);
-      chave = q.chave;
-      eu = q.eu;
-      rotulo = q.eu
-        ? "Você"
-        : q.membro
-          ? autores.get(l.pago_por).nome
-          : q.chave === AUTOR_SAIU
-            ? "Quem saiu da Família"
-            : "Conta apagada";
-    }
-    const atual = linhas.get(chave) ?? { chave, rotulo, valor: 0, eu };
-    atual.valor += valor;
-    linhas.set(chave, atual);
-  }
-  const arredondar = (v) => Math.round(v * 100) / 100;
-  return {
-    total: arredondar(total),
-    linhas: [...linhas.values()]
-      .map((x) => ({ ...x, valor: arredondar(x.valor) }))
-      .sort((a, b) => b.valor - a.valor || a.rotulo.localeCompare(b.rotulo, "pt-BR")),
-  };
 }
 
 // ---------- Saldo da casa e acerto (modelo 2, supabase/familia-janela.sql) ----------

@@ -48,15 +48,16 @@ export default function Privacidade() {
           </li>
           <li>
             <strong>Família:</strong> de quais espaços você participa, o seu
-            papel (dono ou membro) e os convites que você cria.
+            papel (dono ou membro), os convites que você cria e quais
+            categorias do seu espaço pessoal você divide, e com quem.
           </li>
           <li>
-            <strong>Avisos:</strong> quando outra pessoa da Família exclui ou
-            edita um lançamento seu, guardamos quem fez, quando e o que mudou,
-            para avisar você no sino do app. Quando alguém propõe uma divisão
-            dos gastos da casa, o aviso guarda quem propôs, a sua parte e o mês
-            em que ela começa. As mensagens que o A Par envia
-            ficam no mesmo lugar, com a data em que você as leu.
+            <strong>Avisos:</strong> quando alguém da Família passa a dividir
+            (ou para de dividir) uma categoria com você, o aviso guarda quem foi
+            e o nome da categoria, para avisar você no sino do app. Quando
+            alguém propõe uma divisão dos gastos da casa, o aviso guarda quem
+            propôs, a sua parte e o mês em que ela começa. As mensagens que o A
+            Par envia ficam no mesmo lugar, com a data em que você as leu.
           </li>
           <li>
             <strong>Preferências:</strong> tema, tutoriais já vistos e a data
@@ -125,9 +126,11 @@ export default function Privacidade() {
           </li>
           <li>
             <strong>Pessoas da sua Família no A Par:</strong> quem participa
-            do espaço Família vê os dados desse espaço (lançamentos, contas,
-            orçamento e metas), menos os lançamentos de categorias privadas,
-            que só quem registrou vê. O seu espaço pessoal só você vê.
+            da Família vê o orçamento e as metas da casa. Dos gastos das
+            categorias que você divide, as pessoas que você escolheu veem a
+            categoria, o valor, a data e o nome do cartão, sem a descrição.
+            Dos aportes nas metas da casa, veem quem aportou, a data e o valor.
+            O resto do seu espaço pessoal só você vê.
           </li>
           <li>
             <strong>Autoridades:</strong> quando a lei ou uma ordem judicial
@@ -150,15 +153,15 @@ export default function Privacidade() {
         <p>
           Enquanto a sua conta existir. Quando você apaga a conta (em Meu
           perfil), os dados saem do banco na hora: o espaço pessoal e tudo
-          dele, e os seus lançamentos privados na Família. Os outros
-          lançamentos que você fez na Família continuam com ela, sem o seu
-          nome, porque fazem parte das contas de quem continua.
+          dele. Na Família fica só um resumo, por mês, dos seus gastos
+          divididos (o total e a quantidade, sem categoria nem descrição),
+          porque ele faz parte do saldo de quem continua. O mesmo resumo fica
+          quando você sai da Família.
         </p>
         <p>
           Um lançamento que você exclui fica 30 dias na Lixeira, onde pode ser
-          restaurado, e depois é apagado de vez. Na Família, as outras pessoas
-          também veem a Lixeira, menos os seus lançamentos privados. Apagar a
-          conta não passa pela Lixeira. Os avisos do sino ficam 30 dias e
+          restaurado, e depois é apagado de vez. Só você vê a sua Lixeira.
+          Apagar a conta não passa pela Lixeira. Os avisos do sino ficam 30 dias e
           depois são apagados.
         </p>
         <p>

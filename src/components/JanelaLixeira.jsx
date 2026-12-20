@@ -11,7 +11,6 @@ import {
   textoDosDias,
 } from "../utils/lixeira";
 import { dataBR } from "../utils/investimentos";
-import { autorDe } from "../utils/transacoes";
 import { mensagemDoErro } from "../utils/erros";
 import { avisar } from "../utils/avisos";
 
@@ -19,15 +18,11 @@ const diaDaExclusao = (iso) =>
   new Date(iso).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
 
 // Uma linha da lixeira: o que era, quando saiu, quanto tempo ainda fica
-function Item({ item, autores, brl, restaurando, onRestaurar }) {
+function Item({ item, brl, restaurando, onRestaurar }) {
   const parcelas = textoDasParcelas(item);
   const detalhes = [item.rotuloDoTipo, item.categoria, item.conta, parcelas]
     .filter(Boolean)
     .join(", ");
-  // Na Família, diz quem excluiu
-  const quem = autores
-    ? ` por ${autorDe({ criado_por: item.excluidoPor }, autores).frase}`
-    : "";
   return (
     <li className="flex items-start gap-4 py-3">
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -42,8 +37,8 @@ function Item({ item, autores, brl, restaurando, onRestaurar }) {
           </p>
         )}
         <p className="text-xs text-muda">
-          Excluído em {diaDaExclusao(item.excluidoEm)}
-          {quem}. {textoDosDias(diasRestantes(item.excluidoEm))}.
+          Excluído em {diaDaExclusao(item.excluidoEm)}.{" "}
+          {textoDosDias(diasRestantes(item.excluidoEm))}.
         </p>
       </div>
       <div className="flex shrink-0 flex-col items-end gap-2">
@@ -67,7 +62,7 @@ function Item({ item, autores, brl, restaurando, onRestaurar }) {
 
 // Conteúdo da janela: só existe enquanto ela está aberta, então cada
 // abertura lê de novo e começa sem erro
-function Conteudo({ autores, onRestaurado }) {
+function Conteudo({ onRestaurado }) {
   const { brl } = useMoeda();
   const [lista, setLista] = useState(() => buscarLixeira.agora());
   const [erro, setErro] = useState("");
@@ -127,7 +122,6 @@ function Conteudo({ autores, onRestaurado }) {
             <Item
               key={item.chave}
               item={item}
-              autores={autores}
               brl={brl}
               restaurando={restaurando}
               onRestaurar={restaurar}
@@ -137,21 +131,19 @@ function Conteudo({ autores, onRestaurado }) {
       )}
 
       <p className="text-sm text-muda">
-        Depois de {DIAS_NA_LIXEIRA} dias o lançamento é apagado de vez.
-        {autores
-          ? " Todos da Família veem esta lixeira, menos os lançamentos privados de outras pessoas. O gasto da casa só quem pagou restaura."
-          : ""}
+        Depois de {DIAS_NA_LIXEIRA} dias o lançamento é apagado de vez. Só
+        você vê a sua Lixeira.
       </p>
     </div>
   );
 }
 
-// Lixeira do espaço em uso (aberta em Transações). autores: os nomes da
-// Família (null fora dela). onRestaurado: recarregar a página atrás.
-export default function JanelaLixeira({ aberto, onFechar, autores, onRestaurado }) {
+// Lixeira do espaço pessoal (aberta em Transações). onRestaurado:
+// recarregar a página atrás.
+export default function JanelaLixeira({ aberto, onFechar, onRestaurado }) {
   return (
     <Janela aberto={aberto} titulo="Lixeira" onFechar={onFechar} largura="max-w-2xl">
-      <Conteudo autores={autores} onRestaurado={onRestaurado} />
+      <Conteudo onRestaurado={onRestaurado} />
     </Janela>
   );
 }
