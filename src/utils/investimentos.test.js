@@ -3,6 +3,8 @@ import {
   gastoMedioMensal,
   linhasInvestimentoOrcamento,
   montarMetas,
+  montarMetasDaCasa,
+  quantoDaMetaNaAplicacao,
   posicao,
   rendimentoNoPeriodo,
 } from "./investimentos";
@@ -192,5 +194,86 @@ describe("linhasInvestimentoOrcamento", () => {
       ["✈️ Viagem", 1483.33, 300],
       ["Aportes sem meta", null, 250],
     ]);
+  });
+});
+
+describe("montarMetasDaCasa", () => {
+  const meta = (id, nome, extra = {}) => ({
+    id, nome, icone: null, tipo: "valor", valor_alvo: 1200, meses_reserva: null, prazo: null, ativa: true, ...extra,
+  });
+  const ap = (id, dono, meta_id, valor, data, tipo = "aporte") => ({ id, dono, meta_id, tipo, valor, data });
+
+  it("soma os aportes de cada pessoa, desconta os resgates e calcula o quanto por mês", () => {
+    const [m] = montarMetasDaCasa(
+      [meta(1, "Viagem", { prazo: "2027-05-01" })],
+      [ap(1, "eu", 1, "300", "2026-11-05"), ap(2, "ana", 1, 200, "2026-12-01"), ap(3, "eu", 1, 50, "2026-12-10", "resgate"), ap(4, "eu", 9, 999, "2026-12-01")],
+      "2026-12-19",
+    );
+    expect(m.valor).toBe(450);
+    expect(m.falta).toBe(750);
+    expect(m.mesesRestantes).toBe(6); // dezembro a maio
+    expect(m.sugerido).toBe(125);
+    expect(m.porPessoa).toEqual([{ dono: "eu", valor: 250 }, { dono: "ana", valor: 200 }]);
+    expect(m.movimentos.map((x) => x.id)).toEqual([3, 2, 1]);
+  });
+
+  it("só as ativas, por nome; sem aporte, zero", () => {
+    const metas = montarMetasDaCasa(
+      [meta(2, "Sofá"), meta(1, "Carro"), meta(3, "Antiga", { ativa: false })],
+      [],
+      "2026-12-19",
+    );
+    expect(metas.map((m) => [m.nome, m.valor, m.pct, m.concluida])).toEqual([
+      ["Carro", 0, 0, false],
+      ["Sofá", 0, 0, false],
+    ]);
+  });
+});
+
+describe("linhasInvestimentoOrcamento com metas da Família", () => {
+  it("os aportes para a casa ficam numa linha própria, fora de \"Aportes sem meta\"", () => {
+    const linhas = linhasInvestimentoOrcamento(
+      [],
+      [
+        { tipo: "aporte", valor: 100, meta_id: null, meta_familia_id: 7 },
+        { tipo: "aporte", valor: 40, meta_id: null, meta_familia_id: null },
+        { tipo: "resgate", valor: 30, meta_id: null, meta_familia_id: 7 },
+      ],
+    );
+    expect(linhas.map((l) => [l.nome, l.realizado])).toEqual([
+      ["Aportes sem meta", 40],
+      ["Metas da Família", 100],
+    ]);
+  });
+});
+
+describe("quantoDaMetaNaAplicacao", () => {
+  const mov = (id, tipo, valor, meta_familia_id) => ({ id, origem: "movimento", tipo, valor, meta_familia_id });
+  const apl = {
+    id: 5,
+    historico: [
+      mov(1, "aporte", "300", 70),
+      mov(2, "aporte", 200, null),
+      mov(3, "resgate", 50, 70),
+      mov(4, "aporte", 80, 71),
+      { id: 9, origem: "atualizacao", tipo: "atualizar", saldo: 9999 },
+    ],
+  };
+
+  it("meta da Família: só os seus aportes menos os seus resgates nesta aplicação", () => {
+    expect(quantoDaMetaNaAplicacao(apl, "f:70")).toBe(250);
+    expect(quantoDaMetaNaAplicacao(apl, "f:71")).toBe(80);
+    expect(quantoDaMetaNaAplicacao(apl, "f:72")).toBe(0);
+  });
+
+  it("meta pessoal: o valor de hoje da meta nesta aplicação", () => {
+    const metas = [{ id: 3, ondeEsta: [{ id: 5, valor: 512.345 }, { id: 6, valor: 10 }] }, { id: 4, ondeEsta: [] }];
+    expect(quantoDaMetaNaAplicacao(apl, "3", metas)).toBe(512.35);
+    expect(quantoDaMetaNaAplicacao(apl, "4", metas)).toBe(0);
+  });
+
+  it("nunca negativo (dados antigos com resgate a mais)", () => {
+    const a = { id: 5, historico: [mov(1, "aporte", 100, 70), mov(2, "resgate", 300, 70)] };
+    expect(quantoDaMetaNaAplicacao(a, "f:70")).toBe(0);
   });
 });

@@ -2,6 +2,13 @@ import { supabase } from "./connectionLogin";
 import { espacoAtivo, espacoIndividual, escolherEspaco } from "./espacoAtivo";
 import { comCache, gravacao, TUDO } from "./cache";
 import { mensagemDoErro } from "../utils/erros";
+import { lerEmPaginas } from "../utils/paginacao";
+import { inicioDaLeitura } from "../utils/competencia";
+import {
+  categoriasPorNome,
+  gastoDaJanela,
+  separarJanelaPorMes,
+} from "../utils/compartilhamentos";
 
 // ---------------------------------------------------------------------
 // Espaço "Família": criar, convidar por link, aceitar e sair.
@@ -205,36 +212,12 @@ export const apagarProposta = gravacao([...DIVISAO, "avisos"], async (id) => {
   if (error) throw error;
 });
 
-// ---------- Saldo da casa e acertos (supabase/acerto-etapa-2.sql) ----------
-// O saldo é acumulado (MODELO-DO-ACERTO.md): lê os gastos da casa pagos com
-// o dinheiro de alguém de todos os meses. As contas ficam em utils/divisao.js.
+// ---------- Saldo da casa e acertos ----------
+// O saldo é acumulado (MODELO-DO-ACERTO.md): lê os gastos divididos de
+// todos os meses (a janela, mais abaixo), o registro fixo de quem saiu e os
+// acertos. As contas ficam em utils/divisao.js (saldoPorPar).
 
 const ACERTOS = ["acertos"];
-
-// Saídas da Família sem conta nem cartão (pagas com o dinheiro de alguém),
-// de todos os meses. O Supabase devolve no máximo 1000 linhas por vez (ou
-// menos, conforme o projeto): lê em páginas até vir uma vazia.
-export const buscarGastosDaCasa = comCache(
-  "gastosDaCasa",
-  ["lancamentos", "categorias"],
-  async (_espaco, familiaId) => {
-    const linhas = [];
-    for (;;) {
-      const { data, error } = await supabase
-        .from("lancamentos")
-        .select("id, data, valor, tipo, privado, carteira_id, cartao_id, pago_por, categorias(grupo)")
-        .eq("espaco_id", familiaId)
-        .eq("tipo", "saida")
-        .is("carteira_id", null)
-        .is("cartao_id", null)
-        .order("id")
-        .range(linhas.length, linhas.length + 999);
-      if (error) throw error;
-      if (!data?.length) return linhas;
-      linhas.push(...data);
-    }
-  },
-);
 
 // Acertos da Família, do mais novo para o mais antigo, ou null se o SQL
 // ainda não foi rodado: [{ id, de, para, valor, data, registrado_por, criado_em }]
@@ -275,6 +258,265 @@ export const apagarAcerto = gravacao(ACERTOS, async (id) => {
   if (error) throw error;
   if (!data?.length)
     throw { code: "P0001", message: "Só quem pagou ou quem recebeu apaga o acerto." };
+});
+
+// ---------- O que cada um divide com a Família (supabase/familia-janela.sql) ----------
+// Modelo 2 (MODELO-DO-ACERTO.md): cada pessoa escolhe quais categorias do
+// espaço pessoal são da casa, e com quem. O banco confere as regras (só as
+// próprias categorias de saída, não privadas, com quem é da Família) e só
+// mostra a cada pessoa os compartilhamentos dela. Contas em
+// utils/compartilhamentos.js.
+
+const COMPARTILHAMENTOS = ["compartilhamentos"];
+
+// Os compartilhamentos de quem está usando o app nesta Família, ou null se o
+// SQL ainda não foi rodado: [{ id, categoria_id, com_quem, ate, criado_em }]
+export const buscarCompartilhamentos = comCache(
+  "compartilhamentos",
+  COMPARTILHAMENTOS,
+  async (_espaco, familiaId) => {
+    const { data, error } = await supabase
+      .from("compartilhamentos")
+      .select("id, categoria_id, com_quem, ate, criado_em")
+      .eq("familia_id", familiaId)
+      .order("id");
+    if (error) {
+      if (semTabela(error)) return null;
+      throw error;
+    }
+    return data;
+  },
+);
+
+// As categorias do espaço pessoal, qualquer que seja o espaço em uso
+// (Configurações abre nos dois)
+export const buscarCategoriasPessoais = comCache(
+  "categoriasPessoais",
+  ["categorias"],
+  async () => {
+    const { data, error } = await supabase
+      .from("categorias")
+      .select("id, nome, tipo, grupo, ativa, privada")
+      .eq("espaco_id", await espacoIndividual())
+      .order("nome");
+    if (error) throw error;
+    return data;
+  },
+);
+
+// Os nomes das categorias da Família (a sugestão de nomes iguais)
+export const buscarCategoriasDaFamilia = comCache(
+  "categoriasDaFamilia",
+  ["categorias"],
+  async (_espaco, familiaId) => {
+    const { data, error } = await supabase
+      .from("categorias")
+      .select("id, nome, tipo, grupo, ativa")
+      .eq("espaco_id", familiaId)
+      .order("nome");
+    if (error) throw error;
+    return data;
+  },
+);
+
+// Liga uma categoria pessoal: a Família passa a ver os gastos dela,
+// inclusive os antigos. comQuem: ids das pessoas da Família.
+export const dividirCategoria = gravacao(
+  COMPARTILHAMENTOS,
+  async (familiaId, categoriaId, comQuem) => {
+    const { error } = await supabase
+      .from("compartilhamentos")
+      .insert({ familia_id: familiaId, categoria_id: categoriaId, com_quem: comQuem });
+    if (error) throw error;
+  },
+);
+
+// Para de dividir: os gastos até o mês anterior continuam na Família. O
+// banco grava sempre o mês anterior ao de hoje, qualquer que seja a data
+// enviada.
+export const pararDeDividir = gravacao(COMPARTILHAMENTOS, async (id) => {
+  const hoje = new Date();
+  const mes = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, "0")}-01`;
+  const { error } = await supabase
+    .from("compartilhamentos")
+    .update({ ate: mes })
+    .eq("id", id);
+  if (error) throw error;
+});
+
+// Volta a dividir: a Família vê de novo todos os gastos da categoria
+export const voltarADividir = gravacao(COMPARTILHAMENTOS, async (id) => {
+  const { error } = await supabase
+    .from("compartilhamentos")
+    .update({ ate: null })
+    .eq("id", id);
+  if (error) throw error;
+});
+
+export const mudarComQuem = gravacao(COMPARTILHAMENTOS, async (id, comQuem) => {
+  const { error } = await supabase
+    .from("compartilhamentos")
+    .update({ com_quem: comQuem })
+    .eq("id", id);
+  if (error) throw error;
+});
+
+// Desfaz por completo (ligada neste mês): a Família deixa de ver até os
+// gastos antigos da categoria
+export const desfazerDivisao = gravacao(COMPARTILHAMENTOS, async (id) => {
+  const { error } = await supabase.from("compartilhamentos").delete().eq("id", id);
+  if (error) throw error;
+});
+
+// Cria uma categoria de saída no espaço pessoal (com o nome de uma
+// categoria da Família) e devolve { id, nome }
+export const criarCategoriaPessoal = gravacao(["categorias"], async ({ nome, grupo }) => {
+  const { data, error } = await supabase
+    .from("categorias")
+    .insert({ espaco_id: await espacoIndividual(), nome, tipo: "saida", grupo })
+    .select("id, nome")
+    .single();
+  if (error) throw error;
+  return data;
+});
+
+// ---------- A janela da Família (modelo 2) ----------
+// O Início e as Transações da Família mostram os gastos que cada pessoa
+// divide, lidos pela função familia_gastos (supabase/familia-janela.sql): o
+// banco só devolve os gastos em que quem chama participa, sem a descrição.
+// Use só com a Família como espaço em uso (o primeiro argumento das
+// leituras, services/cache.js). Os gastos das outras pessoas mudam sem
+// gravação deste navegador: o cache atualiza quando fica velho.
+
+const JANELA = [
+  "lancamentos",
+  "categorias",
+  "cartoes",
+  "compras_parceladas",
+  "compartilhamentos",
+];
+
+// Gastos com data da compra em [inicio, fim), ou de todos os meses sem as
+// datas, no formato de lançamento (utils/compartilhamentos.js,
+// gastoDaJanela), lidos em páginas
+async function lerJanela(familia, inicio = null, fim = null) {
+  const [linhas, categorias] = await Promise.all([
+    lerEmPaginas((opcoes) => {
+      let q = supabase.rpc("familia_gastos", { p_familia: familia }, opcoes);
+      if (inicio) q = q.gte("data", inicio);
+      if (fim) q = q.lt("data", fim);
+      return q.order("data", { ascending: false }).order("id", { ascending: false });
+    }),
+    supabase.from("categorias").select("nome, tipo, grupo").eq("espaco_id", familia),
+  ]);
+  if (categorias.error) throw categorias.error;
+  const porNome = categoriasPorNome(categorias.data);
+  return linhas.map((l) => gastoDaJanela(l, porNome));
+}
+
+// O que conta no mês [inicio, fim) e o que tem data nele: { lista, porData },
+// como buscarTransacoes (a compra no crédito conta no vencimento da fatura)
+export const buscarJanelaDoMes = comCache("janelaDoMes", JANELA, async (familia, inicio, fim) =>
+  separarJanelaPorMes(await lerJanela(familia, inicioDaLeitura(inicio), fim), inicio, fim),
+);
+
+// Só o que conta em [inicio, fim), para o ritmo de gastos (como buscarGastosEntre)
+export const buscarJanelaEntre = comCache("janelaEntre", JANELA, async (familia, inicio, fim) =>
+  separarJanelaPorMes(await lerJanela(familia, inicioDaLeitura(inicio), fim), inicio, fim).lista,
+);
+
+// Pela data da compra, para a revisão da semana (como buscarLancamentos)
+export const buscarJanelaPorData = comCache("janelaPorData", JANELA, (familia, inicio, fim) =>
+  lerJanela(familia, inicio, fim),
+);
+
+// As metas da Família. familiaId explícito: o aporte para elas é lançado
+// no espaço pessoal (components/ModalMovimento.jsx)
+export const buscarMetasDaFamilia = comCache(
+  "metasDaFamilia",
+  ["metas"],
+  async (_espaco, familiaId) => {
+    const { data, error } = await supabase
+      .from("metas")
+      .select("id, nome, icone, tipo, valor_alvo, meses_reserva, prazo, ativa")
+      .eq("espaco_id", familiaId)
+      .order("nome");
+    if (error) throw error;
+    return data;
+  },
+);
+
+// Os aportes e resgates de cada pessoa para as metas da Família em uso,
+// sem a aplicação, a conta e a descrição (familia_aportes)
+export const buscarAportesDaFamilia = comCache(
+  "aportesDaFamilia",
+  ["lancamentos", "metas", "espaco_membros"],
+  (familia) =>
+    lerEmPaginas((opcoes) =>
+      supabase
+        .rpc("familia_aportes", { p_familia: familia }, opcoes)
+        .order("data", { ascending: false })
+        .order("id", { ascending: false }),
+    ),
+);
+
+// As compras no crédito da janela que contam de "desde" ("AAAA-MM-01") em
+// diante, inclusive as parcelas futuras, para a Carteira da Família
+export const buscarComprasDaCasaNoCredito = comCache(
+  "comprasDaCasaNoCredito",
+  JANELA,
+  async (familia, desde) =>
+    (await lerJanela(familia, inicioDaLeitura(desde))).filter(
+      (g) => g.cartao_id && g.dataQueConta >= desde,
+    ),
+);
+
+// Todos os gastos divididos, para o saldo da casa. familiaId à parte:
+// Configurações (a saída da Família) abre também no espaço pessoal.
+export const buscarGastosDivididos = comCache(
+  "gastosDivididos",
+  JANELA,
+  (_espaco, familiaId) => lerJanela(familiaId),
+);
+
+// O registro fixo de quem saiu da Família ou apagou a conta (gravado pelo
+// banco na saída): [{ user_id, saiu_em, gastos: [{ mes, participantes,
+// valor, quantidade }] }]. Ninguém grava pelo app: muda quando alguém sai.
+export const buscarSaidasDaFamilia = comCache(
+  "saidasDaFamilia",
+  ["familia_saidas", "espaco_membros"],
+  async (_espaco, familiaId) => {
+    const { data, error } = await supabase
+      .from("familia_saidas")
+      .select("user_id, saiu_em, gastos")
+      .eq("familia_id", familiaId)
+      .order("id");
+    if (error) {
+      if (semTabela(error)) return [];
+      throw error;
+    }
+    return data;
+  },
+);
+
+// Primeira data de compra e último dia que conta, para navegar entre os
+// meses: { min, max } (como buscarLimitesDeData)
+export const buscarLimitesDaJanela = comCache("limitesDaJanela", JANELA, async (familia) => {
+  const [primeiro, ultimo] = await Promise.all([
+    supabase
+      .rpc("familia_gastos", { p_familia: familia })
+      .select("data")
+      .order("data", { ascending: true })
+      .limit(1),
+    supabase
+      .rpc("familia_gastos", { p_familia: familia })
+      .select("data_que_conta")
+      .order("data_que_conta", { ascending: false })
+      .limit(1),
+  ]);
+  if (primeiro.error) throw primeiro.error;
+  if (ultimo.error) throw ultimo.error;
+  return { min: primeiro.data?.[0]?.data, max: ultimo.data?.[0]?.data_que_conta };
 });
 
 // ---------- Convite aberto antes de entrar na conta ----------

@@ -17,12 +17,19 @@ import {
   buscarSaldoAte,
   buscarGastosEntre,
 } from "../services/searchData";
+import {
+  buscarJanelaDoMes,
+  buscarJanelaEntre,
+  buscarJanelaPorData,
+  buscarLimitesDaJanela,
+} from "../services/familia";
 import { buscarCategorias, buscarHistorico } from "../services/searchCategory";
 import { buscarMetasCalculadas } from "../services/investimentos";
 import { periodoDoMes } from "../utils/data";
 import { janelaHistorico, orcadosDasCategorias } from "../utils/orcamento";
 import { mesesDaJanela, previsaoDaSobra } from "../utils/previsao";
 import { orcadoDasMetas } from "../utils/investimentos";
+import { orcadosPorNome } from "../utils/compartilhamentos";
 import {
   resumo,
   cascata,
@@ -77,12 +84,30 @@ function janelaDaPrevisao() {
   );
 }
 
+// De onde vêm os números. No espaço pessoal, dos lançamentos; na Família,
+// da janela: os gastos que cada pessoa divide (services/familia.js), sem
+// saldo de contas
+const SEM_SALDO = { total: 0, porCarteira: {} };
+const semSaldo = Object.assign(async () => SEM_SALDO, { agora: () => SEM_SALDO });
+const PESSOAL = {
+  doMes: buscarLancamentosDoMes,
+  saldo: buscarSaldoAte,
+  entre: buscarGastosEntre,
+  limites: buscarLimitesDeData,
+};
+const DA_FAMILIA = {
+  doMes: buscarJanelaDoMes,
+  saldo: semSaldo,
+  entre: buscarJanelaEntre,
+  limites: buscarLimitesDaJanela,
+};
+
 // O mês que já está no cache (services/cache.js), ou null se falta algo
-function mesDoCache(periodo) {
+function mesDoCache(periodo, fontes) {
   const { inicio, fim, inicioAntes } = datasDoMes(periodo);
-  const doMes = buscarLancamentosDoMes.agora(inicio, fim);
-  const saldo = buscarSaldoAte.agora(fim);
-  const anteriores = buscarGastosEntre.agora(inicioAntes, inicio);
+  const doMes = fontes.doMes.agora(inicio, fim);
+  const saldo = fontes.saldo.agora(fim);
+  const anteriores = fontes.entre.agora(inicioAntes, inicio);
   return doMes && saldo && anteriores ? { doMes, saldo, anteriores } : null;
 }
 
@@ -234,6 +259,9 @@ function Resumo({
   const linhaDeBaixo = [
     aportes,
     previsao ? fraseDaPrevisao(previsao, mostrar) : "",
+    naFamilia
+      ? "São os gastos que cada pessoa divide com a casa, sem a descrição."
+      : "",
   ]
     .filter(Boolean)
     .join(" ");
@@ -343,6 +371,9 @@ export default function DashboardPage({ session }) {
   const espacos = useOutletContext();
   // A Família cuida só dos gastos da casa: sem renda, sobra e previsão
   const naFamilia = !!espacos?.naFamilia;
+  // Enquanto os espaços carregam, ainda não se sabe de onde ler
+  const espacosProntos = !espacos?.carregando;
+  const fontes = naFamilia ? DA_FAMILIA : PESSOAL;
 
   const hoje = new Date();
   const anoHoje = hoje.getFullYear();
@@ -350,14 +381,16 @@ export default function DashboardPage({ session }) {
   const [periodo, setPeriodo] = useState({ ano: anoHoje, mes: mesHoje });
   // Voltando à página, o que já está no cache aparece na hora, sem
   // esqueleto; as buscas abaixo atualizam se estiver velho (services/cache.js)
-  const [doCache] = useState(() => mesDoCache(periodo));
+  const [doCache] = useState(() =>
+    espacosProntos ? mesDoCache(periodo, fontes) : null,
+  );
   const [limites, setLimites] = useState(
-    () => buscarLimitesDeData.agora() ?? {},
+    () => (espacosProntos && fontes.limites.agora()) || {},
   );
   // A previsão espera a data do primeiro lançamento (a mediana só conta os
   // meses desde ela), para não aparecer com outro valor por um instante
   const [limitesOk, setLimitesOk] = useState(
-    () => buscarLimitesDeData.agora() !== undefined,
+    () => espacosProntos && fontes.limites.agora() !== undefined,
   );
   // O que conta no mês: a compra no crédito pelo mês em que a fatura vence
   // (utils/competencia.js), inclusive no ritmo de gastos
@@ -382,14 +415,15 @@ export default function DashboardPage({ session }) {
 
   const [versao, setVersao] = useState(0);
 
-  const chave = `${periodo.ano}-${periodo.mes}-${versao}`;
+  const chave = `${periodo.ano}-${periodo.mes}-${versao}-${naFamilia}`;
   const [carregado, setCarregado] = useState(doCache ? chave : null);
   const esperando = !(carregado ?? "").startsWith(
     `${periodo.ano}-${periodo.mes}-`,
   );
 
   useEffect(() => {
-    buscarLimitesDeData()
+    if (!espacosProntos) return;
+    fontes.limites()
       .then((l) => {
         setLimites(l);
         setLimitesOk(true);
@@ -404,15 +438,16 @@ export default function DashboardPage({ session }) {
     const j = janelaDaPrevisao();
     buscarHistorico(j.inicio, j.fim).then(setHistorico).catch(console.error);
     buscarMetasCalculadas().then(setMetas).catch(console.error);
-  }, [versao]);
+  }, [versao, espacosProntos, fontes]);
 
   useEffect(() => {
+    if (!espacosProntos) return;
     let ativo = true;
     const { inicio, fim, inicioAntes } = datasDoMes(periodo);
     Promise.all([
-      buscarLancamentosDoMes(inicio, fim),
-      buscarSaldoAte(fim),
-      buscarGastosEntre(inicioAntes, inicio),
+      fontes.doMes(inicio, fim),
+      fontes.saldo(fim),
+      fontes.entre(inicioAntes, inicio),
     ])
       .then(([doMes, saldoAte, anteriores]) => {
         if (!ativo) return;
@@ -425,12 +460,17 @@ export default function DashboardPage({ session }) {
     return () => {
       ativo = false;
     };
-  }, [periodo, versao, chave]);
+  }, [periodo, versao, chave, espacosProntos, fontes]);
 
   const r = useMemo(() => resumo(lancamentos), [lancamentos]);
+  // Na Família, o orçado de cada categoria da casa vale para os gastos de
+  // mesmo nome de todos (utils/compartilhamentos.js)
   const orcamentos = useMemo(
-    () => orcadosDasCategorias(categoriasBanco),
-    [categoriasBanco],
+    () =>
+      naFamilia
+        ? orcadosPorNome(categoriasBanco)
+        : orcadosDasCategorias(categoriasBanco),
+    [naFamilia, categoriasBanco],
   );
   const orcGrupo = useMemo(() => {
     const doMetas = orcadoDasMetas(metas);
@@ -503,8 +543,9 @@ export default function DashboardPage({ session }) {
         titulo="Início"
         saudacao
         session={session}
-        rotuloAcao="Nova transação"
-        Modal={ModalTransacao}
+        // A Família não recebe lançamentos: cada um lança no próprio espaço
+        rotuloAcao={naFamilia ? undefined : "Nova transação"}
+        Modal={naFamilia ? undefined : ModalTransacao}
         onSalvo={() => setVersao((v) => v + 1)}
       >
         {/* data-tour: elementos que o tutorial destaca (utils/tutoriais.js) */}
@@ -547,6 +588,8 @@ export default function DashboardPage({ session }) {
         <RevisaoDaSemana
           desde={limites.min}
           versao={versao}
+          ler={naFamilia ? buscarJanelaPorData : undefined}
+          soGastos={naFamilia}
           largo={!jogo}
           className={jogo ? "" : "lg:col-span-2"}
         />
@@ -610,7 +653,11 @@ export default function DashboardPage({ session }) {
           ) : semDados ? (
             <Vazio
               altura="h-64"
-              texto="Os gastos por categoria aparecem aqui a partir do primeiro lançamento do mês."
+              texto={
+                naFamilia
+                  ? "Os gastos que cada pessoa divide com a casa aparecem aqui. Cada um escolhe o que divide em Configurações › Família."
+                  : "Os gastos por categoria aparecem aqui a partir do primeiro lançamento do mês."
+              }
             />
           ) : (
             <ul className="flex flex-col gap-3.5 text-sm">
@@ -701,7 +748,13 @@ export default function DashboardPage({ session }) {
         {esperando ? (
           <Carregando altura="h-72" />
         ) : semDados ? (
-          <Vazio texto="O ritmo aparece aqui a partir do primeiro gasto do mês." />
+          <Vazio
+            texto={
+              naFamilia
+                ? "O ritmo aparece aqui a partir do primeiro gasto da casa no mês."
+                : "O ritmo aparece aqui a partir do primeiro gasto do mês."
+            }
+          />
         ) : (
           <Suspense fallback={<Carregando altura="h-72" />}>
             <GraficoRitmo

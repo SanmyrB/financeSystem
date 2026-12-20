@@ -17,6 +17,7 @@ import {
   paraNumero,
   podeSerReserva,
   qtd,
+  quantoDaMetaNaAplicacao,
 } from "../utils/investimentos";
 import useMoeda from "../hooks/useMoeda";
 import { avisar } from "../utils/avisos";
@@ -49,6 +50,8 @@ const vazio = (inicial, aplicacoes) => ({
 // "Novo aporte": aporte, resgate, provento e atualização de saldo/cotação.
 // Os campos mudam conforme a classe da aplicação escolhida.
 // aplicacoes: ativas, já com a posição (valor, cotas...) | metas: calculadas
+// metasDaFamilia: as metas da casa; o aporte para uma delas fica aqui, no
+// espaço pessoal, e aponta para ela (meta_familia_id)
 // inicial (opcional): { aplicacaoId, aba } para abrir já no lugar certo
 // Botão e confirmação de cada aba (rótulos de abasDaClasse)
 const ACOES = {
@@ -67,6 +70,7 @@ export default function ModalMovimento({
   onSalvo,
   aplicacoes,
   metas,
+  metasDaFamilia = [],
   carteiras,
   inicial,
 }) {
@@ -111,13 +115,19 @@ export default function ModalMovimento({
   const totalCotas = q > 0 && pr > 0 ? Math.round(q * pr * 100) / 100 : null;
 
   // Metas que aceitam esta aplicação (reserva só em renda fixa diária/D+1)
-  const metasOk = (metas ?? []).filter(
-    (m) => m.tipo !== "reserva" || podeSerReserva(apl),
-  );
+  const servePara = (m) =>
+    m.ativa !== false && (m.tipo !== "reserva" || podeSerReserva(apl));
+  const metasOk = (metas ?? []).filter(servePara);
+  const metasDaCasa = metasDaFamilia.filter(servePara);
   const mostraMeta =
     aceitaMeta(apl) &&
     (aba === "aporte" || aba === "resgate") &&
-    metasOk.length > 0;
+    metasOk.length + metasDaCasa.length > 0;
+  // "12" = meta pessoal; "f:12" = meta da Família
+  const escolhida = mostraMeta ? form.meta_id : "";
+  const daCasa = escolhida.startsWith("f:");
+  // No resgate, quanto da meta está nesta aplicação (o limite do resgate)
+  const daMetaAqui = (escolha) => quantoDaMetaNaAplicacao(apl, escolha, metasOk);
 
   // Qualquer mudança (aba, aplicação, campo) apaga o erro antigo
   const set = (campos) => {
@@ -162,6 +172,16 @@ export default function ModalMovimento({
           valor = paraNumero(form.valor);
           if (!(valor > 0)) return setErro("Informe um valor maior que zero.");
         }
+        // Resgate ligado a uma meta: até o que a meta tem nesta aplicação
+        if (aba === "resgate" && escolhida) {
+          const limite = daMetaAqui(escolhida);
+          if (valor > limite + 0.005)
+            return setErro(
+              limite > 0
+                ? `Esta meta tem ${moeda.brl(limite)} em ${apl.nome}${daCasa ? " vindos dos seus aportes" : ""}. Resgate até esse valor.`
+                : `Esta meta não tem dinheiro em ${apl.nome}${daCasa ? " vindo dos seus aportes" : ""}.`,
+            );
+        }
         const rotulo = {
           aporte: cotas ? "Compra" : "Aporte",
           resgate: cotas ? "Venda" : "Resgate",
@@ -175,7 +195,8 @@ export default function ModalMovimento({
           quantidade,
           aplicacao_id: apl.id,
           carteira_id: Number(carteiraId),
-          meta_id: mostraMeta && form.meta_id ? Number(form.meta_id) : null,
+          meta_id: escolhida && !daCasa ? Number(escolhida) : null,
+          meta_familia_id: daCasa ? Number(escolhida.slice(2)) : null,
           descricao: `${rotulo} · ${apl.nome}`,
         });
       }
@@ -188,6 +209,18 @@ export default function ModalMovimento({
       setSalvando(false);
     }
   }
+
+  const opcaoDaMeta = (m) => (
+    <option key={m.id} value={m.id}>
+      {m.icone ? `${m.icone} ` : ""}
+      {m.nome}
+      {aba === "resgate"
+        ? ` · aqui: ${moeda.brl(daMetaAqui(String(m.id)))}`
+        : m.falta > 0
+          ? ` · faltam ${moeda.brl(m.falta)}`
+          : ""}
+    </option>
+  );
 
   const rotuloConta =
     aba === "aporte" ? "Sai de" : aba === "resgate" ? "Volta para" : "Caiu em";
@@ -403,15 +436,38 @@ export default function ModalMovimento({
                       onChange={mudar}
                     >
                       <option value="">Sem meta</option>
-                      {metasOk.map((m) => (
-                        <option key={m.id} value={m.id}>
-                          {m.icone ? `${m.icone} ` : ""}
-                          {m.nome}
-                          {m.falta > 0 ? ` · faltam ${moeda.brl(m.falta)}` : ""}
-                        </option>
-                      ))}
+                      {metasDaCasa.length > 0 ? (
+                        <>
+                          {metasOk.length > 0 && (
+                            <optgroup label="Suas metas">
+                              {metasOk.map(opcaoDaMeta)}
+                            </optgroup>
+                          )}
+                          <optgroup label="Metas da Família">
+                            {metasDaCasa.map((m) => (
+                              <option key={`f:${m.id}`} value={`f:${m.id}`}>
+                                {m.icone ? `${m.icone} ` : ""}
+                                {m.nome}
+                                {aba === "resgate"
+                                  ? ` · seus aportes aqui: ${moeda.brl(daMetaAqui(`f:${m.id}`))}`
+                                  : ""}
+                              </option>
+                            ))}
+                          </optgroup>
+                        </>
+                      ) : (
+                        metasOk.map(opcaoDaMeta)
+                      )}
                     </Seletor>
                   </Campo>
+                )}
+
+                {daCasa && (
+                  <p className="text-sm text-muda">
+                    O dinheiro continua na sua aplicação. A Família vê só quem
+                    {aba === "aporte" ? " aportou" : " resgatou"}, a data e o
+                    valor.
+                  </p>
                 )}
 
                 {cotas && aba !== "provento" && (

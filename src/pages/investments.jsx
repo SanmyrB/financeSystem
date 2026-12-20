@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useOutletContext } from "react-router-dom";
 import { History, Pencil, Plus, Trash2 } from "lucide-react";
 import Cabecalho from "../components/Cabecalho";
 import TutorialDaPagina from "../components/TutorialDaPagina";
@@ -6,8 +7,12 @@ import Button from "../components/button";
 import ModalMovimento from "../components/ModalMovimento";
 import ModalAplicacao from "../components/ModalAplicacao";
 import ModalMeta from "../components/ModalMeta";
+import MetasDaFamilia from "../components/MetasDaFamilia";
+import MetasEncerradas from "../components/MetasEncerradas";
+import { buscarMetasDaFamilia } from "../services/familia";
 import {
   atualizarAplicacao,
+  atualizarMeta,
   buscarCarteirasDeConta,
   buscarDadosInvestimentos,
   excluirAtualizacao,
@@ -101,7 +106,7 @@ const ROTULO_MOV = {
 
 // ---------------------------------------------------------------------
 
-const Investments = ({ session }) => {
+const Investments = ({ session, familiaId = null }) => {
   // Valores em reais, ou escondidos pelo olho do cabeçalho
   const { brl, preco } = useMoeda();
   const hoje = hojeISO();
@@ -120,6 +125,10 @@ const Investments = ({ session }) => {
   const [modal, setModal] = useState(null);
   const [historicoAberto, setHistoricoAberto] = useState(null);
   const [excluindo, setExcluindo] = useState(null); // item do histórico a confirmar
+  // Com Família: as metas da casa também aparecem no "Novo aporte"
+  const [metasDaFamilia, setMetasDaFamilia] = useState(
+    () => (familiaId && buscarMetasDaFamilia.agora(familiaId)) || [],
+  );
 
   const recarregar = useCallback(() => setVersao((v) => v + 1), []);
   const fechar = useCallback(() => setModal(null), []);
@@ -141,6 +150,17 @@ const Investments = ({ session }) => {
       ativo = false;
     };
   }, [versao, hoje]);
+
+  useEffect(() => {
+    if (!familiaId) return;
+    let ativo = true;
+    buscarMetasDaFamilia(familiaId)
+      .then((m) => ativo && setMetasDaFamilia(m))
+      .catch(console.error);
+    return () => {
+      ativo = false;
+    };
+  }, [familiaId, versao]);
 
   const pagina = useMemo(
     () => (dados ? montarPagina(dados, hoje) : null),
@@ -175,6 +195,15 @@ const Investments = ({ session }) => {
       recarregar();
     } catch (err) {
       setErro(mensagemDeErro(err, "excluir"));
+    }
+  }
+
+  async function reativarMeta(m) {
+    try {
+      await atualizarMeta(m.id, { ativa: true });
+      recarregar();
+    } catch (err) {
+      setErro(mensagemDeErro(err, "reativar"));
     }
   }
 
@@ -349,22 +378,33 @@ const Investments = ({ session }) => {
 
   function abaMetas() {
     return (
-      <div
-        data-tour="metas"
-        className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3"
-      >
-        {metas.map(cardMeta)}
-        <button
-          type="button"
-          onClick={() => setModal({ tipo: "meta" })}
-          className="flex min-h-40 flex-col items-center justify-center gap-1 rounded-2xl border-2 border-dashed border-borda p-5 text-sm text-muda transition hover:border-ardosia hover:text-ardosia"
+      <>
+        <div
+          data-tour="metas"
+          className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3"
         >
-          <Plus size={20} />
-          {temReserva
-            ? "Nova meta"
-            : "Criar reserva de emergência ou outra meta"}
-        </button>
-      </div>
+          {metas.map(cardMeta)}
+          <button
+            type="button"
+            onClick={() => setModal({ tipo: "meta" })}
+            className="flex min-h-40 flex-col items-center justify-center gap-1 rounded-2xl border-2 border-dashed border-borda p-5 text-sm text-muda transition hover:border-ardosia hover:text-ardosia"
+          >
+            <Plus size={20} />
+            {temReserva
+              ? "Nova meta"
+              : "Criar reserva de emergência ou outra meta"}
+          </button>
+        </div>
+        <MetasEncerradas
+          metas={dados?.metas}
+          onReativar={reativarMeta}
+          motivoDeBloqueio={(m) =>
+            m.tipo === "reserva" && temReserva
+              ? "Encerre a reserva de emergência atual para reativar esta."
+              : null
+          }
+        />
+      </>
     );
   }
 
@@ -398,6 +438,7 @@ const Investments = ({ session }) => {
               <span className="min-w-0 flex-1 truncate">
                 {ROTULO_MOV[h.tipo][modo]}
                 {h.quantidade ? `, ${qtd(h.quantidade)}` : ""}
+                {h.meta_familia_id ? " (meta da Família)" : ""}
               </span>
               <span className="tabular-nums">{valor}</span>
               {confirmando ? (
@@ -858,6 +899,7 @@ const Investments = ({ session }) => {
         onSalvo={recarregar}
         aplicacoes={ativas}
         metas={metas}
+        metasDaFamilia={metasDaFamilia}
         carteiras={carteiras}
         inicial={modal?.inicial}
       />
@@ -889,4 +931,13 @@ const Investments = ({ session }) => {
   );
 };
 
-export default Investments;
+// Com a Família em uso, a página mostra as metas da casa
+// (components/MetasDaFamilia.jsx)
+export default function InvestmentsPage(props) {
+  const espacos = useOutletContext();
+  return espacos?.naFamilia ? (
+    <MetasDaFamilia {...props} familia={espacos.familia} />
+  ) : (
+    <Investments {...props} familiaId={espacos?.familia?.id ?? null} />
+  );
+}

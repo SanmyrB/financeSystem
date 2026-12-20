@@ -4,7 +4,9 @@ import {
   divisaoDoMes,
   ehGastoDaCasa,
   fraseDoSaldo,
-  saldoDaCasa,
+  saldoPorPar,
+  temSaldoEmAberto,
+  QUEM_SAIU,
   sugestaoDeAcerto,
   textoDoAcerto,
   validarAcerto,
@@ -190,33 +192,29 @@ const brl = (v) =>
 // Espaços do toLocaleString viram espaço comum, para comparar o texto
 const limpo = (t) => t.replace(/\s/g, " ");
 const dez = { id: 1, valido_desde: "2026-12-01", partes: { eu: 60, ana: 40 }, combinada_em: "2026-11-20T10:00:00Z" };
-const gasto = (valor, pago_por, data = "2026-12-10", extra = {}) => ({
-  tipo: "saida",
-  privado: false,
-  carteira_id: null,
-  cartao_id: null,
-  categorias: { grupo: "fixo" },
+// Um gasto da janela (gastoDaJanela): quem lançou, valor, mês que conta
+const gasto = (valor, dono, participantes = ["ana", "eu"], data = "2026-12-10", mes = data.slice(0, 7)) => ({
+  dono,
   valor,
-  pago_por,
   data,
-  ...extra,
+  mes,
+  participantes,
 });
-const pessoa = (s, chave) => s.pessoas.find((p) => p.chave === chave);
+const par = (s, chave) => s.pares.find((p) => p.chave === chave);
+const tres = [...membros, { id: "bia", nome: "Bia Lima", eu: false }];
+const div3 = { id: 5, valido_desde: "2026-12-01", partes: { eu: 50, ana: 30, bia: 20 }, combinada_em: "2026-12-01T00:00:00Z" };
 
-describe("saldo da casa", () => {
+describe("saldo da casa, por par", () => {
   it("o exemplo do MODELO-DO-ACERTO.md: você deve R$ 800 a Ana", () => {
-    const s = saldoDaCasa(
-      {
-        gastos: [gasto(800, "eu"), gasto("2000.00", "ana"), gasto(200, "eu")],
-        divisoes: [dez],
-        acertos: [],
-      },
+    const s = saldoPorPar(
+      { gastos: [gasto(800, "eu"), gasto("2000.00", "ana"), gasto(200, "eu")], divisoes: [dez], acertos: [] },
       membros,
     );
-    expect(pessoa(s, "eu")).toMatchObject({ rotulo: "Você", eu: true, deveria: 1800, pagou: 1000, saldo: -800 });
-    expect(pessoa(s, "ana")).toMatchObject({ rotulo: "Ana", deveria: 1200, pagou: 2000, saldo: 800 });
-    expect(s.pessoas.map((p) => p.chave)).toEqual(["eu", "ana"]);
+    // Ana: 40% dos seus 1000 = 400; você: 60% dos 2000 dela = 1200
+    expect(par(s, "ana")).toMatchObject({ rotulo: "Ana", membro: true, aReceber: 400, aPagar: 1200, saldo: -800 });
+    expect(s.pares.map((p) => p.chave)).toEqual(["ana"]);
     expect(limpo(fraseDoSaldo(s, brl))).toBe("Você deve R$ 800,00 a Ana.");
+    expect(temSaldoEmAberto(s)).toBe(true);
     expect(sugestaoDeAcerto(s, membros)).toEqual({ de: "eu", para: "ana", valor: 800 });
   });
 
@@ -226,115 +224,132 @@ describe("saldo da casa", () => {
       divisoes: [dez],
       acertos: [{ id: 9, de: "eu", para: "ana", valor: 500, data: "2026-12-15" }],
     };
-    const meio = saldoDaCasa(dados, membros);
-    expect(pessoa(meio, "eu")).toMatchObject({ acertos: 500, saldo: -300 });
-    expect(pessoa(meio, "ana")).toMatchObject({ acertos: -500, saldo: 300 });
-    // A Ana vendo: ela tem a receber
+    expect(par(saldoPorPar(dados, membros), "ana")).toMatchObject({ acertos: 500, saldo: -300 });
     const daAna = membros.map((m) => ({ ...m, eu: m.id === "ana" }));
-    expect(limpo(fraseDoSaldo(saldoDaCasa(dados, daAna), brl))).toBe("Sanmyr deve R$ 300,00 a você.");
-    expect(sugestaoDeAcerto(saldoDaCasa(dados, daAna), daAna)).toEqual({ de: "eu", para: "ana", valor: 300 });
+    const visto = saldoPorPar(dados, daAna);
+    expect(limpo(fraseDoSaldo(visto, brl))).toBe("Sanmyr deve R$ 300,00 a você.");
+    expect(sugestaoDeAcerto(visto, daAna)).toEqual({ de: "eu", para: "ana", valor: 300 });
 
     dados.acertos.push({ id: 10, de: "eu", para: "ana", valor: "300.00", data: "2026-12-16" });
-    const fim = saldoDaCasa(dados, membros);
-    expect(pessoa(fim, "eu").saldo).toBe(0);
+    const fim = saldoPorPar(dados, membros);
+    expect(par(fim, "ana").saldo).toBe(0);
     expect(fraseDoSaldo(fim, brl)).toBe("Você está em dia com a casa.");
-  });
-
-  it("só entram os gastos da casa pagos com o dinheiro de alguém", () => {
-    const s = saldoDaCasa(
-      {
-        gastos: [
-          gasto(100, "eu"),
-          gasto(999, null, "2026-12-10", { carteira_id: 30 }), // conta da Família
-          gasto(999, null, "2026-12-10", { cartao_id: 50 }), // cartão da Família
-          gasto(999, "eu", "2026-12-10", { privado: true }), // privado
-          gasto(999, "eu", "2026-12-10", { categorias: { grupo: "investimento" } }),
-          gasto(999, "eu", "2026-12-10", { tipo: "entrada" }),
-        ],
-        divisoes: [dez],
-        acertos: [],
-      },
-      membros,
-    );
-    expect(pessoa(s, "eu")).toMatchObject({ pagou: 100, deveria: 60, saldo: 40 });
-    expect(s.fora).toEqual({ quantidade: 0, valor: 0 });
+    expect(temSaldoEmAberto(fim)).toBe(false);
   });
 
   it("gasto de mês sem divisão combinada fica de fora, e a conta diz quantos", () => {
     const proposta = { id: 2, valido_desde: "2026-11-01", partes: { eu: 50, ana: 50 }, combinada_em: null };
-    const s = saldoDaCasa(
+    const s = saldoPorPar(
       {
-        gastos: [gasto(300, "eu", "2026-11-28"), gasto(50.5, "ana", "2026-10-01"), gasto(100, "ana")],
+        gastos: [gasto(300, "eu", undefined, "2026-11-28"), gasto(50.5, "ana", undefined, "2026-10-01"), gasto(100, "ana")],
         divisoes: [dez, proposta],
         acertos: [],
       },
       membros,
     );
     expect(s.fora).toEqual({ quantidade: 2, valor: 350.5 });
-    expect(pessoa(s, "eu")).toMatchObject({ pagou: 0, deveria: 60, saldo: -60 });
+    expect(s.desde).toBe("2026-12");
+    expect(par(s, "ana")).toMatchObject({ aReceber: 0, aPagar: 60, saldo: -60 });
     expect(s.temDivisao).toBe(true);
-    expect(saldoDaCasa({ gastos: [], divisoes: [proposta], acertos: [] }, membros).temDivisao).toBe(false);
+    expect(saldoPorPar({ gastos: [], divisoes: [proposta], acertos: [] }, membros).temDivisao).toBe(false);
   });
 
-  it("cada mês usa a divisão dele", () => {
+  it("vale o mês em que o gasto conta (a fatura), com a divisão dele", () => {
     const jan = { id: 3, valido_desde: "2027-01-01", partes: { eu: 70, ana: 30 }, combinada_em: "2026-12-20T10:00:00Z" };
-    const s = saldoDaCasa(
-      { gastos: [gasto(1000, "ana", "2026-12-31"), gasto(1000, "ana", "2027-01-01")], divisoes: [dez, jan], acertos: [] },
+    const s = saldoPorPar(
+      {
+        gastos: [
+          gasto(1000, "ana", undefined, "2026-12-31"),
+          gasto(1000, "ana", undefined, "2026-12-20", "2027-01"), // compra de dezembro na fatura de janeiro
+        ],
+        divisoes: [dez, jan],
+        acertos: [],
+      },
       membros,
     );
-    // dezembro: você 600; janeiro: você 700
-    expect(pessoa(s, "eu")).toMatchObject({ deveria: 1300, saldo: -1300 });
-    expect(pessoa(s, "ana")).toMatchObject({ deveria: 700, pagou: 2000, saldo: 1300 });
+    // dezembro: 600; janeiro: 700
+    expect(par(s, "ana")).toMatchObject({ aPagar: 1300, saldo: -1300 });
   });
 
-  it("centavos não se perdem nem viram -0", () => {
-    const tres = [...membros, { id: "bia", nome: "Bia Lima", eu: false }];
-    const div = { id: 4, valido_desde: "2026-12-01", partes: { eu: 34, ana: 33, bia: 33 }, combinada_em: "2026-12-01T00:00:00Z" };
-    const s = saldoDaCasa({ gastos: [gasto(0.01, "eu"), gasto(99.99, "bia")], divisoes: [div], acertos: [] }, tres);
-    const soma = s.pessoas.reduce((t, p) => t + Math.round(p.saldo * 100), 0);
-    expect(Math.abs(soma)).toBeLessThanOrEqual(1);
-    expect(pessoa(s, "eu").deveria).toBe(34);
-    const zero = saldoDaCasa({ gastos: [gasto(0.01, "eu")], divisoes: [dez], acertos: [] }, membros);
-    expect(Object.is(pessoa(zero, "ana").saldo, -0)).toBe(false);
-    expect(fraseDoSaldo(zero, brl)).toBe("Você está em dia com a casa.");
+  it("com parte da Família, a divisão é recalculada entre as pessoas do gasto", () => {
+    // Seu gasto só com a Bia: 50/(50+20) e 20/(50+20) -> Bia deve 20/70 de 700 = 200
+    const s = saldoPorPar({ gastos: [gasto(700, "eu", ["bia", "eu"])], divisoes: [div3], acertos: [] }, tres);
+    expect(par(s, "bia")).toMatchObject({ aReceber: 200, saldo: 200 });
+    expect(par(s, "ana")).toMatchObject({ aReceber: 0, saldo: 0 });
+    // Gasto da Ana com os três: sua parte é 50%
+    const s2 = saldoPorPar({ gastos: [gasto(100, "ana", ["ana", "bia", "eu"])], divisoes: [div3], acertos: [] }, tres);
+    expect(par(s2, "ana")).toMatchObject({ aPagar: 50, saldo: -50 });
+    expect(par(s2, "bia").saldo).toBe(0);
+    // Gasto de que você não participa não entra
+    const s3 = saldoPorPar({ gastos: [gasto(100, "ana", ["ana", "bia"])], divisoes: [div3], acertos: [] }, tres);
+    expect(s3.pares.every((p) => p.saldo === 0)).toBe(true);
   });
 
-  it("quem saiu da Família ou apagou a conta vira uma linha só, no fim", () => {
-    const s = saldoDaCasa(
+  it("uma frase por pessoa com conta em aberto", () => {
+    const s = saldoPorPar(
+      { gastos: [gasto(700, "eu", ["bia", "eu"]), gasto(100, "ana", ["ana", "bia", "eu"])], divisoes: [div3], acertos: [] },
+      tres,
+    );
+    expect(limpo(fraseDoSaldo(s, brl))).toBe("Você deve R$ 50,00 a Ana. Bia deve R$ 200,00 a você.");
+    expect(sugestaoDeAcerto(s, tres)).toEqual({ de: "bia", para: "eu", valor: 200 });
+  });
+
+  it("quem entrou depois da divisão combinada fica com parte zero até a próxima", () => {
+    const s = saldoPorPar({ gastos: [gasto(100, "eu", ["bia", "eu"])], divisoes: [dez], acertos: [] }, tres);
+    expect(par(s, "bia").saldo).toBe(0);
+    expect(s.fora.quantidade).toBe(0);
+    // Só com a Bia (0%) e com você sem parte: ninguém tem parte, o saldo não muda
+    const s2 = saldoPorPar(
+      { gastos: [gasto(100, "eu", ["bia", "eu"])], divisoes: [{ ...dez, partes: { ana: 100 } }], acertos: [] },
+      tres,
+    );
+    expect(s2.fora.quantidade).toBe(0);
+    expect(s2.pares.every((p) => p.saldo === 0)).toBe(true);
+  });
+
+  it("quem saiu: o registro fixo entra, e nos seus gastos ela só conta até o dia da saída", () => {
+    const saidas = [
       {
-        gastos: [gasto(100, "saiu-id"), gasto(100, null)],
-        divisoes: [{ ...dez, partes: { eu: 50, "saiu-id": 50 } }],
+        user_id: "caio",
+        saiu_em: "2026-12-11T02:00:00Z", // 10/12 em Brasília
+        gastos: [{ mes: "2026-12-01", participantes: ["caio", "eu"], valor: 300, quantidade: 2 }],
+      },
+    ];
+    const divCaio = { ...dez, partes: { eu: 50, caio: 50 } };
+    const s = saldoPorPar(
+      {
+        gastos: [
+          gasto(100, "eu", ["caio", "eu"], "2026-12-10"), // conta: ele ainda estava
+          gasto(100, "eu", ["caio", "eu"], "2026-12-11"), // não conta: ele já tinha saído
+        ],
+        saidas,
+        divisoes: [divCaio],
         acertos: [{ id: 1, de: "eu", para: null, valor: 10, data: "2026-12-01" }],
       },
       membros,
     );
-    expect(s.pessoas.map((p) => p.rotulo)).toEqual(["Você", "Ana", "Quem saiu da Família"]);
-    expect(pessoa(s, "saiu")).toMatchObject({ membro: false, pagou: 200, deveria: 100, acertos: -10, saldo: 90 });
-    expect(pessoa(s, "eu")).toMatchObject({ deveria: 100, acertos: 10, saldo: -90 });
-    // Quem saiu não é contraparte do acerto: a frase não diz o nome
-    expect(limpo(fraseDoSaldo(s, brl))).toBe("Você deve R$ 90,00.");
+    expect(s.pares.map((p) => p.rotulo)).toEqual(["Ana", "Quem saiu da Família"]);
+    // ele deve 50; você deve 150 do registro fixo; você pagou 10 a quem apagou a conta
+    expect(par(s, QUEM_SAIU)).toMatchObject({ membro: false, aReceber: 50, aPagar: 150, acertos: 10, saldo: -90 });
+    expect(limpo(fraseDoSaldo(s, brl))).toBe("Você deve R$ 90,00 a quem saiu da Família.");
+    // Quem saiu não é sugerido no acerto
     expect(sugestaoDeAcerto(s, membros)).toEqual({ de: "eu", para: "ana", valor: null });
   });
 
-  it("com mais de uma pessoa do outro lado, a frase não aponta ninguém", () => {
-    const tres = [...membros, { id: "bia", nome: "Bia Lima", eu: false }];
-    const div = { id: 5, valido_desde: "2026-12-01", partes: { eu: 50, ana: 25, bia: 25 }, combinada_em: "2026-12-01T00:00:00Z" };
-    const s = saldoDaCasa({ gastos: [gasto(400, "eu")], divisoes: [div], acertos: [] }, tres);
-    expect(limpo(fraseDoSaldo(s, brl))).toBe("Você tem R$ 200,00 a receber.");
-    // Duas devem (Ana 125, Bia 25): continua sem apontar
-    const s2 = saldoDaCasa({ gastos: [gasto(400, "eu"), gasto(100, "bia")], divisoes: [div], acertos: [] }, tres);
-    expect(limpo(fraseDoSaldo(s2, brl))).toBe("Você tem R$ 150,00 a receber.");
-    expect(pessoa(s2, "bia").saldo).toBe(-25);
-    // Só uma deve (Bia em dia): aí a frase diz quem
-    const div3 = { ...div, partes: { eu: 50, ana: 30, bia: 20 } };
-    const s3 = saldoDaCasa({ gastos: [gasto(400, "eu"), gasto(100, "bia")], divisoes: [div3], acertos: [] }, tres);
-    expect(pessoa(s3, "bia").saldo).toBe(0);
-    expect(limpo(fraseDoSaldo(s3, brl))).toBe("Ana deve R$ 150,00 a você.");
-    expect(sugestaoDeAcerto(s3, tres)).toEqual({ de: "ana", para: "eu", valor: 150 });
+  it("centavos não se perdem nem viram -0", () => {
+    const div = { ...div3, partes: { eu: 34, ana: 33, bia: 33 } };
+    const s = saldoPorPar(
+      { gastos: [gasto(0.01, "eu", ["ana", "bia", "eu"]), gasto(99.99, "bia", ["ana", "bia", "eu"])], divisoes: [div], acertos: [] },
+      tres,
+    );
+    expect(par(s, "bia").aPagar).toBe(34);
+    const zero = saldoPorPar({ gastos: [gasto(0.01, "eu")], divisoes: [dez], acertos: [] }, membros);
+    expect(Object.is(par(zero, "ana").saldo, -0)).toBe(false);
+    expect(fraseDoSaldo(zero, brl)).toBe("Você está em dia com a casa.");
   });
 
   it("com o olho fechado, a frase usa o formatador da tela", () => {
-    const s = saldoDaCasa({ gastos: [gasto(100, "ana")], divisoes: [dez], acertos: [] }, membros);
+    const s = saldoPorPar({ gastos: [gasto(100, "ana")], divisoes: [dez], acertos: [] }, membros);
     expect(fraseDoSaldo(s, () => "R$ ••••")).toBe("Você deve R$ •••• a Ana.");
   });
 });

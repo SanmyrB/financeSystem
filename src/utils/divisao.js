@@ -185,128 +185,164 @@ export function quemPagouQuanto(lista, autores) {
   };
 }
 
-// ---------- Saldo da casa e acerto (supabase/acerto-etapa-2.sql) ----------
+// ---------- Saldo da casa e acerto (modelo 2, supabase/familia-janela.sql) ----------
 //
-// Entram os gastos da casa pagos com o dinheiro de alguém. Os pagos com
-// conta ou cartão da Família ficam de fora: esse dinheiro já é da casa.
-// Em cada mês, quanto cada um deveria pagar vem da divisão que vale no mês
-// (pela data do gasto). Gasto de mês sem divisão combinada fica de fora, e
-// a tela avisa quantos são.
+// Cada gasto dividido (a janela, services/familia.js) foi pago por quem o
+// lançou (o dono). Cada outra pessoa do gasto deve ao dono a parte dela: a
+// parte da divisão que vale no mês em que o gasto conta, recalculada só
+// entre as pessoas do gasto. Ex.: divisão 50/30/20 num gasto só da pessoa
+// de 50% com a de 20%: 50/70 e 20/70. Gasto de mês sem divisão combinada
+// (antes da primeira) fica de fora, e a tela avisa desde quando o saldo
+// conta. Gasto em que ninguém tem parte (quem entrou depois da divisão)
+// não muda o saldo.
 //
-//   saldo = pagou + acertos pagos - acertos recebidos - deveria
-//   positivo: tem a receber; negativo: deve
+// O saldo é por par: você e cada pessoa. Quem vê só recebe os gastos em
+// que participa, e isso basta para a conta entre você e cada uma.
+//   saldo = parte dela nos seus gastos - sua parte nos gastos dela
+//           + acertos que você pagou a ela - acertos que recebeu dela
+//   positivo: ela deve a você; negativo: você deve a ela
 //
-// Quem saiu da Família ou apagou a conta entra numa linha só. As contas são
-// em centésimos de centavo (inteiros): R$ 0,01 x 60% não se perde no caminho.
+// Quem saiu (familia_saidas): os gastos dela entram pelo registro fixo,
+// somados por mês e por grupo de pessoas. Nos seus gastos, ela só conta
+// até o dia em que saiu. Quem saiu ou apagou a conta fica numa linha só.
+// As contas são em centésimos de centavo: R$ 0,01 x 60% não se perde.
 //
-// gastos: lançamentos da Família (services/familia.js, buscarGastosDaCasa)
-// acertos: [{ id, de, para, valor, data }] (buscarAcertos)
+// gastos: [{ dono, valor, mes, data, participantes }] (gastoDaJanela)
+// saidas: [{ user_id, saiu_em, gastos: [{ mes, participantes, valor, quantidade }] }]
+// divisoes: buscarDivisoes; acertos: [{ id, de, para, valor, data }]
 // membros: [{ id, nome, eu }]
 
 export const QUEM_SAIU = AUTOR_SAIU;
 // Abaixo de meio centavo, a conta está zerada
 const ZERADO = 0.005;
 
-export function saldoDaCasa({ gastos, divisoes, acertos }, membros) {
-  const nomes = nomesDosMembros(membros);
-  const chave = (id) => (id && nomes.has(id) ? id : QUEM_SAIU);
-  const contas = new Map(membros.map((m) => [m.id, { deveria: 0, pagou: 0, acertos: 0 }]));
-  const conta = (k) => {
-    if (!contas.has(k)) contas.set(k, { deveria: 0, pagou: 0, acertos: 0 });
-    return contas.get(k);
-  };
-  const centavos = (v) => Math.round(Number(v) * 100);
-  const fora = { quantidade: 0, centavos: 0 };
+// "AAAA-MM-DD" do momento, em Brasília (o dia em que a pessoa saiu)
+const diaEmBrasilia = (momento) =>
+  new Date(momento).toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
 
-  for (const l of gastos) {
-    if (!ehGastoDaCasa(l) || !pagoComDinheiroProprio(l)) continue;
-    const c = centavos(l.valor);
-    const divisao = divisaoDoMes(divisoes, String(l.data).slice(0, 7));
-    if (!divisao) {
-      fora.quantidade++;
-      fora.centavos += c;
-      continue;
-    }
-    conta(chave(l.pago_por)).pagou += c * 100;
-    for (const [id, parte] of Object.entries(divisao.partes))
-      conta(chave(id)).deveria += c * Number(parte);
+export function saldoPorPar({ gastos, saidas = [], divisoes, acertos }, membros) {
+  const nomes = nomesDosMembros(membros);
+  const eu = membros.find((m) => m.eu)?.id;
+  const atuais = new Set(membros.map((m) => m.id));
+  // Último dia de quem saiu (quem saiu e voltou continua na lista)
+  const saiuEm = new Map();
+  for (const s of saidas) {
+    const dia = diaEmBrasilia(s.saiu_em);
+    if (!saiuEm.has(s.user_id) || dia > saiuEm.get(s.user_id)) saiuEm.set(s.user_id, dia);
   }
+  const chave = (id) => (id && atuais.has(id) ? id : QUEM_SAIU);
+  const vazio = () => ({ aReceber: 0, aPagar: 0, acertos: 0 });
+  const pares = new Map(membros.filter((m) => !m.eu).map((m) => [m.id, vazio()]));
+  const par = (k) => {
+    if (!pares.has(k)) pares.set(k, vazio());
+    return pares.get(k);
+  };
+  const fora = { quantidade: 0, centavos: 0 };
+  // Conta no gasto: quem está na Família e quem saiu, até o dia da saída
+  const conta = (id, data) =>
+    atuais.has(id) || (saiuEm.has(id) && (!data || data <= saiuEm.get(id)));
+
+  function somar({ dono, valor, mes, data, participantes, quantidade = 1 }) {
+    const pessoas = [...new Set([dono, ...(participantes ?? [])])].filter(
+      (id) => id === dono || conta(id, data),
+    );
+    if (!eu || !pessoas.includes(eu) || pessoas.length < 2) return;
+    const c = Math.round(Number(valor) * 100);
+    const divisao = divisaoDoMes(divisoes, String(mes).slice(0, 7));
+    const parte = (id) => Number(divisao?.partes[id] ?? 0);
+    const total = pessoas.reduce((t, id) => t + parte(id), 0);
+    if (!divisao) {
+      fora.quantidade += quantidade;
+      fora.centavos += c;
+      return;
+    }
+    if (total <= 0) return;
+    const de = (id) => (c * 100 * parte(id)) / total;
+    if (dono === eu) {
+      for (const id of pessoas) if (id !== eu) par(chave(id)).aReceber += de(id);
+    } else {
+      par(chave(dono)).aPagar += de(eu);
+    }
+  }
+
+  for (const g of gastos) somar(g);
+  for (const s of saidas)
+    for (const g of s.gastos ?? [])
+      somar({ ...g, dono: s.user_id, data: null, quantidade: Number(g.quantidade) || 1 });
   for (const a of acertos) {
-    const v = centavos(a.valor) * 100;
-    conta(chave(a.de)).acertos += v;
-    conta(chave(a.para)).acertos -= v;
+    const v = Math.round(Number(a.valor) * 100) * 100;
+    if (a.de === eu && a.para !== eu) par(chave(a.para)).acertos += v;
+    else if (a.para === eu && a.de !== eu) par(chave(a.de)).acertos -= v;
   }
 
   // centésimos de centavo -> reais, sem "-0"
   const reais = (x) => (Math.round(x / 100) || 0) / 100;
-  const ordem = (p) => (p.eu ? 0 : p.membro ? 1 : 2);
-  const pessoas = [...contas.entries()]
-    .map(([k, c]) => {
+  const lista = [...pares.entries()]
+    .map(([k, p]) => {
       const membro = k !== QUEM_SAIU;
-      const eu = membro && nomes.get(k).eu;
       return {
         chave: k,
-        rotulo: eu ? "Você" : membro ? nomes.get(k).nome : "Quem saiu da Família",
-        eu,
+        rotulo: membro ? nomes.get(k).nome : "Quem saiu da Família",
         membro,
-        deveria: reais(c.deveria),
-        pagou: reais(c.pagou),
-        acertos: reais(c.acertos),
-        saldo: reais(c.pagou + c.acertos - c.deveria),
+        aReceber: reais(p.aReceber),
+        aPagar: reais(p.aPagar),
+        acertos: reais(p.acertos),
+        saldo: reais(p.aReceber - p.aPagar + p.acertos),
       };
     })
     // Quem saiu só aparece se tem algum valor
-    .filter((p) => p.membro || p.deveria || p.pagou || p.acertos)
-    .sort((a, b) => ordem(a) - ordem(b) || a.rotulo.localeCompare(b.rotulo, "pt-BR"));
+    .filter((p) => p.membro || p.aReceber || p.aPagar || p.acertos)
+    .sort(
+      (a, b) =>
+        Number(b.membro) - Number(a.membro) || a.rotulo.localeCompare(b.rotulo, "pt-BR"),
+    );
 
+  const combinadas = divisoes.filter((d) => d.combinada_em);
   return {
-    temDivisao: divisoes.some((d) => d.combinada_em),
+    temDivisao: combinadas.length > 0,
+    // "AAAA-MM" do primeiro mês com divisão combinada: antes dele, nada conta
+    desde: combinadas.reduce((m, d) => {
+      const mes = d.valido_desde.slice(0, 7);
+      return !m || mes < m ? mes : m;
+    }, null),
     fora: { quantidade: fora.quantidade, valor: fora.centavos / 100 },
-    pessoas,
+    pares: lista,
   };
 }
 
-// Com quem a conta de quem está vendo fecha, quando é uma pessoa só da
-// Família: { eu, outra, deve } (deve: true se eu devo). null nos outros casos.
-function contraparte(saldo) {
-  const eu = saldo.pessoas.find((p) => p.eu);
-  if (!eu || Math.abs(eu.saldo) < ZERADO) return null;
-  const deve = eu.saldo < 0;
-  const outras = saldo.pessoas.filter(
-    (p) => !p.eu && (deve ? p.saldo >= ZERADO : p.saldo <= -ZERADO),
-  );
-  return outras.length === 1 && outras[0].membro
-    ? { eu, outra: outras[0], deve }
-    : null;
-}
+// Os pares com conta em aberto
+const emAberto = (saldo) => saldo.pares.filter((p) => Math.abs(p.saldo) >= ZERADO);
 
-// A frase do Início da Família. brl: o formatador da tela (useMoeda), que
-// esconde o valor quando o olho está fechado.
+// Você tem conta em aberto com alguém?
+export const temSaldoEmAberto = (saldo) => emAberto(saldo).length > 0;
+
+// A frase do Início da Família, uma por pessoa com conta em aberto. brl: o
+// formatador da tela (useMoeda), que esconde o valor com o olho fechado.
 export function fraseDoSaldo(saldo, brl) {
-  const eu = saldo.pessoas.find((p) => p.eu);
-  if (!eu) return "";
-  if (Math.abs(eu.saldo) < ZERADO) return "Você está em dia com a casa.";
-  const c = contraparte(saldo);
-  if (eu.saldo < 0)
-    return c
-      ? `Você deve ${brl(-eu.saldo)} a ${c.outra.rotulo}.`
-      : `Você deve ${brl(-eu.saldo)}.`;
-  return c
-    ? `${c.outra.rotulo} deve ${brl(eu.saldo)} a você.`
-    : `Você tem ${brl(eu.saldo)} a receber.`;
+  const abertos = emAberto(saldo);
+  if (!abertos.length) return "Você está em dia com a casa.";
+  return abertos
+    .map((p) =>
+      p.saldo > 0
+        ? `${p.rotulo} deve ${brl(p.saldo)} a você.`
+        : `Você deve ${brl(-p.saldo)} a ${p.membro ? p.rotulo : "quem saiu da Família"}.`,
+    )
+    .join(" ");
 }
 
-// O que já vem preenchido em "Registrar acerto": { de, para, valor }.
-// Sem uma contraparte só, vem você pagando, sem valor.
+// O que já vem preenchido em "Registrar acerto": { de, para, valor }, com
+// a pessoa da Família de maior conta em aberto. Sem nenhuma, vem você
+// pagando, sem valor.
 export function sugestaoDeAcerto(saldo, membros) {
-  const c = contraparte(saldo);
-  if (c)
-    return c.deve
-      ? { de: c.eu.chave, para: c.outra.chave, valor: -c.eu.saldo }
-      : { de: c.outra.chave, para: c.eu.chave, valor: c.eu.saldo };
   const eu = membros.find((m) => m.eu)?.id ?? "";
-  const outra = membros.find((m) => !m.eu)?.id ?? "";
-  return { de: eu, para: outra, valor: null };
+  const p = emAberto(saldo)
+    .filter((x) => x.membro)
+    .sort((a, b) => Math.abs(b.saldo) - Math.abs(a.saldo))[0];
+  if (p)
+    return p.saldo > 0
+      ? { de: p.chave, para: eu, valor: p.saldo }
+      : { de: eu, para: p.chave, valor: -p.saldo };
+  return { de: eu, para: membros.find((m) => !m.eu)?.id ?? "", valor: null };
 }
 
 // "AAAA-MM-DD" de hoje, no fuso do computador

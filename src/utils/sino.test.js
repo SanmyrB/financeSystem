@@ -17,6 +17,12 @@ describe("frase", () => {
     expect(frase({ tipo: "excluiu", quem: "Ana", titulo: "Feira", detalhes: {} })).toBe("Ana excluiu Feira");
     expect(frase({ tipo: "excluiu", quem: "Ana", titulo: "TV", detalhes: { compra: 9 } })).toBe("Ana excluiu a compra TV");
     expect(frase({ tipo: "editou", quem: "Ana", titulo: "Feira" })).toBe("Ana editou Feira");
+    expect(frase({ tipo: "compartilhamento", quem: "Ana", titulo: "Gastos da casa", detalhes: { categoria: "Mercado", acao: "comecou" } })).toBe(
+      "Ana começou a dividir Mercado com você",
+    );
+    expect(frase({ tipo: "compartilhamento", quem: "Ana", titulo: "Gastos da casa", detalhes: { categoria: "Mercado", acao: "parou" } })).toBe(
+      "Ana parou de dividir Mercado com você",
+    );
     expect(frase({ tipo: "divisao", quem: "Ana", titulo: "Divisão dos gastos da casa" })).toBe(
       "Ana propôs uma divisão nova dos gastos da casa",
     );

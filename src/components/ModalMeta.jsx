@@ -52,6 +52,7 @@ const inicial = (m, podeReserva) => ({
 
 // Nova meta ou edição. Reserva de emergência: alvo = meses × gasto médio
 // (gasto vem calculado da página). Só uma reserva ativa por vez.
+// semReserva: só meta de valor fixo (Família, components/MetasDaFamilia.jsx)
 export default function ModalMeta({
   aberto,
   onFechar,
@@ -59,11 +60,13 @@ export default function ModalMeta({
   meta,
   temReserva,
   gasto,
+  semReserva = false,
 }) {
   // O gasto médio vem do banco: some com o olho fechado (hooks/useMoeda.js)
   const { brl } = useMoeda();
   const editando = !!meta;
-  const podeReserva = editando ? meta.tipo === "reserva" : !temReserva;
+  const podeReserva =
+    !semReserva && (editando ? meta.tipo === "reserva" : !temReserva);
   const [form, setForm] = useState(() => inicial(meta, podeReserva));
   const [confirmar, setConfirmar] = useState(false);
   const [salvando, setSalvando] = useState(false);
@@ -132,7 +135,12 @@ export default function ModalMeta({
       onSalvo?.();
       onFechar();
     } catch (err) {
-      setErro(mensagemDeErro(err));
+      setErro(
+        mensagemDeErro(err, "salvar", {
+          23505:
+            'Já existe uma meta com esse nome, talvez encerrada. As encerradas ficam em "Metas encerradas", no fim da página, e podem ser reativadas. Ou use outro nome.',
+        }),
+      );
     } finally {
       setSalvando(false);
     }
@@ -181,7 +189,7 @@ export default function ModalMeta({
         </div>
 
         <form onSubmit={salvar} className="flex flex-col gap-4">
-          {editando ? (
+          {semReserva && !editando ? null : editando ? (
             <p className="text-sm text-muda">
               Tipo:{" "}
               <span className="font-medium text-grafite">

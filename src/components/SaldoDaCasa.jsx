@@ -7,19 +7,21 @@ import {
   apagarAcerto,
   buscarAcertos,
   buscarDivisoes,
-  buscarGastosDaCasa,
+  buscarGastosDivididos,
+  buscarSaidasDaFamilia,
   mensagemFamilia,
   registrarAcerto,
 } from "../services/familia";
 import {
   dataDeHoje,
   fraseDoSaldo,
-  saldoDaCasa,
+  saldoPorPar,
   sugestaoDeAcerto,
   textoDoAcerto,
   validarAcerto,
 } from "../utils/divisao";
 import { nomesDosMembros } from "../utils/transacoes";
+import { nomeDoMes } from "../utils/competencia";
 import { paraNumero } from "../utils/numero";
 import { avisar } from "../utils/avisos";
 
@@ -38,8 +40,9 @@ const paraCampo = (v) =>
         maximumFractionDigits: 2,
       });
 
-// Saldo da casa no Início da Família: quem deve a quem, a conta e os
-// acertos (utils/divisao.js e supabase/acerto-etapa-2.sql). O acerto é um
+// Saldo da casa no Início da Família: quem deve a quem entre você e cada
+// pessoa, a conta e os acertos (utils/divisao.js, saldoPorPar). Os gastos
+// são os que cada um divide (supabase/familia-janela.sql). O acerto é um
 // registro na Família: não mexe nas contas pessoais de ninguém.
 // familia: { id, membros } (useEspacos); versao: muda quando o Início
 // grava algo (um gasto novo muda o saldo).
@@ -60,13 +63,16 @@ export default function SaldoDaCasa({ familia, versao = 0 }) {
   useEffect(() => {
     let ativo = true;
     Promise.all([
-      buscarGastosDaCasa(familia.id),
+      buscarGastosDivididos(familia.id),
+      buscarSaidasDaFamilia(familia.id),
       buscarDivisoes(familia.id),
       buscarAcertos(familia.id),
     ])
-      .then(([gastos, divisoes, acertos]) => {
+      .then(([gastos, saidas, divisoes, acertos]) => {
         if (!ativo) return;
-        setDados(divisoes && acertos ? { gastos, divisoes, acertos } : null);
+        setDados(
+          divisoes && acertos ? { gastos, saidas, divisoes, acertos } : null,
+        );
       })
       .catch((err) => ativo && setErro(mensagemFamilia(err)));
     return () => {
@@ -75,7 +81,7 @@ export default function SaldoDaCasa({ familia, versao = 0 }) {
   }, [familia.id, pessoas, versao, recarga]);
 
   const saldo = useMemo(
-    () => (dados ? saldoDaCasa(dados, membros) : null),
+    () => (dados ? saldoPorPar(dados, membros) : null),
     [dados, membros],
   );
   const nomes = nomesDosMembros(membros);
@@ -167,8 +173,8 @@ export default function SaldoDaCasa({ familia, versao = 0 }) {
           {fraseDoSaldo(saldo, brl)}
         </p>
         <p className="mt-1 max-w-prose text-sm text-muda">
-          Pelos gastos da casa pagos com o dinheiro de cada um, a divisão
-          combinada e os acertos já registrados.
+          Pelos gastos que cada um divide com a casa, a divisão combinada de
+          cada mês e os acertos já registrados.
         </p>
       </div>
 
@@ -234,7 +240,7 @@ export default function SaldoDaCasa({ familia, versao = 0 }) {
             O acerto fica registrado na Família e entra no saldo, mas não mexe
             nas contas de ninguém. Para a transferência aparecer na sua conta,
             lance também uma saída (quem pagou) ou uma entrada (quem recebeu) no
-            seu espaço pessoal.
+            seu espaço pessoal, numa categoria que não é dividida com a Família.
           </p>
           <div className="flex gap-2">
             <Button type="submit" className="!w-auto" carregando={ocupado === "registrar"}>
@@ -272,47 +278,48 @@ export default function SaldoDaCasa({ familia, versao = 0 }) {
 
       {/* ---------- A conta (esquerda) e os acertos (direita) ---------- */}
       {detalhes && !form && (
-        <div className="grid grid-cols-1 gap-12 lg:grid-cols-2 lg:gap-16">
+        <div className="grid grid-cols-1 gap-12 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:gap-16">
           <div className="flex min-w-0 flex-col gap-4">
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-borda text-left text-muda">
                   <th className="py-2 pr-4 font-normal">Pessoa</th>
-                  <th className="py-2 pr-4 text-right font-normal">Parte dos gastos</th>
-                  <th className="py-2 pr-4 text-right font-normal">Pagou</th>
+                  <th className="py-2 pr-4 text-right font-normal">Parte dela nos seus gastos</th>
+                  <th className="py-2 pr-4 text-right font-normal">Sua parte nos gastos dela</th>
                   <th className="py-2 pr-4 text-right font-normal">Acertos</th>
                   <th className="py-2 text-right font-normal">Saldo</th>
                 </tr>
               </thead>
               <tbody className="tabular-nums">
-                {saldo.pessoas.map((p) => (
+                {saldo.pares.map((p) => (
                   <tr key={p.chave} className="border-b border-borda/50">
                     <td className="py-2 pr-4 font-semibold text-grafite">{p.rotulo}</td>
-                    <td className="py-2 pr-4 text-right">{brl(p.deveria)}</td>
-                    <td className="py-2 pr-4 text-right">{brl(p.pagou)}</td>
-                    <td className="py-2 pr-4 text-right">{brl(p.acertos)}</td>
-                    <td className="py-2 text-right">
+                    <td className="whitespace-nowrap py-2 pr-4 text-right">{brl(p.aReceber)}</td>
+                    <td className="whitespace-nowrap py-2 pr-4 text-right">{brl(p.aPagar)}</td>
+                    <td className="whitespace-nowrap py-2 pr-4 text-right">{brl(p.acertos)}</td>
+                    <td className="whitespace-nowrap py-2 text-right font-semibold text-grafite">
                       {Math.abs(p.saldo) < 0.005
                         ? "em dia"
                         : p.saldo > 0
-                          ? `recebe ${brl(p.saldo)}`
-                          : `deve ${brl(-p.saldo)}`}
+                          ? `a receber ${brl(p.saldo)}`
+                          : `a pagar ${brl(-p.saldo)}`}
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
             <p className="text-sm text-muda">
-              Parte dos gastos: o total pago com o dinheiro de cada um, vezes a
-              parte da pessoa na divisão de cada mês. Acertos: o que a pessoa
-              pagou a outras, menos o que recebeu. Gastos pagos com conta ou
-              cartão da Família não entram: esse dinheiro já é da casa.
+              Em cada gasto dividido, a parte de cada pessoa vem da divisão
+              combinada do mês em que o gasto conta, recalculada só entre quem
+              participa dele. Acertos: o que você pagou à pessoa, menos o que
+              recebeu dela. Saldo: o que você tem a receber dela ou a pagar a
+              ela.
             </p>
-            {saldo.fora.quantidade > 0 && (
+            {saldo.fora.quantidade > 0 && saldo.desde && (
               <p className="text-sm text-muda">
-                {saldo.fora.quantidade === 1
-                  ? `1 gasto (${brl(saldo.fora.valor)}) é de um mês sem divisão combinada e ficou de fora.`
-                  : `${saldo.fora.quantidade} gastos (${brl(saldo.fora.valor)}) são de meses sem divisão combinada e ficaram de fora.`}
+                Os gastos antes de {nomeDoMes(saldo.desde)} de{" "}
+                {saldo.desde.slice(0, 4)} não entram no saldo: ainda não havia
+                divisão combinada.
               </p>
             )}
           </div>

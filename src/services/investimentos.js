@@ -49,7 +49,7 @@ function lerMovimentosInvestimento(espaco) {
     supabase
       .from("lancamentos")
       .select(
-        "id, data, descricao, tipo, valor, quantidade, aplicacao_id, meta_id, carteira_id, criado_em",
+        "id, data, descricao, tipo, valor, quantidade, aplicacao_id, meta_id, meta_familia_id, carteira_id, criado_em",
         opcoes,
       )
       .eq("espaco_id", espaco)

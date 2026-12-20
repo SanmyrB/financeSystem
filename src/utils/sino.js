@@ -17,6 +17,14 @@ export const textoDoNumero = (n) => (n > 9 ? "9+" : String(n));
 // A frase de cima de cada aviso
 export function frase(aviso) {
   if (aviso.tipo === "mensagem") return aviso.titulo;
+  // Categoria pessoal dividida com a Família (supabase/familia-janela.sql)
+  if (aviso.tipo === "compartilhamento") {
+    const d = aviso.detalhes ?? {};
+    const categoria = d.categoria || "uma categoria";
+    return d.acao === "parou"
+      ? `${aviso.quem} parou de dividir ${categoria} com você`
+      : `${aviso.quem} começou a dividir ${categoria} com você`;
+  }
   if (aviso.tipo === "divisao")
     return `${aviso.quem} propôs uma divisão nova dos gastos da casa`;
   if (aviso.tipo === "excluiu")

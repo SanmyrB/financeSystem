@@ -1,4 +1,5 @@
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
+import { useOutletContext } from "react-router-dom";
 import { ChevronDown, Pencil, Plus, TriangleAlert, X } from "lucide-react";
 import Button from "../components/button";
 import CarrosselCartoes from "../components/carrosselCartoes";
@@ -6,6 +7,7 @@ import Cabecalho from "../components/Cabecalho";
 import TutorialDaPagina from "../components/TutorialDaPagina";
 import ModalCartao from "../components/modalCartao";
 import ModalCarteira from "../components/ModalCarteira";
+import CarteiraDaFamilia from "../components/CarteiraDaFamilia";
 import {
   buscarCarteiras,
   buscarMovimentosDasCarteiras,
@@ -1067,4 +1069,13 @@ const Wallet = ({ session }) => {
   );
 };
 
-export default Wallet;
+// Com a Família em uso, a Carteira mostra as faturas da casa
+// (components/CarteiraDaFamilia.jsx)
+export default function WalletPage(props) {
+  const espacos = useOutletContext();
+  return espacos?.naFamilia ? (
+    <CarteiraDaFamilia {...props} familia={espacos.familia} />
+  ) : (
+    <Wallet {...props} />
+  );
+}

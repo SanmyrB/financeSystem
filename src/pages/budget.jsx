@@ -20,6 +20,7 @@ import useMoeda from "../hooks/useMoeda";
 import {
   atualizarCategoria,
   buscarCategorias,
+  criarCategoria,
   buscarHistorico,
   buscarRealizado,
   buscarBeneficios,
@@ -50,7 +51,21 @@ import {
   incluirMetasNasSecoes,
 } from "../utils/orcamento";
 import { buscarMetasCalculadas } from "../services/investimentos";
-import { linhasInvestimentoOrcamento } from "../utils/investimentos";
+import {
+  buscarAportesDaFamilia,
+  buscarJanelaDoMes,
+  buscarJanelaEntre,
+  buscarMetasDaFamilia,
+} from "../services/familia";
+import {
+  naCategoriaDaCasa,
+  semCategoriaDaCasa,
+} from "../utils/compartilhamentos";
+import {
+  hojeISO,
+  linhasInvestimentoOrcamento,
+  montarMetasDaCasa,
+} from "../utils/investimentos";
 
 const CAMPO =
   "h-10 w-full rounded-lg border border-borda bg-superficie px-3 text-sm text-grafite focus:outline-none focus:ring-4 focus:ring-celeste/60 disabled:opacity-50";
@@ -402,20 +417,40 @@ function baseDoCache() {
   return lidas.every((l) => l !== undefined) ? lidas : null;
 }
 
-function mesDoCache({ ano, mes }) {
+// De onde vem o realizado. No espaço pessoal, dos lançamentos; na Família,
+// da janela: os gastos que cada pessoa divide (services/familia.js)
+const PESSOAL = { realizado: buscarRealizado, historico: buscarHistorico };
+const realizadoDaJanela = Object.assign(
+  async (inicio, fim) => (await buscarJanelaDoMes(inicio, fim)).lista,
+  { agora: (inicio, fim) => buscarJanelaDoMes.agora(inicio, fim)?.lista },
+);
+const DA_FAMILIA = {
+  realizado: realizadoDaJanela,
+  historico: buscarJanelaEntre,
+};
+
+function mesDoCache({ ano, mes }, fontes) {
   const { inicio, fim } = periodoDoMes(ano, mes);
   const antes = janelaHistorico(ano, mes, MESES_HISTORICO);
   const lidas = [
-    buscarRealizado.agora(inicio, fim),
-    buscarHistorico.agora(antes.inicio, antes.fim),
+    fontes.realizado.agora(inicio, fim),
+    fontes.historico.agora(antes.inicio, antes.fim),
   ];
   return lidas.every((l) => l !== undefined) ? lidas : null;
 }
 
 const Budget = ({ session }) => {
-  // A Família cuida só dos gastos da casa: sem as entradas e a sobra
-  // (pages/home.jsx passa os espaços pelo Outlet)
-  const naFamilia = !!useOutletContext()?.naFamilia;
+  // A Família cuida só dos gastos da casa: sem as entradas, a sobra e os
+  // benefícios; o realizado vem da janela (pages/home.jsx passa os espaços
+  // pelo Outlet)
+  const espacos = useOutletContext();
+  const naFamilia = !!espacos?.naFamilia;
+  // Enquanto os espaços carregam, ainda não se sabe de onde ler
+  const espacosProntos = !espacos?.carregando;
+  const fontes = naFamilia ? DA_FAMILIA : PESSOAL;
+  // Com 3 pessoas ou mais, cada um só vê os gastos divididos com ele
+  const tresOuMais = (espacos?.familia?.membros?.length ?? 0) >= 3;
+  const familiaId = espacos?.familia?.id ?? null;
   // Valores em reais, ou escondidos pelo olho do cabeçalho
   const { brl } = useMoeda();
   const hoje = new Date();
@@ -427,7 +462,7 @@ const Budget = ({ session }) => {
   // esqueleto; as buscas abaixo atualizam se estiver velho (services/cache.js)
   const [doCache] = useState(() => ({
     base: baseDoCache(),
-    mes: mesDoCache(periodo),
+    mes: espacosProntos ? mesDoCache(periodo, fontes) : null,
   }));
   const [categorias, setCategorias] = useState(doCache.base?.[0] ?? []);
   const [lancamentos, setLancamentos] = useState(doCache.mes?.[0] ?? []);
@@ -436,18 +471,23 @@ const Budget = ({ session }) => {
     doCache.base?.[1] ?? [],
   );
   const [ligacoes, setLigacoes] = useState(doCache.base?.[2] ?? []);
-  const [metas, setMetas] = useState(() => buscarMetasCalculadas.agora() ?? []);
+  const [metas, setMetas] = useState(() =>
+    espacosProntos && !naFamilia ? (buscarMetasCalculadas.agora() ?? []) : [],
+  );
+  // Família: os aportes de cada pessoa para as metas da casa
+  const [aportesDaCasa, setAportesDaCasa] = useState([]);
   const [mostrarInativas, setMostrarInativas] = useState(false);
   const [editando, setEditando] = useState(null);
   const [aviso, setAviso] = useState(null); // { tipo: "ok" | "erro", texto }
 
   // versao muda a cada salvar no modal e força a busca de novo
   const [versao, setVersao] = useState(0);
-  const chave = `${periodo.ano}-${periodo.mes}-${versao}`;
+  const chave = `${periodo.ano}-${periodo.mes}-${versao}-${naFamilia}`;
   const [carregado, setCarregado] = useState(doCache.mes ? chave : null);
   const [categoriasOk, setCategoriasOk] = useState(!!doCache.base);
   // Sem o mês escolhido (ou sem as categorias) ainda: esqueleto, não R$ 0,00
   const esperando =
+    !espacosProntos ||
     !categoriasOk ||
     !(carregado ?? "").startsWith(`${periodo.ano}-${periodo.mes}-`);
   const recarregar = useCallback(() => setVersao((v) => v + 1), []);
@@ -470,18 +510,40 @@ const Budget = ({ session }) => {
         setCategoriasOk(true);
       })
       .catch((err) => setAviso({ tipo: "erro", texto: mensagemDeErro(err) }));
-    // Metas (para o orçado e o realizado de Investimentos). Se falhar, a
-    // página segue só com as categorias.
-    buscarMetasCalculadas().then(setMetas).catch(console.error);
   }, [versao]);
 
+  // Metas (para o orçado e o realizado de Investimentos). Na Família, as
+  // metas da casa somam só os aportes (utils/investimentos.js). Se falhar,
+  // a página segue só com as categorias.
   useEffect(() => {
+    if (!espacosProntos) return;
+    let ativo = true;
+    const ler = naFamilia
+      ? Promise.all([
+          buscarMetasDaFamilia(familiaId),
+          buscarAportesDaFamilia(),
+        ]).then(([ms, aps]) => [montarMetasDaCasa(ms, aps, hojeISO()), aps])
+      : buscarMetasCalculadas().then((ms) => [ms, []]);
+    ler
+      .then(([ms, aps]) => {
+        if (!ativo) return;
+        setMetas(ms);
+        setAportesDaCasa(aps);
+      })
+      .catch(console.error);
+    return () => {
+      ativo = false;
+    };
+  }, [versao, espacosProntos, naFamilia, familiaId]);
+
+  useEffect(() => {
+    if (!espacosProntos) return;
     let ativo = true;
     const { inicio, fim } = periodoDoMes(periodo.ano, periodo.mes);
     const antes = janelaHistorico(periodo.ano, periodo.mes, MESES_HISTORICO);
     Promise.all([
-      buscarRealizado(inicio, fim),
-      buscarHistorico(antes.inicio, antes.fim),
+      fontes.realizado(inicio, fim),
+      fontes.historico(antes.inicio, antes.fim),
     ])
       .then(([lanc, hist]) => {
         if (!ativo) return;
@@ -493,42 +555,91 @@ const Budget = ({ session }) => {
     return () => {
       ativo = false;
     };
-  }, [periodo, chave]);
+  }, [periodo, chave, espacosProntos, fontes]);
 
-  const realizado = useMemo(
-    () => realizadoPorCategoria(lancamentos),
-    [lancamentos],
+  // Na Família, cada gasto entra na categoria da casa de mesmo nome; os de
+  // nome que a casa não tem ficam fora dos grupos (foraDaCasa)
+  // e os aportes do mês para as metas da casa entram em Investimentos
+  const doMes = useMemo(() => {
+    if (!naFamilia) return lancamentos;
+    const { inicio, fim } = periodoDoMes(periodo.ano, periodo.mes);
+    const aportes = aportesDaCasa
+      .filter((a) => a.data >= inicio && a.data < fim)
+      .map((a) => ({
+        id: `aporte-${a.id}`,
+        tipo: a.tipo,
+        valor: Number(a.valor),
+        meta_id: a.meta_id,
+        data: a.data,
+      }));
+    return [...naCategoriaDaCasa(lancamentos, categorias), ...aportes];
+  }, [naFamilia, lancamentos, categorias, aportesDaCasa, periodo]);
+  const anteriores = useMemo(
+    () => (naFamilia ? naCategoriaDaCasa(historico, categorias) : historico),
+    [naFamilia, historico, categorias],
   );
+  const foraDaCasa = useMemo(
+    () => (naFamilia ? semCategoriaDaCasa(doMes) : []),
+    [naFamilia, doMes],
+  );
+  const [criando, setCriando] = useState(null);
+
+  const realizado = useMemo(() => realizadoPorCategoria(doMes), [doMes]);
 
   const beneficios = useMemo(
     () =>
-      montarBeneficios(carteirasBeneficio, ligacoes, categorias, lancamentos),
-    [carteirasBeneficio, ligacoes, categorias, lancamentos],
+      montarBeneficios(
+        naFamilia ? [] : carteirasBeneficio,
+        ligacoes,
+        categorias,
+        doMes,
+      ),
+    [naFamilia, carteirasBeneficio, ligacoes, categorias, doMes],
   );
 
   const orcamentos = useMemo(
     () => orcadosComBeneficios(categorias, beneficios.creditoPorCategoria),
     [categorias, beneficios],
   );
-  const medianas = useMemo(() => medianaPorCategoria(historico), [historico]);
+  const medianas = useMemo(
+    () => medianaPorCategoria(anteriores),
+    [anteriores],
+  );
   const secoes = useMemo(
     () =>
       incluirMetasNasSecoes(
         montarSecoes(categorias, orcamentos, realizado, mostrarInativas),
-        linhasInvestimentoOrcamento(metas, lancamentos),
+        linhasInvestimentoOrcamento(metas, doMes),
       ),
-    [categorias, orcamentos, realizado, mostrarInativas, metas, lancamentos],
+    [categorias, orcamentos, realizado, mostrarInativas, metas, doMes],
   );
   const resumo = useMemo(
-    () =>
-      resumoOrcamento(secoes, realizado, beneficios, lancamentos, categorias),
-    [secoes, realizado, beneficios, lancamentos, categorias],
+    () => resumoOrcamento(secoes, realizado, beneficios, doMes, categorias),
+    [secoes, realizado, beneficios, doMes, categorias],
   );
 
   const qtdPendentes = pendentes(categorias);
   const temInativas = categorias.some((c) => !c.ativa);
 
   // ---------- Ações ----------
+
+  // Família: cria na casa a categoria de um gasto que ficou de fora, com o
+  // mesmo nome, para ele entrar no orçamento (a classificação fica para depois)
+  async function criarNaCasa(item) {
+    setCriando(item.chave);
+    try {
+      await criarCategoria({
+        nome: item.nome,
+        privada: false,
+        ...camposDaClassificacao("a_classificar"),
+      });
+      recarregar();
+    } catch (err) {
+      avisarErro(err);
+    } finally {
+      setCriando(null);
+    }
+  }
 
   // Classificação: muda na tela na hora; se o banco recusar, volta
   async function mudarClassificacao(id, valor) {
@@ -793,6 +904,16 @@ const Budget = ({ session }) => {
         </Button>
       </Cabecalho>
 
+      {naFamilia && (
+        <p className="-mt-4 max-w-3xl text-sm text-muda">
+          Quanto a casa quer gastar em cada categoria. O realizado soma os
+          gastos que cada pessoa divide com a casa, juntando pelo nome da
+          categoria: "Mercado" no espaço pessoal entra em "Mercado" aqui.
+          {tresOuMais &&
+            " Com três pessoas ou mais, entram só os gastos divididos com você."}
+        </p>
+      )}
+
       {aviso && (
         <div
           className={`flex items-start justify-between gap-3 rounded-xl px-4 py-3 text-sm ${
@@ -907,6 +1028,36 @@ const Budget = ({ session }) => {
         </p>
       )}
 
+      {foraDaCasa.length > 0 && (
+        <section className="-mt-3 flex flex-col gap-2 text-sm">
+          <p className="max-w-3xl text-muda">
+            {brl(foraDaCasa.reduce((s, x) => s + x.valor, 0))} em gastos
+            divididos estão em categorias que a casa não tem. Eles entram nas
+            Saídas, mas em nenhum grupo. Criando a categoria aqui, com o mesmo
+            nome, eles entram no orçamento.
+          </p>
+          <ul className="flex flex-wrap gap-2">
+            {foraDaCasa.map((x) => (
+              <li
+                key={x.chave}
+                className="flex items-center gap-3 rounded-full bg-cartao py-1 pl-3 pr-1"
+              >
+                <span className="font-medium text-grafite">{x.nome}</span>
+                <span className="tabular-nums text-muda">{brl(x.valor)}</span>
+                <button
+                  type="button"
+                  onClick={() => criarNaCasa(x)}
+                  disabled={criando !== null}
+                  className="rounded-full bg-ardosia px-3 py-1 text-xs font-semibold text-cartao transition hover:bg-ardosia-forte disabled:opacity-60"
+                >
+                  {criando === x.chave ? "Criando…" : "Criar na casa"}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       {beneficios.lista.length > 0 && (
         <section
           data-tour="beneficios"
@@ -981,7 +1132,9 @@ const Budget = ({ session }) => {
           data-tour="grupos"
           className="rounded-2xl border border-dashed border-borda p-6 text-sm text-muda"
         >
-          Nenhuma categoria ainda. Crie a primeira em "Categorias".
+          {naFamilia
+            ? 'A casa ainda não tem categorias. Crie em "Categorias", com os mesmos nomes que vocês usam no espaço pessoal.'
+            : 'Nenhuma categoria ainda. Crie a primeira em "Categorias".'}
         </p>
       ) : (
         // Uma folha só para todos os grupos: são o formulário do orçamento

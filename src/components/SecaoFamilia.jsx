@@ -4,14 +4,16 @@ import Button from "./button";
 import Input from "./input";
 import Esqueleto from "./Esqueleto";
 import DivisaoDaCasa from "./DivisaoDaCasa";
+import CategoriasDivididas from "./CategoriasDivididas";
 import useMoeda from "../hooks/useMoeda";
-import { fraseDoSaldo, saldoDaCasa } from "../utils/divisao";
+import { fraseDoSaldo, saldoPorPar, temSaldoEmAberto } from "../utils/divisao";
 import {
   buscarAcertos,
   buscarConviteAtivo,
   buscarDivisoes,
   buscarFamilia,
-  buscarGastosDaCasa,
+  buscarGastosDivididos,
+  buscarSaidasDaFamilia,
   cancelarConvite,
   criarConvite,
   criarFamilia,
@@ -39,13 +41,16 @@ function ConfirmarSaida({ familia, saindo, onCancelar, onSair }) {
     if (sozinho) return;
     let ativo = true;
     Promise.all([
-      buscarGastosDaCasa(familia.id),
+      buscarGastosDivididos(familia.id),
+      buscarSaidasDaFamilia(familia.id),
       buscarDivisoes(familia.id),
       buscarAcertos(familia.id),
     ])
-      .then(([gastos, divisoes, acertos]) => {
+      .then(([gastos, saidas, divisoes, acertos]) => {
         if (ativo)
-          setDados(divisoes && acertos ? { gastos, divisoes, acertos } : null);
+          setDados(
+            divisoes && acertos ? { gastos, saidas, divisoes, acertos } : null,
+          );
       })
       .catch((err) => {
         console.error(err);
@@ -57,11 +62,11 @@ function ConfirmarSaida({ familia, saindo, onCancelar, onSair }) {
   }, [familia.id, sozinho]);
 
   const saldo = useMemo(
-    () => (dados ? saldoDaCasa(dados, familia.membros) : null),
+    () => (dados ? saldoPorPar(dados, familia.membros) : null),
     [dados, familia.membros],
   );
-  const eu = saldo?.temDivisao ? saldo.pessoas.find((p) => p.eu) : null;
-  const emAberto = eu && Math.abs(eu.saldo) >= 0.005;
+  const comDivisao = !!saldo?.temDivisao;
+  const emAberto = comDivisao && temSaldoEmAberto(saldo);
 
   return (
     <div
@@ -80,7 +85,7 @@ function ConfirmarSaida({ familia, saindo, onCancelar, onSair }) {
       ) : (
         <>
           {dados === undefined && <Esqueleto className="h-5 w-64" />}
-          {eu && !emAberto && <p>{fraseDoSaldo(saldo, brl)}</p>}
+          {comDivisao && !emAberto && <p>{fraseDoSaldo(saldo, brl)}</p>}
           {emAberto && (
             <p>
               <strong>{fraseDoSaldo(saldo, brl)}</strong> Se quiserem acertar
@@ -320,6 +325,9 @@ export default function SecaoFamilia({ embutida = false }) {
               </li>
             ))}
           </ul>
+
+          {/* ---------- O que eu divido (modelo 2) ---------- */}
+          <CategoriasDivididas familia={familia} />
 
           {/* ---------- Divisão dos gastos da casa ---------- */}
           <DivisaoDaCasa familia={familia} />

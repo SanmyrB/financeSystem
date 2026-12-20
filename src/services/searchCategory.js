@@ -78,7 +78,7 @@ export const buscarRealizado = comCache(
         supabase
           .from("lancamentos")
           .select(
-            "categoria_id, carteira_id, tipo, valor, meta_id, data, forma_pagamento, cartao_id",
+            "categoria_id, carteira_id, tipo, valor, meta_id, meta_familia_id, data, forma_pagamento, cartao_id",
             opcoes,
           )
           .eq("espaco_id", espaco)

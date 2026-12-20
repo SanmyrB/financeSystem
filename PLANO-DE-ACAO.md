@@ -15,7 +15,8 @@ Plano montado em 16/12/2026 a partir da pesquisa no Reclame Aqui sobre apps pare
 | 3.1 | Mostrar quem lançou, na Família | 3 | Feito (17/12): publicado e testado com a conta da outra pessoa | Não |
 | 3.2 | Avisar quando a outra pessoa mexe no que é seu | 3 | Pronto e testado (17/12): sino de avisos + mensagens do administrador, `supabase/avisos.sql` nos dois projetos; publicar junto com o item 1 | Não |
 | 3.3 | Testar o convite do começo ao fim | 3 | Feito (17/12) com a conta de teste do A Par. Refazer o caso "pessoa sem conta" quando o item 1 estiver no ar | Não |
-| 3.4 | Divisão e acerto entre o casal | 3 | Etapas 1 e 2 prontas e testadas (17/12), SQL nos dois projetos; publicar junto com o item 1 | Não |
+| 3.4 | Divisão e acerto entre o casal | 3 | Etapas 1 e 2 prontas e testadas (17/12), SQL nos dois projetos. A Família vai mudar com o 3.5, por isso não publica antes dele | Não |
+| 3.5 | A Família como janela das contas pessoais (modelo 2) | 3 | Decidido em 19/12 (`MODELO-DO-ACERTO.md`). Banco parte 1 (`familia-janela.sql`) rodado nos dois projetos; telas parte 1 (escolha das categorias) testada; parte 2 (Início e Transações como janela) testada; parte 3 (acerto por par) testada; partes 1 a 6 testadas; parte 7 (sino só no pessoal) pronta para testar; depois, o banco parte 2 e os textos antigos na publicação | Sim |
 | 4 | Regras para quando o app for pago | 4 | Só anotar | Não |
 
 **Ordem sugerida:** 0 → 1 → 2.3 → 3.3 → 3.1 → 3.4 → 2.1 → 3.2 → 2.2, com o 2.4 ao longo do caminho e o 4 anotado já.
@@ -317,6 +318,115 @@ Testes feitos em 17/12, todos funcionando. A etapa 1 continua só no ambiente lo
 - Ajustes pedidos depois dos testes (17/12): "Como chegamos nesse número" em duas colunas (a conta à esquerda, os acertos à direita), sem o espaço vazio à direita; e Pix na forma de pagamento da nova saída, ao lado de Débito e Crédito (nos dois espaços).
 - [ ] Publicar as etapas 1 e 2 (branch, prévia da Vercel, main). **Decidido em 17/12:** esperar o item 1 (e-mails pelo Gmail) ficar pronto e publicar tudo junto, numa vez só.
 
+### 3.5 A Família como janela das contas pessoais (modelo 2), 19/12/2026
+
+O Sanmyr percebeu que estava lançando o mesmo gasto duas vezes, uma no pessoal e outra na Família. No modelo novo, todo gasto é lançado só no pessoal. Cada pessoa escolhe quais categorias divide com a Família e com quem, e a Família vira uma janela: mostra valor, data, categoria e quem pagou, sem a descrição, e não recebe lançamentos. A divisão, o saldo e o acerto continuam.
+
+O modelo completo, com exemplo, regras, esboço do banco e o que sai do modelo 1, está no `MODELO-DO-ACERTO.md`.
+
+- **Decidido em 19/12:** só por categoria; com quem, por categoria; sem descrição; janela pura (a conta conjunta fica para depois).
+- **Decidido depois, também em 19/12:** percentual reescalado quando a categoria é dividida com parte da Família; quem sai vira um registro fixo; o sino fica só no pessoal; a Família tem Início, Transações, Carteira (a fatura da casa de cada membro), Orçamento (pelo nome da categoria) e Metas (cada um aporta do próprio espaço); ligar uma categoria mostra também os gastos antigos; na migração, os gastos que só existem na Família são apagados.
+- **Publicação:** a parte da Família espera o modelo 2. O resto (lixeira, sino, faturas por mês, segurança e testes automáticos) pode ir para a `main` junto com o item 1.
+
+**Banco, parte 1 (`supabase/familia-janela.sql`, 19/12/2026).** Só acrescenta: o app de hoje continua igual, e nenhum dado muda. Testado numa cópia do banco (PGlite) em 93 casos, com 9 controles negativos. A parte 2 (migração dos gastos que estão na Família) roda só junto com a publicação das telas novas.
+
+- [x] Rodar o `familia-janela.sql` no projeto de **testes** (SQL Editor). A conferência do fim deve mostrar 12 linhas, todas "OK".
+- [x] Rodar o mesmo arquivo no projeto **real**. De novo, 12 linhas "OK".
+- [x] Abrir o A Par (`npm run dev`) e conferir que nada mudou: Início, Transações, Família e o sino funcionam como antes.
+
+Em 19/12/2026: o Sanmyr rodou nos dois projetos, as conferências deram "OK" e o app continuou igual.
+
+**Telas, parte 1: "O que eu divido com a Família" (Configurações › Família), 19/12/2026.** Por enquanto, a escolha só fica gravada: a Família ainda não mostra esses gastos (isso é a parte 2 das telas). Conferido num navegador com dados de mentira (6 cenários).
+
+- [x] No espaço **Eu**, abrir Configurações › Família. Aparece "O que eu divido com a Família", com as suas categorias de saída. As privadas e as de entrada não aparecem.
+- [x] Ligar uma categoria: aparece o aviso "… agora aparece na Família." Atualizar a página (F5): continua ligada.
+- [x] Desligar a mesma categoria (no mesmo mês): aparece "… não aparece mais na Família." Fica como se nunca tivesse ligado.
+- [x] Categorias com o mesmo nome de uma categoria da Família mostram a etiqueta "nome da casa".
+- [x] Abrir "Nomes da casa que você ainda não tem" e clicar num nome: a categoria é criada no seu espaço pessoal (confira em Orçamento › Categorias) e já aparece ligada.
+- [x] Com a conta de teste da Família: o sino mostra que você começou a dividir e, ao desligar, que parou.
+- [x] Trocar para o espaço **Família** e abrir Configurações: a seção mostra as mesmas categorias pessoais (não as da Família).
+
+Em 19/12/2026: o Sanmyr fez todos os testes da parte 1 e deu certo.
+
+**Telas, parte 2: o Início e as Transações da Família como janela, 19/12/2026.** Com a Família em uso, as duas páginas leem os gastos que cada pessoa divide (função `familia_gastos`), sem a descrição e sem "Nova transação". O "Acerto da casa" ainda usa os gastos antigos da Família: muda na próxima parte. Carteira, Orçamento e Metas da Família também ficam para as próximas partes. Conferido num navegador com dados de mentira (4 cenários).
+
+- [x] No espaço **Eu**, com pelo menos uma categoria dividida: em Transações, os lançamentos dela mostram a etiqueta "dividido". Passar o mouse mostra quem vê.
+- [x] Trocar para **Família** e abrir o Início: a frase soma os gastos divididos do mês (os seus e os da outra pessoa), sem "Nova transação" e sem "Entrou".
+- [x] Em "Gastos por categoria", categorias com o mesmo nome (a sua e a da outra pessoa) aparecem numa linha só. Se a categoria da Família de mesmo nome tem valor orçado, aparece "de R$ …".
+- [x] A revisão da semana da Família mostra só "Gastos" e a categoria que mais mudou.
+- [x] Abrir Transações na Família: lista com data, categoria, quem pagou, cartão e valor, sem a descrição. "Quem pagou" soma o total de cada um. Os filtros de categoria e de pessoa funcionam.
+- [x] Uma compra no crédito aparece no mês da fatura, com a etiqueta "fatura de …", e o cartão com a parcela (ex.: "Roxinho, 1/3").
+- [x] Com a conta de teste da Família: os gastos que ela divide aparecem para você, e os seus aparecem para ela. Um gasto de categoria que não está dividida não aparece.
+- [x] Voltar para **Eu**: Início e Transações continuam como antes.
+
+Em 19/12/2026: o Sanmyr testou a parte 2 e aprovou.
+
+**Telas, parte 3: o acerto da casa no modelo 2, 19/12/2026.** O "Acerto da casa" (Início da Família) e o saldo mostrado antes de "Sair da Família" passam a usar os gastos divididos. A conta é **por par**: você e cada pessoa. Em cada gasto, a parte de cada um vem da divisão combinada do mês em que o gasto conta, recalculada só entre quem participa dele. Quem saiu entra pelo registro fixo, numa linha "Quem saiu da Família". Conferido num navegador com dados de mentira (6 cenários).
+
+- [x] Trocar para **Família** e abrir o Início. Com uma divisão combinada, o "Acerto da casa" mostra uma frase por pessoa com conta em aberto (ex.: "Ana deve R$ 176,00 a você.").
+- [x] Conferir o valor de cabeça com um caso simples: some o que cada um dividiu nos meses com divisão; a outra pessoa deve a parte dela nos seus gastos, e você deve a sua nos gastos dela.
+- [x] "Como chegamos nesse número": tabela por pessoa com "Parte dela nos seus gastos", "Sua parte nos gastos dela", "Acertos" e "Saldo" ("a receber" ou "a pagar"). Se há gastos antes da primeira divisão, aparece "Os gastos antes de <mês> não entram no saldo".
+- [x] "Registrar acerto" já vem preenchido com quem paga, quem recebe e o valor. Registrar e conferir que a frase muda. Apagar o acerto de teste.
+- [x] Em Configurações › Família, clicar em "Sair da Família" (sem confirmar): a caixa mostra a mesma frase do saldo. Clicar em "Cancelar".
+
+Em 19/12/2026: o Sanmyr testou a parte 3 e aprovou.
+
+**Telas, parte 4: a Carteira da Família, 19/12/2026.** Com a Família em uso, a Carteira mostra "Faturas da casa": a fatura do cartão de cada pessoa, só com os gastos que ela divide, deste mês em diante (inclusive as parcelas futuras). Só leitura, sem "Novo cartão" e sem as contas da Família: cada um paga a própria fatura no espaço pessoal, e a Família não sabe se a fatura já foi paga. Conferido num navegador com dados de mentira.
+
+- [x] No espaço **Eu**, comprar no crédito numa categoria dividida (ou usar uma compra que já existe).
+- [x] Trocar para **Família** e abrir a Carteira: aparece "Faturas da casa", uma linha por mês, com quem e qual cartão ("Você (Nubank) e Ana (Roxinho)"), os vencimentos e a parte da casa.
+- [x] Clicar no mês: abre a fatura de cada pessoa e cartão, com o vencimento e as compras (categoria, data da compra e parcela), sem a descrição.
+- [x] Uma compra parcelada aparece em cada mês da fatura, com "parcela 1/3", "2/3"...
+- [x] As compras à vista (débito, Pix) não aparecem na Carteira, só nas Transações.
+- [x] Voltar para **Eu**: a Carteira pessoal continua igual (cartões, contas, próximas faturas e pagar fatura).
+
+Em 19/12/2026: o Sanmyr testou a parte 4 e aprovou.
+
+**Telas, parte 5: o Orçamento da Família, 19/12/2026.** As linhas do orçamento são as categorias da casa (o orçado fica nelas, como antes). O realizado vem dos gastos que cada pessoa divide, juntados pelo nome da categoria ("Mercado" no pessoal entra em "Mercado" da casa, sem diferença de maiúsculas e acentos). O gasto de uma categoria que a casa não tem entra nas Saídas, mas em nenhum grupo, e aparece num aviso com o botão "Criar na casa", que cria a categoria com o mesmo nome (a classificar). Sem entradas, sobra e benefícios. Com três pessoas ou mais, o texto avisa que entram só os gastos divididos com você. Investimentos continua com as metas da casa; os aportes entram na parte das Metas. Conferido num navegador com dados de mentira.
+
+- [x] Trocar para **Família** e abrir o Orçamento: aparece o texto "Quanto a casa quer gastar em cada categoria..." e só Saídas e Investimentos em cima.
+- [x] Uma categoria da casa com o mesmo nome de uma categoria dividida (por exemplo "Mercado") mostra no Realizado a soma do que cada pessoa gastou nela no mês.
+- [x] Mudar o orçado de uma categoria da casa e trocar de página e voltar: o valor ficou salvo.
+- [x] Se alguém divide uma categoria que a casa não tem, aparece o aviso com o nome e o valor. Clicar em "Criar na casa": a categoria aparece em "A classificar", já com o realizado. Classificar e dar um orçado.
+- [x] Trocar o mês no seletor: os números acompanham.
+- [x] Voltar para **Eu**: o Orçamento pessoal continua igual (entradas, sobra, benefícios).
+
+Em 19/12/2026: o Sanmyr testou a parte 5 e aprovou.
+
+**Telas, parte 6: as Metas da Família, 19/12/2026.** Com a Família em uso, Metas e investimentos mostra as metas da casa: o valor (aportes menos resgates, sem o rendimento), o alvo, o quanto por mês até o prazo, quanto cada pessoa aportou e a lista dos aportes. Qualquer membro cria, edita e encerra as metas (só de valor fixo, sem reserva de emergência). Não há aplicações nem "Novo aporte" na Família. No espaço **Eu**, o "Novo aporte" mostra as metas da Família num grupo próprio; o aporte fica na aplicação pessoal e aponta para a meta da casa. No histórico da aplicação ele aparece com "(meta da Família)", e no Orçamento pessoal entra na linha "Metas da Família", fora de "Aportes sem meta". No Orçamento da casa, cada meta mostra o orçado por mês e os aportes do mês. Conferido num navegador com dados de mentira.
+
+- [x] Trocar para **Família** e abrir Metas e investimentos: aparece "As metas da casa...", sem a aba Investimentos e sem "Novo aporte".
+- [x] Clicar em "Nova meta": o formulário não oferece reserva de emergência. Criar uma meta com valor e prazo.
+- [x] Voltar para **Eu**, abrir "Novo aporte", escolher uma aplicação de renda fixa: no campo Meta aparece o grupo "Metas da Família" com a meta criada. Escolher ela: aparece o aviso "O dinheiro continua na sua aplicação...". Registrar.
+- [x] No histórico da aplicação, o aporte aparece com "(meta da Família)". No Orçamento pessoal, em Investimentos, aparece a linha "Metas da Família" com o valor.
+- [x] Trocar para **Família**: a meta mostra o valor, "Você" com o aporte e, em "Ver os aportes", a data e o valor (sem a aplicação).
+- [x] Se a outra pessoa também aportar, cada uma aparece com o seu total.
+- [x] Registrar um resgate da meta da Família no espaço **Eu**: na Família, o valor da meta diminui e o resgate aparece com "(resgate)".
+
+Em 19/12/2026: o Sanmyr testou a parte 6. Tudo certo, menos o resgate: dava para tirar mais do que estava guardado, e a meta de teste ficou em −R$ 200,00. Corrigido: o resgate ligado a uma meta vai só até o que ela tem naquela aplicação. Numa meta da Família, isso são os seus aportes menos os seus resgates ali (cada um só tira o que colocou). Numa meta pessoal, é o valor de hoje da meta ali. No campo da meta, o resgate mostra quanto há ("seus aportes aqui: R$ 300,00"). Conferido num navegador com dados de mentira.
+
+- [x] No espaço **Eu**, apagar o resgate de teste que deixou a meta negativa: Metas e investimentos › aba Investimentos › histórico da aplicação › excluir o resgate. Na Família, a meta volta ao valor certo.
+- [x] Abrir "Novo aporte" › Resgate e escolher a meta da Família: a opção mostra "seus aportes aqui: R$ ...".
+- [x] Tentar resgatar mais do que isso: aparece "Esta meta tem R$ ... em <aplicação> vindos dos seus aportes. Resgate até esse valor." e nada é gravado.
+- [x] Resgatar até esse valor: grava, e na Família a meta diminui.
+- [x] O mesmo numa meta pessoal: resgatar mais do que a meta tem na aplicação é barrado.
+
+Em 19/12/2026: criar de novo uma meta com o nome de outra dava "já existe", sem ela aparecer. Motivo: "Encerrar meta" só esconde; a meta continua no banco com o nome e os aportes, e o nome é único por espaço. Corrigido sem SQL: as metas encerradas aparecem no fim da aba Metas (pessoal e Família), em "Metas encerradas (N)", com o botão "Reativar", e o erro do nome repetido explica isso. A reserva de emergência encerrada só reativa se não houver outra ativa (na Família, não reativa).
+
+- [x] Na **Família**, abrir Metas e investimentos: no fim da página aparece "Metas encerradas (N)". Abrir e conferir a meta encerrada.
+- [x] Tentar criar uma meta com o mesmo nome dela: aparece "Já existe uma meta com esse nome, talvez encerrada...".
+- [x] Clicar em "Reativar": a meta volta, com os aportes de antes.
+- [x] No espaço **Eu**, o mesmo vale para as metas pessoais encerradas.
+
+Em 19/12/2026: o Sanmyr testou as correções da parte 6 (resgate e metas encerradas) e aprovou. O aporte e o resgate de teste foram apagados direto no banco.
+
+**Telas, parte 7: o sino só no espaço pessoal, 19/12/2026.** Com a Família em uso, o sino some do cabeçalho de todas as páginas. Os avisos são da pessoa, inclusive os da Família (proposta de divisão, categoria dividida com você), e aparecem no sino quando ela volta para **Eu**. Nada muda no banco. Conferido num navegador com dados de mentira (Início, Transações, Carteira, Orçamento, Metas e Configurações na Família, e o Início pessoal).
+
+- [ ] Trocar para **Família**: o sino não aparece no topo de nenhuma página.
+- [ ] Voltar para **Eu**: o sino aparece, com o número de avisos novos.
+- [ ] Com a outra pessoa, começar a dividir uma categoria com você (ou propor uma divisão): o aviso chega no sino do espaço **Eu**, mesmo se você estiver na Família na hora.
+- [x] No Orçamento da **Família**, em Investimentos, a meta aparece com o orçado por mês e o aporte do mês no realizado.
+
 ### Ajustes da Família, 18/12/2026
 
 Pedidos do Sanmyr depois de revisar o que faltava na Família:
@@ -369,10 +479,12 @@ Testado em 18/12/2026 pelo Sanmyr. Na prévia, o único aviso no console foi o b
 2. **Token de acesso de 1 hora para 15 minutos** (painel do Supabase, sem código). Diminui o tempo em que uma sessão encerrada ainda funciona. Era o achado 17 da auditoria de 16/12. Fechar de vez exigiria uma regra no banco que confere se a sessão ainda existe; fica para depois, se for preciso.
 
 **Para fazer e testar:**
-- [ ] Depois do push, abrir a aba **Actions** do repositório no GitHub: a rotina "Testes" deve terminar com o ✓ verde (leva uns 2 minutos).
-- [ ] No painel do Supabase, no projeto **real**: Authentication › Sessions (ou Project Settings › JWT Keys, se não estiver lá). No campo do tempo de validade do token de acesso (em segundos, hoje 3600), colocar **900** e salvar. O projeto de testes não precisa, porque o app não usa ele.
+- [x] Depois do push, abrir a aba **Actions** do repositório no GitHub: a rotina "Testes" deve terminar com o ✓ verde (leva uns 2 minutos).
+- [x] No painel do Supabase, no projeto **real**: Authentication › Sessions (ou Project Settings › JWT Keys, se não estiver lá). No campo do tempo de validade do token de acesso (em segundos, hoje 3600), colocar **900** e salvar. O projeto de testes não precisa, porque o app não usa ele.
 - [ ] Sair do A Par, entrar de novo e usar normalmente por mais de 15 minutos: o app continua funcionando, sem pedir login.
 - [ ] (Opcional) Para conferir o valor: F12 › Application › Local Storage › a chave `sb-…-auth-token`. O campo `expires_in` deve mostrar 900. Não copie nem cole o conteúdo dessa chave: ele tem o token da sua sessão.
+
+Em 18/12/2026: o commit d9010d5 passou na rotina "Testes" do GitHub (24 segundos, todos os passos com ✓), e o Sanmyr trocou a validade para 900 no projeto real.
 
 ---
 

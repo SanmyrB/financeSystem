@@ -100,16 +100,41 @@ function consulta(tabela) {
   return construtor;
 }
 
+// Chamada de função do banco: responde sempre sem dados. Como a de verdade,
+// aceita filtros, ordem e faixa depois (funções que devolvem tabela).
+function chamada(nome, args, opcoes) {
+  const q = { rpc: nome, args, filtros: [], ordem: [], metodo: "select" };
+  q.contar = opcoes?.count === "exact";
+  banco.consultas.push(q);
+  const responder = () =>
+    banco.erro
+      ? { data: null, error: banco.erro, count: null }
+      : { data: null, error: null, count: q.contar ? 0 : null };
+  const construtor = new Proxy(
+    {},
+    {
+      get(_, metodo) {
+        if (typeof metodo === "symbol") return undefined;
+        if (metodo === "then")
+          return (ok, falha) =>
+            Promise.resolve(banco.portao).then(responder).then(ok, falha);
+        return (...a) => {
+          if (metodo === "select") q.campos = a[0] ?? "*";
+          else if (metodo === "order") q.ordem.push([a[0], a[1]?.ascending ?? true]);
+          else if (metodo === "range") q.faixa = a;
+          else q.filtros.push([metodo, ...a]);
+          return construtor;
+        };
+      },
+    },
+  );
+  return construtor;
+}
+
 export const conexaoFalsa = {
   supabase: {
     from: consulta,
-    async rpc(nome, args) {
-      banco.consultas.push({ rpc: nome, args });
-      await banco.portao;
-      return banco.erro
-        ? { data: null, error: banco.erro }
-        : { data: null, error: null };
-    },
+    rpc: chamada,
     auth: {
       onAuthStateChange(ouvinte) {
         banco.ouvintes.push(ouvinte);

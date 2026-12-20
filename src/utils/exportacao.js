@@ -35,6 +35,8 @@ export const TABELAS_DA_COPIA = [
   { nome: "divisao_aceites", ordem: ["divisao_id", "user_id"] },
   // Acertos entre as pessoas da Família (supabase/acerto-etapa-2.sql)
   { nome: "acertos", ordem: ["id"] },
+  // Categorias pessoais divididas com a Família (supabase/familia-janela.sql)
+  { nome: "compartilhamentos", ordem: ["id"] },
 ];
 
 // Tabelas que o app usa e ficam fora da lista acima, e o motivo
@@ -42,6 +44,8 @@ export const FORA_DA_COPIA = {
   perfis:
     'o nome da pessoa vai em "conta"; os perfis dos outros membros da Família não são dados dela',
   espaco_convites: "são códigos de convite temporários, não dados da pessoa",
+  familia_saidas:
+    "é o registro fixo dos gastos de quem saiu da Família, guardado para quem fica; quem saiu já não lê",
 };
 
 // Nome do espaço como aparece no app: o pessoal é "Eu"

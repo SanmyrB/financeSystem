@@ -466,6 +466,88 @@ export function montarMetas(metas, investimentos, movimentos, gasto, hoje) {
     );
 }
 
+// Metas da Família (modelo 2, MODELO-DO-ACERTO.md): cada pessoa aporta do
+// próprio espaço pessoal, e a meta soma só o que foi aportado (aportes −
+// resgates), sem o rendimento, que fica na aplicação de cada um. Sem
+// reserva de emergência (o alvo dela depende de gastos que a casa não tem).
+// aportes: familia_aportes { id, dono, meta_id, tipo, valor, data }
+// Devolve as metas ativas com valor, alvo, falta, pct, concluida,
+// sugerido, mesesRestantes, prazoPassou, porPessoa [{ dono, valor }] e
+// movimentos (os aportes e resgates da meta, do mais novo ao mais antigo).
+export function montarMetasDaCasa(metas, aportes, hoje) {
+  const atual = indiceMes(hoje);
+  const centavos = (v) => Math.round(v * 100) / 100;
+  return metas
+    .filter((m) => m.ativa)
+    .map((meta) => {
+      const porDono = new Map();
+      const movimentos = [];
+      let valor = 0;
+      for (const a of aportes) {
+        if (a.meta_id !== meta.id) continue;
+        const v = a.tipo === "resgate" ? -num(a.valor) : num(a.valor);
+        valor += v;
+        porDono.set(a.dono, (porDono.get(a.dono) ?? 0) + v);
+        movimentos.push(a);
+      }
+      valor = centavos(valor);
+      const alvo = meta.tipo === "reserva" ? null : num(meta.valor_alvo);
+      const falta = alvo != null ? Math.max(alvo - valor, 0) : null;
+      let sugerido = null;
+      let mesesRestantes = null;
+      if (meta.prazo && falta != null) {
+        mesesRestantes = Math.max(indiceMes(meta.prazo) - atual + 1, 1);
+        sugerido = falta / mesesRestantes;
+      }
+      return {
+        ...meta,
+        valor,
+        aportado: valor,
+        alvo,
+        falta,
+        pct: alvo ? valor / alvo : null,
+        concluida: alvo != null && valor >= alvo,
+        sugerido,
+        mesesRestantes,
+        prazoPassou: meta.prazo ? indiceMes(meta.prazo) < atual : false,
+        porPessoa: [...porDono]
+          .map(([dono, v]) => ({ dono, valor: centavos(v) }))
+          .sort((a, b) => b.valor - a.valor),
+        movimentos: movimentos.sort(
+          (a, b) => b.data.localeCompare(a.data) || b.id - a.id,
+        ),
+      };
+    })
+    .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+}
+
+// Quanto de uma meta está numa aplicação: o máximo que um resgate ligado a
+// ela pode tirar dali. escolha: "12" (meta pessoal) ou "f:12" (meta da
+// Família, components/ModalMovimento.jsx).
+//  * meta pessoal: o valor de hoje da meta nessa aplicação, com o
+//    rendimento (ondeEsta de montarMetas);
+//  * meta da Família: os seus aportes menos os seus resgates para ela nessa
+//    aplicação, sem o rendimento (cada um só tira o que colocou).
+// apl: aplicação de montarCarteiraInvestimentos (com o histórico)
+export function quantoDaMetaNaAplicacao(apl, escolha, metas = []) {
+  if (!apl || !escolha) return 0;
+  if (escolha.startsWith("f:")) {
+    const id = Number(escolha.slice(2));
+    const total = (apl.historico ?? [])
+      .filter((h) => h.origem === "movimento" && h.meta_familia_id === id)
+      .reduce(
+        (s, h) =>
+          s +
+          (h.tipo === "aporte" ? num(h.valor) : h.tipo === "resgate" ? -num(h.valor) : 0),
+        0,
+      );
+    return Math.max(Math.round(total * 100) / 100, 0);
+  }
+  const meta = metas.find((m) => String(m.id) === escolha);
+  const v = meta?.ondeEsta?.find((o) => o.id === apl.id)?.valor ?? 0;
+  return Math.max(Math.round(v * 100) / 100, 0);
+}
+
 // Tudo o que a página precisa, a partir do que o service trouxe
 export function montarPagina(dados, hoje) {
   const investimentos = montarCarteiraInvestimentos(
@@ -489,11 +571,18 @@ export function montarPagina(dados, hoje) {
 // Linhas extras da seção Investimentos do Orçamento:
 //  * cada meta ativa: orçado = quanto por mês para chegar no prazo
 //    (sem prazo, sem orçado); realizado = aportes do mês na meta;
-//  * "Aportes sem meta": aportes do mês que não apontam para meta.
+//  * "Aportes sem meta": aportes do mês que não apontam para meta;
+//  * "Metas da Família": aportes do mês do espaço pessoal para as metas da
+//    casa (meta_familia_id).
 // Resgate não desconta: aparece só na página de investimentos.
-// lancamentosMes: lançamentos do mês com tipo, valor e meta_id
+// lancamentosMes: lançamentos do mês com tipo, valor, meta_id e
+// meta_familia_id
 export function linhasInvestimentoOrcamento(metas, lancamentosMes) {
-  const aportes = lancamentosMes.filter((l) => l.tipo === "aporte");
+  const todos = lancamentosMes.filter((l) => l.tipo === "aporte");
+  const daCasa = todos
+    .filter((l) => l.meta_familia_id != null)
+    .reduce((s, l) => s + num(l.valor), 0);
+  const aportes = todos.filter((l) => l.meta_familia_id == null);
   const somaDa = (metaId) =>
     aportes
       .filter((l) => l.meta_id === metaId)
@@ -531,6 +620,17 @@ export function linhasInvestimentoOrcamento(metas, lancamentosMes) {
       orcado: null,
       realizado: semMeta,
     });
+  if (daCasa > 0)
+    linhas.push({
+      id: "aportes-da-familia",
+      nome: "Metas da Família",
+      ativa: true,
+      sintetico: true,
+      rotulo: "Aporte",
+      dica: "aportes para as metas da casa",
+      orcado: null,
+      realizado: daCasa,
+    });
   return linhas;
 }
 
@@ -541,8 +641,8 @@ export const orcadoDasMetas = (metas) =>
 // Mensagem amigável para erros do Supabase (as regras do banco já vêm em português)
 // padrao: texto quando o erro não é uma regra conhecida (ex.: ao carregar)
 // acao: o que a pessoa tentou ("salvar", "excluir"...). Veja utils/erros.js.
-export function mensagemDeErro(err, acao = "salvar") {
+export function mensagemDeErro(err, acao = "salvar", especificas = {}) {
   console.error(err);
-  return mensagemDoErro(err, acao);
+  return mensagemDoErro(err, acao, especificas);
 }
 

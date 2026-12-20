@@ -1,4 +1,5 @@
 import { useCallback, useState } from "react";
+import { useOutletContext } from "react-router-dom";
 import { Plus } from "lucide-react";
 import Button from "./button";
 import BotaoOlho from "./BotaoOlho";
@@ -25,6 +26,10 @@ export default function Cabecalho({
   children,
 }) {
   const [aberto, setAberto] = useState(false);
+  // O sino fica só no espaço pessoal: os avisos são da pessoa, inclusive os
+  // da Família (proposta de divisão, categoria dividida com você), e
+  // aparecem quando ela volta para "Eu" (pages/home.jsx passa os espaços)
+  const naFamilia = !!useOutletContext()?.naFamilia;
   const fechar = useCallback(() => setAberto(false), []);
   const temAcao = Modal && rotuloAcao;
   const nome = primeiroNome(session);
@@ -51,7 +56,7 @@ export default function Cabecalho({
             </Button>
           )}
           <div className="flex items-center gap-2">
-            <SinoDeAvisos />
+            {!naFamilia && <SinoDeAvisos />}
             {!semValores && <BotaoOlho />}
             <MenuUsuario session={session} />
           </div>

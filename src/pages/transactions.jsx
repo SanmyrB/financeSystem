@@ -11,6 +11,7 @@ import {
   Download,
   X,
   CalendarClock,
+  Users,
 } from "lucide-react";
 import Cabecalho from "../components/Cabecalho";
 import TutorialDaPagina from "../components/TutorialDaPagina";
@@ -20,6 +21,9 @@ import ModalTransacao from "../components/ModalTransacao";
 import JanelaExportar from "../components/JanelaExportar";
 import JanelaLixeira from "../components/JanelaLixeira";
 import Button from "../components/button";
+import TransacoesDaFamilia from "../components/TransacoesDaFamilia";
+import { buscarCompartilhamentos } from "../services/familia";
+import { divididoNaFamilia, juntarNomes } from "../utils/compartilhamentos";
 import useMoeda from "../hooks/useMoeda";
 import {
   buscarTransacoes,
@@ -154,6 +158,31 @@ const Transactions = ({ session }) => {
   // Família. Quem não está mais na Família edita como um lançamento comum
   // (o banco libera quando o gasto da Família deixa de ser visível).
   const reflexoTravado = (l) => ehReflexo(l) && !!espacos?.familia;
+  // No espaço pessoal, com Família: o que você divide com ela (modelo 2).
+  // Os lançamentos dessas categorias ganham a marca "dividido".
+  const familiaId = !naFamilia ? (espacos?.familia?.id ?? null) : null;
+  const [compartilhamentos, setCompartilhamentos] = useState(
+    () => (familiaId && buscarCompartilhamentos.agora(familiaId)) || null,
+  );
+  const divididos = useMemo(
+    () =>
+      compartilhamentos
+        ? new Map(compartilhamentos.map((c) => [c.categoria_id, c]))
+        : null,
+    [compartilhamentos],
+  );
+  const membrosDaFamilia = espacos?.familia?.membros ?? null;
+  const nomesDaFamilia = useMemo(
+    () => (membrosDaFamilia ? nomesDosMembros(membrosDaFamilia) : null),
+    [membrosDaFamilia],
+  );
+  // "Ana" ou "Ana e Bia": quem vê o lançamento na Família
+  const comQuemVe = (c) =>
+    juntarNomes(
+      c.com_quem
+        .filter((id) => nomesDaFamilia?.has(id))
+        .map((id) => nomesDaFamilia.get(id).nome),
+    ) || "a Família";
   const hoje = new Date();
   const [periodo, setPeriodo] = useState({
     ano: hoje.getFullYear(),
@@ -210,6 +239,13 @@ const Transactions = ({ session }) => {
     buscarContas().then(setContas).catch(console.error);
     buscarCategoriasAtivas().then(setCategoriasAtivas).catch(console.error);
   }, [versao]);
+
+  useEffect(() => {
+    if (!familiaId) return;
+    buscarCompartilhamentos(familiaId)
+      .then(setCompartilhamentos)
+      .catch(console.error);
+  }, [familiaId, versao]);
 
   useEffect(() => {
     let ativo = true;
@@ -464,6 +500,7 @@ const Transactions = ({ session }) => {
     const aberto = abertoId === l.id;
     const marcado = marcados.has(l.id);
     const autor = autores ? autorDe(l, autores) : null;
+    const dividido = divididoNaFamilia(l, divididos);
     return (
       <div
         role="button"
@@ -514,6 +551,15 @@ const Transactions = ({ session }) => {
                 className="shrink-0 rounded-md bg-latte px-1.5 py-0.5 text-xs font-semibold text-ardosia"
               >
                 fatura de {nomeDoMes(l.mes, true)}
+              </span>
+            )}
+            {dividido && (
+              <span
+                title={`Dividido com a Família: ${comQuemVe(dividido)} ${dividido.com_quem.length > 1 ? "veem" : "vê"} o valor, a data e a categoria, sem a descrição`}
+                className="inline-flex shrink-0 items-center gap-1 rounded-md bg-celeste/30 px-1.5 py-0.5 text-xs font-semibold text-ardosia"
+              >
+                <Users size={12} aria-hidden />
+                dividido
               </span>
             )}
           </span>
@@ -1269,4 +1315,13 @@ const Transactions = ({ session }) => {
   );
 };
 
-export default Transactions;
+// Com a Família em uso, a página é a janela dos gastos que cada pessoa
+// divide (components/TransacoesDaFamilia.jsx)
+export default function TransactionsPage(props) {
+  const espacos = useOutletContext();
+  return espacos?.naFamilia ? (
+    <TransacoesDaFamilia {...props} familia={espacos.familia} />
+  ) : (
+    <Transactions {...props} />
+  );
+}

@@ -15,22 +15,26 @@ import {
 // desde: data do primeiro lançamento do espaço; versao: muda quando um
 // lançamento novo é salvo no Início. largo: ocupa a largura toda (ninho
 // desligado); no computador, título, valores e categoria ficam lado a lado.
+// ler: de onde vêm os lançamentos (na Família, a janela dos gastos
+// divididos, services/familia.js); soGastos: sem "Entrou" (Família).
 export default function RevisaoDaSemana({
   desde,
   versao,
   largo = false,
   className = "",
+  ler = buscarLancamentos,
+  soGastos = false,
 }) {
   const { brl } = useMoeda();
   // A semana é a da abertura da página (vira no domingo às 15h)
   const [periodo] = useState(() => semanaDaRevisao());
   const [lancamentos, setLancamentos] = useState(
-    () => buscarLancamentos.agora(periodo.antes, periodo.fim) ?? null,
+    () => ler.agora(periodo.antes, periodo.fim) ?? null,
   );
 
   useEffect(() => {
     let ativo = true;
-    buscarLancamentos(periodo.antes, periodo.fim)
+    ler(periodo.antes, periodo.fim)
       .then((lista) => ativo && setLancamentos(lista ?? []))
       .catch((err) => {
         console.error(err);
@@ -39,7 +43,7 @@ export default function RevisaoDaSemana({
     return () => {
       ativo = false;
     };
-  }, [periodo, versao]);
+  }, [periodo, versao, ler]);
 
   const r = useMemo(
     () => lancamentos && revisaoDaSemana(lancamentos, periodo, desde),
@@ -80,19 +84,23 @@ export default function RevisaoDaSemana({
         />
       ) : r.quantidade === 0 ? (
         <p className={`text-sm text-muda ${largo ? "lg:col-span-2" : ""}`}>
-          Nenhum lançamento nessa semana.
+          {soGastos
+            ? "Nenhum gasto da casa nessa semana."
+            : "Nenhum lançamento nessa semana."}
         </p>
       ) : (
         <>
           <dl className="flex flex-wrap gap-x-8 gap-y-2">
+            {!soGastos && (
+              <div>
+                <dt className="text-sm text-muda">Entrou</dt>
+                <dd className="text-base font-semibold tabular-nums text-grafite">
+                  {brl(r.entradas)}
+                </dd>
+              </div>
+            )}
             <div>
-              <dt className="text-sm text-muda">Entrou</dt>
-              <dd className="text-base font-semibold tabular-nums text-grafite">
-                {brl(r.entradas)}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-sm text-muda">Saiu</dt>
+              <dt className="text-sm text-muda">{soGastos ? "Gastos" : "Saiu"}</dt>
               <dd className="text-base font-semibold tabular-nums text-grafite">
                 {brl(r.saidas)}
               </dd>
