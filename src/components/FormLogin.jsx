@@ -37,7 +37,7 @@ export default function FormLogin() {
       onSubmit={handleSubmit}
       className="flex flex-col gap-2"
     >
-      <h1 className="mb-4 text-[1.75rem] font-semibold">Entrar</h1>
+      <h1 className="mb-4 text-[1.75rem] font-medium">Entrar</h1>
       <Input
         label="E-mail"
         type="email"

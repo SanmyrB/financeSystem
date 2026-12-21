@@ -14,6 +14,7 @@ import {
   mesDeHoje,
   mesmasPessoas,
   partesIguais,
+  partesPelaRenda,
   propostasEmAberto,
   situacaoDaProposta,
   somarMeses,
@@ -23,6 +24,7 @@ import {
 import { nomesDosMembros } from "../utils/transacoes";
 import { nomeDoMes } from "../utils/competencia";
 import { avisar } from "../utils/avisos";
+import { paraNumero } from "../utils/numero";
 
 const CAMPO =
   "h-10 w-full rounded-lg border border-borda bg-cartao px-3 text-sm text-grafite focus:outline-none focus:ring-4 focus:ring-celeste/60";
@@ -52,6 +54,9 @@ export default function DivisaoDaCasa({ familia }) {
   const [propondo, setPropondo] = useState(false);
   const [digitadas, setDigitadas] = useState({});
   const [mes, setMes] = useState("");
+  // Rendas para "Calcular pela renda": ficam só nesta tela, nunca vão
+  // para o banco (só as partes que a pessoa propõe)
+  const [rendas, setRendas] = useState({});
   const mesAtual = mesDeHoje();
   // Alguém entrar ou sair muda o que vale: lê de novo
   const pessoas = membros.map((m) => m.id).join(",");
@@ -124,8 +129,21 @@ export default function DivisaoDaCasa({ familia }) {
       Object.fromEntries(membros.map((m) => [m.id, String(base[m.id] ?? 0)])),
     );
     setMes(vigente ? somarMeses(mesAtual, 1) : mesAtual);
+    setRendas({});
     setErro("");
     setPropondo(true);
+  }
+
+  function preencherPelaRenda() {
+    const partes = partesPelaRenda(
+      Object.fromEntries(membros.map((m) => [m.id, paraNumero(rendas[m.id])])),
+    );
+    if (!partes)
+      return setErro("Digite a renda de cada pessoa (pode ser 0 para quem não tem).");
+    setErro("");
+    setDigitadas(
+      Object.fromEntries(membros.map((m) => [m.id, String(partes[m.id])])),
+    );
   }
 
   async function propor(e) {
@@ -267,6 +285,46 @@ export default function DivisaoDaCasa({ familia }) {
           {/* ---------- Propor ---------- */}
           {propondo ? (
             <form onSubmit={propor} className="flex flex-col gap-3">
+              <details className="rounded-lg bg-superficie p-3 text-sm">
+                <summary className="w-fit cursor-pointer rounded font-semibold text-grafite focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-celeste/60">
+                  Calcular pela renda
+                </summary>
+                <div className="mt-3 flex flex-col gap-3">
+                  <p className="text-muda">
+                    Quem ganha mais paga uma parte maior. As rendas ficam só
+                    nesta tela: não são guardadas nem enviadas. As partes saem
+                    em múltiplos de 5%, para não revelar a renda exata.
+                  </p>
+                  <div className="grid grid-cols-2 gap-3">
+                    {membros.map((m) => (
+                      <label key={m.id} className="flex flex-col gap-1">
+                        <span className="truncate">
+                          {m.id === eu
+                            ? "Sua renda (R$)"
+                            : `Renda de ${nomeDe(m.id)} (R$)`}
+                        </span>
+                        <input
+                          inputMode="decimal"
+                          placeholder="0,00"
+                          value={rendas[m.id] ?? ""}
+                          onChange={(e) =>
+                            setRendas((r) => ({ ...r, [m.id]: e.target.value }))
+                          }
+                          className={`${CAMPO} text-right tabular-nums`}
+                        />
+                      </label>
+                    ))}
+                  </div>
+                  <Button
+                    type="button"
+                    variante="secundario"
+                    className="!w-auto self-start"
+                    onClick={preencherPelaRenda}
+                  >
+                    Preencher as partes
+                  </Button>
+                </div>
+              </details>
               <div className="grid grid-cols-2 gap-3">
                 {membros.map((m) => (
                   <label key={m.id} className="flex flex-col gap-1 text-sm">

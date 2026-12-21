@@ -27,6 +27,7 @@ import {
   diaMes,
   hojeISO,
   mensagemDeErro,
+  fraseDaMeta,
   mesAno,
   montarPagina,
   nomeMes,
@@ -96,6 +97,87 @@ function ComSinal({ v, className = "" }) {
     </span>
   );
 }
+
+// Na reserva de emergência, a barra vira uma régua em meses de gasto, com
+// a anotação de prancha da tela: onde está hoje e qual é o alvo
+function ReguaDaReserva({ meta: m, brl }) {
+  const meses = m.meses_reserva;
+  const coberto = Math.min(Math.max(m.mesesCobertos ?? 0, 0), meses);
+  const ate = `${(coberto / meses) * 100}%`;
+  const fmt = (v) => v.toLocaleString("pt-BR", { maximumFractionDigits: 1 });
+  const umMes = m.mesesCobertos >= 0.95 && m.mesesCobertos < 1.05;
+  return (
+    <div>
+      {m.mesesCobertos != null && (
+        <p className="mb-1.5 text-sm italic text-muda">
+          hoje: {fmt(m.mesesCobertos)} {umMes ? "mês" : "meses"} de gasto
+          {m.alvo != null && ` · o alvo é ${brl(m.alvo)}`}
+        </p>
+      )}
+      <div
+        className="relative h-4"
+        role="img"
+        aria-label={`Cobre ${fmt(m.mesesCobertos ?? 0)} de ${meses} meses de gasto`}
+      >
+        <span className="absolute inset-x-0 top-1/2 h-px bg-borda/70" />
+        <span
+          className={`absolute left-0 top-1/2 h-1 -translate-y-1/2 rounded-full ${
+            m.concluida ? "bg-entrada" : "bg-ardosia"
+          }`}
+          style={{ width: ate }}
+        />
+        {Array.from({ length: meses + 1 }, (_, i) => (
+          <span
+            key={i}
+            className={`absolute top-1/2 w-px -translate-y-1/2 bg-ardosia/70 ${
+              i === 0 || i === meses ? "h-4" : "h-2.5"
+            }`}
+            style={{ left: `${(i / meses) * 100}%` }}
+          />
+        ))}
+        <span
+          className="absolute top-1/2 size-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-ardosia"
+          style={{ left: ate }}
+        />
+      </div>
+      <div className="relative mt-1 h-4 text-xs tabular-nums text-muda">
+        {Array.from({ length: meses + 1 }, (_, i) => (
+          <span
+            key={i}
+            className={`absolute whitespace-nowrap ${
+              i === 0 ? "" : i === meses ? "-translate-x-full" : "-translate-x-1/2"
+            }`}
+            style={{ left: `${(i / meses) * 100}%` }}
+          >
+            {i === meses ? `${i} meses` : i}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// Negrito nos valores da frase ("Faltam R$ 300,00"), funcionando também
+// com o olho fechado: procura os mesmos textos que a frase recebeu
+const escaparRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+function destacar(frase, trechos) {
+  const lista = [...new Set(trechos.filter(Boolean))];
+  if (!lista.length) return frase;
+  const re = new RegExp(`(${lista.map(escaparRegex).join("|")})`);
+  return frase.split(re).map((parte, i) =>
+    lista.includes(parte) ? (
+      <b key={i} className="font-semibold">
+        {parte}
+      </b>
+    ) : (
+      parte
+    ),
+  );
+}
+
+// Etiqueta só com contorno (tipo da meta, "Reserva" na aplicação)
+const ETIQUETA =
+  "shrink-0 whitespace-nowrap rounded-full border border-borda/75 px-2 py-px text-xs text-muda";
 
 const ROTULO_MOV = {
   aporte: { saldo: "Aporte", cotas: "Compra" },
@@ -228,26 +310,40 @@ const Investments = ({ session, familiaId = null }) => {
   );
 
   // ---------- Metas ----------
+  // Cartão de meta em frase (gravura, dez/2026): valor grande, barra fina
+  // (na reserva, a régua em meses de gasto), quanto falta e quando chega, e
+  // uma linha com onde está, aportado e rendimento
   function cardMeta(m) {
     const reserva = m.tipo === "reserva";
     const largura = `${Math.min((m.pct ?? 0) * 100, 100)}%`;
     const cor = m.concluida ? "bg-entrada" : "bg-ardosia";
+    const lugares = m.ondeEsta.filter((o) => o.valor > 0);
+    const frase = fraseDaMeta(m, brl);
+    const destaques = [
+      m.falta != null && brl(m.falta),
+      m.sugerido != null && brl(m.sugerido),
+      m.prazo && mesAno(m.prazo),
+    ];
     return (
       <article
         key={m.id}
-        className="flex flex-col gap-3 rounded-2xl bg-cartao p-5"
+        className="flex flex-col gap-3 rounded-xl border border-borda/60 bg-cartao px-6 py-6 md:px-7"
       >
-        <div className="flex items-start justify-between gap-2">
-          <h3 className="min-w-0 text-lg font-semibold leading-snug">
-            {m.icone && <span className="mr-1.5">{m.icone}</span>}
+        <div className="flex items-center gap-2.5">
+          {m.icone && (
+            <span aria-hidden="true" className="text-lg leading-none">
+              {m.icone}
+            </span>
+          )}
+          <h3 className="min-w-0 flex-1 text-[1.1875rem] font-medium leading-snug">
             {m.nome}
           </h3>
           <div className="flex shrink-0 items-center gap-1">
-            <span className="text-xs text-muda">
+            <span className={ETIQUETA}>
               {m.prazo
                 ? `até ${mesAno(m.prazo)}`
                 : reserva
-                  ? "alvo dinâmico"
+                  ? "em meses de gasto"
                   : "sem prazo"}
             </span>
             <button
@@ -261,139 +357,145 @@ const Investments = ({ session, familiaId = null }) => {
           </div>
         </div>
 
-        {reserva ? (
-          <p className="text-xl font-semibold">
-            {m.mesesCobertos != null ? (
-              <>
-                Cobre{" "}
-                {m.mesesCobertos.toLocaleString("pt-BR", {
-                  maximumFractionDigits: 1,
-                })}{" "}
-                {m.mesesCobertos >= 0.95 && m.mesesCobertos < 1.05
-                  ? "mês"
-                  : "meses"}{" "}
-                <span className="text-sm font-normal text-muda">
-                  de {m.meses_reserva}
-                </span>
-              </>
-            ) : (
-              <>
-                {brl(m.valor)}{" "}
-                <span className="text-sm font-normal text-muda">guardados</span>
-              </>
-            )}
-          </p>
+        <p className="mt-1 font-titulo text-[2rem] font-medium leading-tight tabular-nums text-ardosia">
+          {brl(m.valor)}{" "}
+          <span className="ml-1 font-sans text-[0.9375rem] font-normal text-muda">
+            {reserva || m.alvo == null ? "guardados" : `de ${brl(m.alvo)}`}
+          </span>
+        </p>
+
+        {reserva && m.meses_reserva > 0 ? (
+          <ReguaDaReserva meta={m} brl={brl} />
         ) : (
-          <p className="text-xl font-semibold tabular-nums">
-            {brl(m.valor)}{" "}
-            <span className="text-sm font-normal text-muda">
-              de {brl(m.alvo)}
-            </span>
+          <div className="h-1 overflow-hidden rounded-full bg-borda/30">
+            <div
+              className={`h-1 rounded-full ${cor}`}
+              style={{ width: largura }}
+            />
+          </div>
+        )}
+
+        {(frase || (reserva && pagina.gasto.media != null)) && (
+          <p className="text-[0.9375rem] text-grafite">
+            {frase && destacar(frase, destaques)}
+            {reserva && pagina.gasto.media != null && (
+              <span className="block text-sm italic text-muda">
+                O mês de gasto é a média dos últimos {pagina.gasto.meses.length}{" "}
+                meses fechados: {brl(pagina.gasto.media)}.
+              </span>
+            )}
           </p>
         )}
 
-        <div className="relative h-2 overflow-hidden rounded-full bg-nevoa">
-          <div
-            className={`h-2 rounded-full ${cor}`}
-            style={{ width: largura }}
-          />
-          {reserva && (
-            <div className="absolute inset-0 flex justify-between">
-              {Array.from({ length: m.meses_reserva + 1 }, (_, i) => (
-                <span key={i} className="h-2 w-0.5 bg-cartao" />
-              ))}
+        <div className="mt-auto flex items-end justify-between gap-3 border-t border-borda/40 pt-4">
+          <dl className="grid flex-1 grid-cols-3 gap-3">
+            <div>
+              <dt className="text-[0.8125rem] text-muda">Onde está</dt>
+              <dd className="font-medium text-grafite">
+                {lugares.length === 0
+                  ? "—"
+                  : lugares.length === 1
+                    ? lugares[0].nome
+                    : `${lugares[0].nome} e mais ${lugares.length - 1}`}
+              </dd>
             </div>
-          )}
-        </div>
-
-        <div className="flex items-center justify-between gap-2 text-xs text-muda">
-          <span className="tabular-nums">
-            {reserva && m.alvo != null
-              ? `${brl(m.valor)} de ${brl(m.alvo)}`
-              : m.concluida
-                ? "Meta atingida 🎉"
-                : pct(m.pct)}
-          </span>
-          <Aviso
-            rotulo={
-              m.sugerido != null && !m.concluida
-                ? `${brl(m.sugerido)}/mês`
-                : "detalhes"
-            }
-          >
-            <p className="mb-1.5 font-semibold">Onde está o dinheiro</p>
-            {m.ondeEsta.length ? (
-              m.ondeEsta.map((o) => (
-                <Linha key={o.id} rotulo={o.nome} valor={brl(o.valor)} />
-              ))
-            ) : (
-              <p className="text-cartao/70">
-                Nenhum aporte ligado a esta meta ainda.
-              </p>
-            )}
-            <div className="mt-2 border-t border-cartao/20 pt-2">
-              <Linha rotulo="Aportado" valor={brl(m.aportado)} />
-              <Linha rotulo="Rendimento" valor={brl(m.rendimento)} />
+            <div>
+              <dt className="text-[0.8125rem] text-muda">Aportado</dt>
+              <dd className="font-medium tabular-nums text-grafite">
+                {brl(m.aportado)}
+              </dd>
             </div>
-            {reserva && pagina.gasto.media != null && (
+            <div>
+              <dt className="text-[0.8125rem] text-muda">Rendimento</dt>
+              <dd className="font-medium">
+                <ComSinal v={m.rendimento} />
+              </dd>
+            </div>
+          </dl>
+          <span className="shrink-0 text-xs text-muda">
+            <Aviso rotulo="detalhes">
+              <p className="mb-1.5 font-semibold">Onde está o dinheiro</p>
+              {m.ondeEsta.length ? (
+                m.ondeEsta.map((o) => (
+                  <Linha key={o.id} rotulo={o.nome} valor={brl(o.valor)} />
+                ))
+              ) : (
+                <p className="text-cartao/70">
+                  Nenhum aporte ligado a esta meta ainda.
+                </p>
+              )}
               <div className="mt-2 border-t border-cartao/20 pt-2">
-                <p className="mb-1 font-semibold">Gasto dos meses fechados</p>
-                <div className="grid grid-cols-3 gap-x-3">
-                  {pagina.gasto.meses.map((g) => (
-                    <span key={g.mes} className="flex justify-between gap-1">
-                      <span>{nomeMes(g.mes)}</span>
-                      <span className="tabular-nums">
-                        {Math.round(g.total).toLocaleString("pt-BR")}
-                      </span>
-                    </span>
-                  ))}
-                </div>
-                <Linha
-                  rotulo={`Média × ${m.meses_reserva}`}
-                  valor={brl(m.alvo)}
-                  className="mt-1.5 font-semibold"
-                />
-                {m.alvoAnterior != null &&
-                  Math.abs(m.alvo - m.alvoAnterior) >= 1 && (
-                    <p className="mt-1 text-cartao/70">
-                      Alvo {m.alvo > m.alvoAnterior ? "subiu" : "desceu"}{" "}
-                      {brl(Math.abs(m.alvo - m.alvoAnterior))} desde o mês
-                      passado.
-                    </p>
-                  )}
+                <Linha rotulo="Aportado" valor={brl(m.aportado)} />
+                <Linha rotulo="Rendimento" valor={brl(m.rendimento)} />
               </div>
-            )}
-            {m.sugerido != null && !m.concluida && (
-              <p className="mt-2 border-t border-cartao/20 pt-2 text-cartao/70">
-                {m.prazoPassou
-                  ? `O prazo (${mesAno(m.prazo)}) já passou: faltam ${brl(m.falta)}.`
-                  : `${brl(m.sugerido)} por mês nos próximos ${m.mesesRestantes} ${m.mesesRestantes === 1 ? "mês" : "meses"} para chegar em ${mesAno(m.prazo)}.`}
-              </p>
-            )}
-          </Aviso>
+              {reserva && pagina.gasto.media != null && (
+                <div className="mt-2 border-t border-cartao/20 pt-2">
+                  <p className="mb-1 font-semibold">Gasto dos meses fechados</p>
+                  <div className="grid grid-cols-3 gap-x-3">
+                    {pagina.gasto.meses.map((g) => (
+                      <span key={g.mes} className="flex justify-between gap-1">
+                        <span>{nomeMes(g.mes)}</span>
+                        <span className="tabular-nums">
+                          {Math.round(g.total).toLocaleString("pt-BR")}
+                        </span>
+                      </span>
+                    ))}
+                  </div>
+                  <Linha
+                    rotulo={`Média × ${m.meses_reserva}`}
+                    valor={brl(m.alvo)}
+                    className="mt-1.5 font-semibold"
+                  />
+                  {m.alvoAnterior != null &&
+                    Math.abs(m.alvo - m.alvoAnterior) >= 1 && (
+                      <p className="mt-1 text-cartao/70">
+                        Alvo {m.alvo > m.alvoAnterior ? "subiu" : "desceu"}{" "}
+                        {brl(Math.abs(m.alvo - m.alvoAnterior))} desde o mês
+                        passado.
+                      </p>
+                    )}
+                </div>
+              )}
+            </Aviso>
+          </span>
         </div>
       </article>
     );
   }
 
+  const reservaAtiva = metas.find((m) => m.tipo === "reserva");
+  const colunasDasMetas = reservaAtiva
+    ? [[reservaAtiva], metas.filter((m) => m !== reservaAtiva)]
+    : [
+        metas.filter((_, i) => i % 2 === 0),
+        metas.filter((_, i) => i % 2 === 1),
+      ];
+
   function abaMetas() {
     return (
       <>
+        {/* Duas colunas (gravura, dez/2026): a reserva sozinha à esquerda e
+            as outras metas empilhadas à direita; sem reserva, alternadas */}
         <div
           data-tour="metas"
-          className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3"
+          className="grid grid-cols-1 items-stretch gap-7 lg:grid-cols-[1.25fr_1fr]"
         >
-          {metas.map(cardMeta)}
-          <button
-            type="button"
-            onClick={() => setModal({ tipo: "meta" })}
-            className="flex min-h-40 flex-col items-center justify-center gap-1 rounded-2xl border-2 border-dashed border-borda p-5 text-sm text-muda transition hover:border-ardosia hover:text-ardosia"
-          >
-            <Plus size={20} />
-            {temReserva
-              ? "Nova meta"
-              : "Criar reserva de emergência ou outra meta"}
-          </button>
+          <div className="flex flex-col gap-7">
+            {colunasDasMetas[0].map(cardMeta)}
+          </div>
+          <div className="flex flex-col gap-7">
+            {colunasDasMetas[1].map(cardMeta)}
+            <button
+              type="button"
+              onClick={() => setModal({ tipo: "meta" })}
+              className="flex min-h-32 flex-1 flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-borda p-5 text-sm text-muda transition hover:border-ardosia hover:text-ardosia"
+            >
+              <Plus size={20} />
+              {temReserva
+                ? "Nova meta"
+                : "Criar reserva de emergência ou outra meta"}
+            </button>
+          </div>
         </div>
         <MetasEncerradas
           metas={dados?.metas}
@@ -523,7 +625,7 @@ const Investments = ({ session, familiaId = null }) => {
                 inicial: { aplicacaoId: a.id, aba: "aporte" },
               })
             }
-            className="flex items-center gap-1 rounded-lg bg-celeste/25 px-3 py-1.5 text-xs font-semibold text-ardosia transition hover:bg-celeste/40"
+            className="flex items-center gap-1 rounded-lg border border-borda px-3 py-1.5 text-xs font-semibold text-grafite transition hover:bg-superficie"
           >
             <Plus size={14} /> {textoAcao}
           </button>
@@ -549,7 +651,7 @@ const Investments = ({ session, familiaId = null }) => {
     return (
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <h3 className="truncate font-semibold">{titulo}</h3>
+          <h3 className="truncate text-[1.1875rem] font-medium">{titulo}</h3>
           <p className="truncate text-xs text-muda">
             <i
               className="mr-1 inline-block size-2 rounded-sm"
@@ -583,7 +685,7 @@ const Investments = ({ session, familiaId = null }) => {
     return (
       <article
         key={a.id}
-        className="flex flex-col gap-3 rounded-2xl bg-cartao p-5"
+        className="flex flex-col gap-3 rounded-xl border border-borda/60 bg-cartao px-6 py-6"
       >
         {cabecaCard(
           a,
@@ -591,21 +693,23 @@ const Investments = ({ session, familiaId = null }) => {
           sub,
           idsComReserva.has(a.id) && (
             <span
-              className="rounded-full bg-salvia px-2 py-0.5 text-[11px]"
+              className={ETIQUETA}
               title="Guarda dinheiro da reserva de emergência"
             >
-              🛟 Reserva
+              Reserva
             </span>
           ),
         )}
         <div>
-          <p className="text-2xl font-semibold tabular-nums">{brl(a.valor)}</p>
+          <p className="font-titulo text-[1.75rem] font-medium leading-tight tabular-nums text-ardosia">
+            {brl(a.valor)}
+          </p>
           <p className="text-sm">
             <ComSinal v={a.rendimento} />{" "}
             <span className="text-muda">({pct(a.pct)})</span>
           </p>
         </div>
-        <div className="grid grid-cols-2 gap-y-1 border-t pt-3 text-xs">
+        <div className="grid grid-cols-2 gap-y-1 border-t border-borda/40 pt-3 text-[0.8125rem]">
           <span className="text-muda">Aportado</span>
           <span className="text-right tabular-nums">{brl(a.aportado)}</span>
           <span className="text-muda">Liquidez</span>
@@ -628,11 +732,13 @@ const Investments = ({ session, familiaId = null }) => {
     return (
       <article
         key={a.id}
-        className="flex flex-col gap-3 rounded-2xl bg-cartao p-5"
+        className="flex flex-col gap-3 rounded-xl border border-borda/60 bg-cartao px-6 py-6"
       >
         {cabecaCard(a, a.codigo || a.nome, sub)}
         <div>
-          <p className="text-2xl font-semibold tabular-nums">{brl(a.valor)}</p>
+          <p className="font-titulo text-[1.75rem] font-medium leading-tight tabular-nums text-ardosia">
+            {brl(a.valor)}
+          </p>
           <div className="text-sm">
             <Aviso
               rotulo={
@@ -659,7 +765,7 @@ const Investments = ({ session, familiaId = null }) => {
             </Aviso>
           </div>
         </div>
-        <div className="grid grid-cols-2 gap-y-1 border-t pt-3 text-xs">
+        <div className="grid grid-cols-2 gap-y-1 border-t border-borda/40 pt-3 text-[0.8125rem]">
           <span className="text-muda">
             {a.classe === "cripto" ? "Quantidade" : "Cotas"}
           </span>
@@ -695,14 +801,14 @@ const Investments = ({ session, familiaId = null }) => {
       <div className="flex flex-col gap-8">
         <section
           data-tour="patrimonio"
-          className="grid grid-cols-1 items-center gap-6 lg:grid-cols-[1fr_2fr_1fr]"
+          className="grid grid-cols-1 items-center gap-6 rounded-xl border border-borda/60 bg-cartao px-7 py-6 lg:grid-cols-[1fr_2fr_1fr]"
         >
           <div>
             <p className="text-sm text-muda">Patrimônio investido</p>
-            <p className="text-4xl font-semibold tracking-tight tabular-nums">
+            <p className="font-titulo text-[2rem] font-medium leading-tight tabular-nums text-ardosia">
               {brl(r.patrimonio)}
             </p>
-            <p className="mt-1 text-sm text-muda">
+            <p className="mt-1 text-sm italic text-muda">
               Aportado: {brl(r.aportado)}
             </p>
           </div>
@@ -711,7 +817,7 @@ const Investments = ({ session, familiaId = null }) => {
               <Aviso
                 lado="left"
                 rotulo={
-                  <span className="flex h-3 w-[min(36rem,70vw)] overflow-hidden rounded-full lg:w-[28rem] xl:w-[34rem]">
+                  <span className="flex h-1.5 w-[min(36rem,70vw)] overflow-hidden rounded-full lg:w-[28rem] xl:w-[34rem]">
                     {r.porClasse.map((c) => (
                       <span
                         key={c.classe}
@@ -731,7 +837,7 @@ const Investments = ({ session, familiaId = null }) => {
                 ))}
               </Aviso>
             ) : (
-              <div className="h-3 rounded-full bg-ardosia/15" />
+              <div className="h-1.5 rounded-full bg-borda/30" />
             )}
             <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm">
               {r.porClasse.map((c) => (
@@ -747,10 +853,10 @@ const Investments = ({ session, familiaId = null }) => {
           </div>
           <div className="lg:text-right">
             <p className="text-sm text-muda">Rendimento total</p>
-            <p className="text-2xl font-semibold">
+            <p className="font-titulo text-2xl font-medium">
               <ComSinal v={r.rendimento} />
             </p>
-            <p className="text-sm text-muda">
+            <p className="text-sm italic text-muda">
               Em {nomeMes(hoje)}: <ComSinal v={r.mes.total} />
               {r.mes.proventos > 0 && ` (proventos ${brl(r.mes.proventos)})`}
             </p>
@@ -767,7 +873,7 @@ const Investments = ({ session, familiaId = null }) => {
         {inv.saldo.length > 0 && (
           <section>
             <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-              <h2 className="text-xl">Renda fixa e fundos</h2>
+              <h2 className="text-xl font-medium">Renda fixa e fundos</h2>
               <span className="text-sm text-muda">
                 Você aporta e atualiza o saldo
               </span>
@@ -781,7 +887,7 @@ const Investments = ({ session, familiaId = null }) => {
         {inv.cotas.length > 0 && (
           <section>
             <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-              <h2 className="text-xl">Renda variável</h2>
+              <h2 className="text-xl font-medium">Renda variável</h2>
               <span className="text-sm text-muda">
                 Em cotas: o preço muda todo dia
               </span>
@@ -812,7 +918,7 @@ const Investments = ({ session, familiaId = null }) => {
                   <button
                     type="button"
                     onClick={() => reativar(a)}
-                    className="shrink-0 rounded-lg bg-celeste/25 px-3 py-1.5 text-xs font-semibold text-ardosia transition hover:bg-celeste/40"
+                    className="shrink-0 rounded-lg border border-borda px-3 py-1.5 text-xs font-semibold text-grafite transition hover:bg-superficie"
                   >
                     Reativar
                   </button>
@@ -833,34 +939,34 @@ const Investments = ({ session, familiaId = null }) => {
       <Cabecalho titulo="Metas e investimentos" session={session}>
         {/* No celular o botão secundário fica só com o "+" para os dois
             caberem numa linha ao lado do avatar */}
+        {/* Como na gravura (dez/2026): Novo aporte secundário e Nova meta
+            (ou Nova aplicação) como o botão principal */}
         <div data-tour="botoes" className="flex gap-2">
           <button
             type="button"
             className={botaoSec}
-            aria-label={aba === "metas" ? "Nova meta" : "Nova aplicação"}
-            title={aba === "metas" ? "Nova meta" : "Nova aplicação"}
+            aria-label="Novo aporte"
+            title="Novo aporte"
+            onClick={() => setModal({ tipo: "movimento" })}
+          >
+            <Plus size={16} />
+            <span className="hidden sm:inline">Novo aporte</span>
+          </button>
+          <Button
             onClick={() =>
               setModal({ tipo: aba === "metas" ? "meta" : "aplicacao" })
             }
-          >
-            <Plus size={16} />
-            <span className="hidden sm:inline">
-              {aba === "metas" ? "Nova meta" : "Nova aplicação"}
-            </span>
-          </button>
-          <Button
-            onClick={() => setModal({ tipo: "movimento" })}
             icon={<Plus size={18} />}
             className="!w-auto"
           >
-            Novo aporte
+            {aba === "metas" ? "Nova meta" : "Nova aplicação"}
           </Button>
         </div>
       </Cabecalho>
 
       <div
         data-tour="abas"
-        className="flex w-fit gap-1 rounded-xl bg-cartao p-1 text-sm"
+        className="flex gap-7 border-b border-borda/60"
       >
         {[
           ["metas", "Metas"],
@@ -870,10 +976,11 @@ const Investments = ({ session, familiaId = null }) => {
             key={v}
             type="button"
             onClick={() => trocarAba(v)}
-            className={`rounded-lg px-5 py-2 transition ${
+            aria-pressed={aba === v}
+            className={`-mb-px border-b-2 px-0.5 pb-2.5 text-[0.97rem] transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-celeste ${
               aba === v
-                ? "bg-celeste/40 font-semibold text-ardosia"
-                : "text-muda hover:text-ardosia"
+                ? "border-ardosia font-semibold text-ardosia"
+                : "border-transparent text-muda hover:text-ardosia"
             }`}
           >
             {r}

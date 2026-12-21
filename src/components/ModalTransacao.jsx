@@ -237,7 +237,7 @@ export default function ModalTransacao({ aberto, onFechar, onSalvo }) {
       >
         <div className="mb-5 flex items-center justify-between">
           <div>
-            <h2 className="text-xl font-bold text-ardosia">Nova transação</h2>
+            <h2 className="text-xl font-medium text-ardosia">Nova transação</h2>
             {lancadas > 0 && (
               <p className="text-sm text-muda" aria-live="polite">
                 {lancadas} {lancadas === 1 ? "lançada" : "lançadas"} agora.

@@ -154,8 +154,8 @@ export default function SaldoDaCasa({ familia, versao = 0 }) {
   if (!saldo.temDivisao)
     return (
       <p className="text-muda">
-        Para ver quem deve a quem, combinem quanto cada um paga dos gastos da
-        casa em{" "}
+        Para ver o acerto de cada um, combinem quanto cada um paga dos gastos
+        da casa em{" "}
         <Link
           to="/home/configuracoes"
           className="font-semibold text-ardosia underline underline-offset-4"

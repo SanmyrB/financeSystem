@@ -1,16 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
-import { NavLink, useLocation, useNavigate } from "react-router-dom";
-import { supabase } from "../services/connectionLogin";
+import { NavLink, useLocation } from "react-router-dom";
 import { adiantarPagina } from "../pages/carregadores";
-import Button from "./button";
 import BarraDeAbas from "./BarraDeAbas";
 import SeletorEspaco from "./SeletorEspaco";
 import RelatarProblema from "./RelatarProblema";
+import { Capim } from "./Gravuras";
 import {
   House,
   Wallet,
   Settings,
-  LogOut,
   X,
   DiagramSankey,
   HandCoins,
@@ -61,12 +59,14 @@ function Item({ to, pagina, label, icon: Icon, onNavegar }) {
       onClick={onNavegar}
       onPointerEnter={adiantar}
       onFocus={adiantar}
+      // Ativo como na gravura (dez/2026): o papel mais escuro e um traço
+      // marrom à esquerda
       className={({ isActive }) =>
-        `flex items-center gap-3 rounded-lg px-4 py-2.5 text-sm transition
+        `flex items-center gap-3 rounded-lg px-3 py-[0.5625rem] text-[0.9375rem] transition
         ${
           isActive
-            ? "bg-celeste/25 font-semibold text-ardosia"
-            : "text-muda hover:bg-nevoa hover:text-ardosia"
+            ? "bg-superficie font-semibold text-ardosia shadow-[inset_3px_0_0_rgb(var(--cor-ardosia))]"
+            : "text-grafite hover:bg-superficie hover:text-ardosia"
         }`
       }
     >
@@ -92,7 +92,6 @@ export default function Sidebar({ espacos }) {
   const [aberto, setAberto] = useState(false);
   const [relatando, setRelatando] = useState(false);
   const onFechar = useCallback(() => setAberto(false), []);
-  const navigate = useNavigate();
   const { pathname } = useLocation();
 
   const [paginaAnterior, setPaginaAnterior] = useState(pathname);
@@ -107,11 +106,6 @@ export default function Sidebar({ espacos }) {
     window.addEventListener("keydown", esc);
     return () => window.removeEventListener("keydown", esc);
   }, [aberto, onFechar]);
-
-  async function handleLogout() {
-    await supabase.auth.signOut();
-    navigate("/");
-  }
 
   return (
     <>
@@ -131,17 +125,19 @@ export default function Sidebar({ espacos }) {
 
       <aside
         id="menu-lateral"
-        className={`fixed inset-y-0 left-0 z-50 flex h-screen w-64 shrink-0 flex-col bg-cartao p-6 shadow-md
+        className={`fixed inset-y-0 left-0 z-50 flex h-screen w-64 shrink-0 flex-col border-r border-borda/55 bg-cartao px-4 py-6 shadow-md lg:shadow-none
           transition-transform duration-200
           ${aberto ? "translate-x-0" : "-translate-x-full"}
           lg:sticky lg:top-0 lg:w-56 lg:translate-x-0 xl:w-64`}
       >
-        <div className="mb-8 flex items-center justify-between gap-2 px-2">
-          <div className="flex items-center gap-2">
-            <span className="flex size-8 items-center justify-center rounded-full bg-ardosia font-bold text-cartao">
+        <div className="mb-6 flex items-center justify-between gap-2 px-2.5">
+          <div className="flex items-center gap-2.5">
+            <span className="flex size-[1.875rem] items-center justify-center rounded-full bg-ardosia text-sm font-semibold text-cartao">
               A
             </span>
-            <span className="text-lg font-bold text-ardosia">A Par</span>
+            <span className="font-titulo text-[1.2rem] font-medium text-ardosia">
+              A Par
+            </span>
           </div>
           <button
             type="button"
@@ -161,7 +157,7 @@ export default function Sidebar({ espacos }) {
             onNavegar={onFechar}
             tour="menu"
           />
-          <div className="mx-4 my-4 border-t border-borda/50" />
+          <div className="mx-2.5 my-3 border-t border-borda/45" />
           <Secao rotulo="Conta e ajuda" itens={menuOutros} onNavegar={onFechar}>
             {/* Abre o tutorial da página aberta (TutorialDaPagina.jsx) */}
             <button
@@ -170,7 +166,7 @@ export default function Sidebar({ espacos }) {
                 onFechar();
                 window.dispatchEvent(new Event("ver-tutorial"));
               }}
-              className="flex items-center gap-3 rounded-lg px-4 py-2.5 text-left text-sm text-muda transition hover:bg-nevoa hover:text-ardosia"
+              className="flex items-center gap-3 rounded-lg px-3 py-[0.5625rem] text-left text-[0.9375rem] text-grafite transition hover:bg-superficie hover:text-ardosia"
             >
               <CircleHelp size={18} />
               Ver tutorial
@@ -182,7 +178,7 @@ export default function Sidebar({ espacos }) {
                 onFechar();
                 setRelatando(true);
               }}
-              className="flex items-center gap-3 rounded-lg px-4 py-2.5 text-left text-sm text-muda transition hover:bg-nevoa hover:text-ardosia"
+              className="flex items-center gap-3 rounded-lg px-3 py-[0.5625rem] text-left text-[0.9375rem] text-grafite transition hover:bg-superficie hover:text-ardosia"
             >
               <MessageSquareWarning size={18} />
               Relatar um problema
@@ -190,15 +186,12 @@ export default function Sidebar({ espacos }) {
           </Secao>
         </div>
 
-        <div className="shrink-0 border-t pt-4">
-          <Button
-            variante="fantasma"
-            onClick={handleLogout}
-            icon={<LogOut size={18} />}
-          >
-            Sair
-          </Button>
-          <p className="mt-4 flex flex-wrap gap-x-2 px-2 text-xs text-muda">
+        {/* Capim em gravura (dez/2026): só no computador, e some quando a
+            tela é baixa, para não apertar o menu */}
+        <Capim className="pointer-events-none mb-2 hidden h-36 w-36 shrink-0 text-ardosia/80 lg:block [@media(max-height:820px)]:lg:hidden" />
+        {/* Sair fica no menu da conta (círculo com a inicial, MenuUsuario) */}
+        <div className="shrink-0">
+          <p className="flex flex-wrap gap-x-2 px-2.5 text-xs text-muda">
             <span>© A Par 2026</span>
             <span aria-hidden="true">·</span>
             <NavLink

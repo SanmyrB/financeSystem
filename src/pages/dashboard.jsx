@@ -1,6 +1,13 @@
 import { lazy, Suspense, useState, useEffect, useMemo } from "react";
-import { useOutletContext } from "react-router-dom";
-import { AlertTriangle } from "lucide-react";
+import { Link, useOutletContext } from "react-router-dom";
+import {
+  AlertTriangle,
+  ChevronDown,
+  CreditCard,
+  HandCoins,
+  Tag,
+  Target,
+} from "lucide-react";
 import ModalTransacao from "../components/ModalTransacao";
 import Cabecalho from "../components/Cabecalho";
 import TutorialDaPagina from "../components/TutorialDaPagina";
@@ -25,11 +32,19 @@ import {
 } from "../services/familia";
 import { buscarCategorias, buscarHistorico } from "../services/searchCategory";
 import { buscarMetasCalculadas } from "../services/investimentos";
+import {
+  buscarCartoes,
+  buscarComprasNoCredito,
+  buscarFaturasPagas,
+} from "../services/searchCards";
+import { inicioDaBusca, proximasFaturas } from "../utils/cartao";
+import { avisosDoInicio } from "../utils/atencao";
 import { periodoDoMes } from "../utils/data";
 import { janelaHistorico, orcadosDasCategorias } from "../utils/orcamento";
 import { mesesDaJanela, previsaoDaSobra } from "../utils/previsao";
 import { orcadoDasMetas } from "../utils/investimentos";
 import { orcadosPorNome } from "../utils/compartilhamentos";
+import { fraseDoFechamento, mostrarFechamento } from "../utils/fechamento";
 import {
   resumo,
   cascata,
@@ -45,16 +60,43 @@ const MESES_PREVISAO = 6;
 const MAX_CATEGORIAS = 7;
 
 // Os gráficos (e a biblioteca recharts, a maior parte do código desta
-// página) vêm num arquivo à parte. O download começa junto com o da
-// página, em paralelo com as consultas: os números aparecem sem esperar
-// por ele e, até ele chegar, fica o esqueleto no lugar do gráfico.
-const graficos = import("../components/GraficosDashboard");
+// página) vêm num arquivo à parte, e ficam recolhidos (dez/2026): o
+// arquivo só baixa quando a pessoa abre os gráficos (ou passa o mouse no
+// botão). Até ele chegar, fica o esqueleto no lugar do gráfico.
+let graficos = null;
+const carregarGraficos = () =>
+  (graficos ??= import("../components/GraficosDashboard"));
 const GraficoCascata = lazy(() =>
-  graficos.then((m) => ({ default: m.GraficoCascata })),
+  carregarGraficos().then((m) => ({ default: m.GraficoCascata })),
 );
 const GraficoRitmo = lazy(() =>
-  graficos.then((m) => ({ default: m.GraficoRitmo })),
+  carregarGraficos().then((m) => ({ default: m.GraficoRitmo })),
 );
+
+// Gráficos abertos ou recolhidos: vale enquanto o app estiver aberto (só
+// na memória, nada no navegador)
+const lembrado = { graficosAbertos: false };
+const lembrarGraficos = (abertos) => {
+  lembrado.graficosAbertos = abertos;
+};
+
+// Faturas ainda não pagas, pelo que já está no cache (ou nenhuma)
+function faturasDoCache() {
+  const desde = inicioDaBusca();
+  const cartoes = buscarCartoes.agora();
+  const compras = buscarComprasNoCredito.agora(desde);
+  const pagas = buscarFaturasPagas.agora(desde);
+  return cartoes && compras && pagas
+    ? proximasFaturas(cartoes, compras, pagas)
+    : [];
+}
+
+const ICONE_DO_AVISO = {
+  fatura: CreditCard,
+  orcado: HandCoins,
+  "sem-categoria": Tag,
+  meta: Target,
+};
 
 const COR_BARRA = {
   ok: "bg-ardosia",
@@ -112,11 +154,19 @@ function mesDoCache(periodo, fontes) {
 }
 
 // Seção direto no amarelo, sem caixa: só o título e o conteúdo
-function Secao({ titulo, extra, children, className = "", ...resto }) {
+// nivel: a tag do título (h3 dentro dos gráficos do mês)
+function Secao({
+  titulo,
+  extra,
+  children,
+  className = "",
+  nivel: Titulo = "h2",
+  ...resto
+}) {
   return (
     <section className={`flex min-w-0 flex-col ${className}`} {...resto}>
       <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-xl font-semibold">{titulo}</h2>
+        <Titulo className="text-xl font-medium">{titulo}</Titulo>
         {extra}
       </div>
       {children}
@@ -177,16 +227,21 @@ function fraseDaPrevisao(p, mostrar) {
 
 function fraseDosAportes(r, mostrar) {
   return r.sobraDepois >= 0
-    ? `Depois dos aportes, ficam ${mostrar(r.sobraDepois)}.`
-    : `Depois dos aportes, faltam ${mostrar(-r.sobraDepois)}.`;
+    ? `Depois do que você guardou, ficam ${mostrar(r.sobraDepois)}.`
+    : `Depois do que você guardou, faltam ${mostrar(-r.sobraDepois)}.`;
 }
+
+// O mês vai fechar no vermelho? Então a frase vem com uma ação, para a
+// notícia ruim não afastar a pessoa do app
+const previsaoNoVermelho = (p) =>
+  !!p && (p.sobra < 0 || (p.comOrcado != null && p.comOrcado < 0));
 
 // Um valor da faixa de baixo do resumo
 function Valor({ rotulo, valor, esperando, mostrar, children }) {
   return (
     <div className="min-w-0">
       <dt className="text-sm text-nevoa/75">{rotulo}</dt>
-      <dd className="mt-1 text-xl font-semibold tabular-nums">
+      <dd className="mt-1 font-titulo text-[1.375rem] font-medium tabular-nums">
         {esperando ? <Esqueleto className="h-7 w-28" /> : mostrar(valor)}
       </dd>
       {children}
@@ -230,8 +285,9 @@ function ComoChegamos({ previsao: p, mostrar }) {
           <p className="pl-3">{nomes(p.fixosQueFaltam)}.</p>
         )}
         <p className="mt-2">
-          O esperado de cada categoria é o orçado ou, sem orçado, a mediana dos
-          últimos 6 meses. A compra no crédito conta no mês em que a fatura
+          O esperado de cada categoria é o orçado ou, sem orçado, o normal dos
+          últimos 6 meses (a mediana: metade dos meses gastou menos, metade
+          mais). A compra no crédito conta no mês em que a fatura
           vence.
         </p>
       </div>
@@ -248,6 +304,7 @@ function Resumo({
   previsao,
   tempo,
   mes,
+  rotuloDoMes,
   vazio,
   esperando,
   mostrar,
@@ -279,9 +336,10 @@ function Resumo({
           </div>
         ) : (
           <>
+            <p className="mb-3 text-sm text-nevoa/75">{rotuloDoMes}</p>
             <h2
               id="titulo-sobra"
-              className="max-w-3xl text-balance text-[1.75rem] font-semibold leading-tight tracking-tight text-nevoa lg:text-4xl"
+              className="max-w-3xl text-balance text-[2rem] font-light leading-[1.08] tracking-tight text-nevoa lg:text-[3.5rem] lg:leading-[1.04]"
             >
               {(naFamilia ? fraseDosGastos : fraseDaSobra)({
                 r,
@@ -294,10 +352,18 @@ function Resumo({
             {linhaDeBaixo && (
               <p
                 data-tour="previsao"
-                className="mt-3 max-w-2xl text-base text-nevoa/80"
+                className="mt-4 max-w-2xl text-base text-nevoa/80"
               >
                 {linhaDeBaixo}
               </p>
+            )}
+            {!naFamilia && previsaoNoVermelho(previsao) && (
+              <Link
+                to="/home/orçamento"
+                className="mt-3 inline-block font-semibold text-nevoa underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nevoa focus-visible:ring-offset-2 focus-visible:ring-offset-ardosia"
+              >
+                Ver no Orçamento onde dá para ajustar
+              </Link>
             )}
           </>
         )}
@@ -345,6 +411,41 @@ function Resumo({
         <ComoChegamos previsao={previsao} mostrar={mostrar} />
       )}
     </section>
+  );
+}
+
+// "Precisa da sua atenção": até 3 avisos, cada um com uma ação
+// (utils/atencao.js)
+function PrecisaDaSuaAtencao({ avisos }) {
+  return (
+    <Secao
+      titulo="Precisa da sua atenção"
+      extra={<span className="text-sm text-muda">no máximo 3</span>}
+      data-tour="atencao"
+    >
+      <ul className="divide-y divide-borda/40 rounded-xl border border-borda/60 bg-cartao">
+        {avisos.map((a) => {
+          const Icone = ICONE_DO_AVISO[a.tipo];
+          return (
+            <li key={a.id} className="flex items-center gap-4 px-5 py-4">
+              <span className="grid size-10 shrink-0 place-items-center rounded-lg border border-borda text-ardosia">
+                <Icone size={18} aria-hidden />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="font-semibold text-grafite">{a.titulo}</p>
+                <p className="text-sm text-muda">{a.detalhe}</p>
+              </div>
+              <Link
+                to={a.acao.para}
+                className="shrink-0 rounded-lg border border-borda px-3 py-2 text-sm font-medium text-grafite transition hover:bg-latte/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-celeste"
+              >
+                {a.acao.rotulo}
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </Secao>
   );
 }
 
@@ -412,8 +513,29 @@ export default function DashboardPage({ session }) {
     return buscarHistorico.agora(j.inicio, j.fim) ?? null;
   });
   const [metas, setMetas] = useState(() => buscarMetasCalculadas.agora() ?? []);
+  // Faturas para os avisos (só no espaço pessoal)
+  const [faturas, setFaturas] = useState(() =>
+    espacosProntos && !naFamilia ? faturasDoCache() : [],
+  );
+  const [graficosAbertos, setGraficosAbertos] = useState(
+    () => lembrado.graficosAbertos,
+  );
+  function alternarGraficos() {
+    lembrarGraficos(!graficosAbertos);
+    setGraficosAbertos(!graficosAbertos);
+  }
 
   const [versao, setVersao] = useState(0);
+
+  // Fechamento do mês anterior (utils/fechamento.js): só no espaço pessoal,
+  // vendo o mês atual, do dia 1 ao 7
+  const comFechamento =
+    espacosProntos &&
+    !naFamilia &&
+    periodo.ano === anoHoje &&
+    periodo.mes === mesHoje &&
+    mostrarFechamento(hoje);
+  const [mesAnterior, setMesAnterior] = useState(null);
 
   const chave = `${periodo.ano}-${periodo.mes}-${versao}-${naFamilia}`;
   const [carregado, setCarregado] = useState(doCache ? chave : null);
@@ -440,6 +562,25 @@ export default function DashboardPage({ session }) {
     buscarMetasCalculadas().then(setMetas).catch(console.error);
   }, [versao, espacosProntos, fontes]);
 
+  // As faturas que ainda não foram pagas, para o aviso de vencimento
+  useEffect(() => {
+    if (!espacosProntos || naFamilia) return;
+    let ativo = true;
+    const desde = inicioDaBusca();
+    Promise.all([
+      buscarCartoes(),
+      buscarComprasNoCredito(desde),
+      buscarFaturasPagas(desde),
+    ])
+      .then(([cartoes, compras, pagas]) => {
+        if (ativo) setFaturas(proximasFaturas(cartoes, compras, pagas));
+      })
+      .catch(console.error);
+    return () => {
+      ativo = false;
+    };
+  }, [versao, espacosProntos, naFamilia]);
+
   useEffect(() => {
     if (!espacosProntos) return;
     let ativo = true;
@@ -462,7 +603,35 @@ export default function DashboardPage({ session }) {
     };
   }, [periodo, versao, chave, espacosProntos, fontes]);
 
+  // Os lançamentos do mês anterior, pela mesma leitura (e cache) de quando
+  // a pessoa volta um mês no seletor
+  useEffect(() => {
+    if (!comFechamento) return;
+    let ativo = true;
+    const ant = mesAntes(anoHoje, mesHoje, 1);
+    const { inicio, fim } = periodoDoMes(ant.ano, ant.mes);
+    fontes
+      .doMes(inicio, fim)
+      .then((d) => ativo && setMesAnterior({ ...ant, lista: d.lista }))
+      .catch(console.error);
+    return () => {
+      ativo = false;
+    };
+  }, [comFechamento, versao, fontes, anoHoje, mesHoje]);
+
   const r = useMemo(() => resumo(lancamentos), [lancamentos]);
+  // Conta pequena (um mês de lançamentos): sem useMemo
+  const fraseFechamento =
+    comFechamento && mesAnterior
+      ? fraseDoFechamento(
+          resumo(mesAnterior.lista),
+          new Date(mesAnterior.ano, mesAnterior.mes - 1).toLocaleDateString(
+            "pt-BR",
+            { month: "long" },
+          ),
+          mostrar,
+        )
+      : null;
   // Na Família, o orçado de cada categoria da casa vale para os gastos de
   // mesmo nome de todos (utils/compartilhamentos.js)
   const orcamentos = useMemo(
@@ -530,12 +699,19 @@ export default function DashboardPage({ session }) {
   const qtdAlerta = categorias.filter((c) => c.alerta).length;
   const categoriasCard = categorias.slice(0, qtdAlerta + MAX_CATEGORIAS);
   const semDados = !esperando && lancamentos.length === 0;
+  // Os avisos olham para hoje: só no espaço pessoal, vendo o mês atual
+  const avisos =
+    !naFamilia && ehMesAtual && !esperando
+      ? avisosDoInicio({ faturas, categorias, metas, mostrar })
+      : [];
 
   const nomeMes = new Date(periodo.ano, periodo.mes - 1).toLocaleDateString(
     "pt-BR",
     { month: "long", year: "numeric" },
   );
   const mesDaFrase = periodo.ano === anoHoje ? soMes : nomeMes;
+  // "Dezembro de 2026", em letra pequena acima da frase grande
+  const rotuloDoMesTodo = nomeMes.charAt(0).toUpperCase() + nomeMes.slice(1);
 
   return (
     <div className="mx-auto flex w-full max-w-screen-2xl flex-col gap-10 p-4 md:p-6 lg:gap-14 lg:p-8 2xl:p-12">
@@ -560,17 +736,26 @@ export default function DashboardPage({ session }) {
         </div>
       </Cabecalho>
 
+      {fraseFechamento && (
+        <p className="rounded-xl border border-borda/60 bg-cartao px-5 py-3 text-base text-grafite">
+          {fraseFechamento}
+        </p>
+      )}
+
       <Resumo
         r={r}
         saldo={saldo}
         previsao={previsao}
         tempo={tempo}
         mes={mesDaFrase}
+        rotuloDoMes={rotuloDoMesTodo}
         vazio={semDados}
         esperando={esperando}
         mostrar={mostrar}
         naFamilia={naFamilia}
       />
+
+      {avisos.length > 0 && <PrecisaDaSuaAtencao avisos={avisos} />}
 
       {/* Só na Família: quem deve a quem nos gastos da casa (acumulado, não
           muda com o mês escolhido) */}
@@ -595,178 +780,219 @@ export default function DashboardPage({ session }) {
         />
       </div>
 
-      <div
+      {/* Gráficos do mês, recolhidos: só abrem quando a pessoa pede */}
+      <section
         data-tour="graficos"
-        className="grid grid-cols-1 gap-12 lg:grid-cols-2 lg:gap-16"
+        aria-labelledby="titulo-graficos"
+        className="flex flex-col gap-10 lg:gap-14"
       >
-        {/* Na Família não há renda: o gráfico fica só no espaço pessoal */}
-        {!naFamilia && (
-          <Secao
-            titulo="Da renda até a sobra"
-            extra={
-              orcGrupo && (
-                <span className="flex items-center gap-1.5 text-sm text-muda">
-                  <span className="inline-block w-4 border-t-2 border-dashed border-grafite" />
-                  orçado
-                </span>
-              )
-            }
+        <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-borda/60 bg-cartao px-6 py-4">
+          <div className="min-w-0">
+            <h2 id="titulo-graficos" className="text-lg font-medium">
+              Gráficos do mês
+            </h2>
+            <p className="text-sm text-muda">
+              {naFamilia
+                ? "Gastos por categoria e ritmo de gastos"
+                : "Da renda até a sobra, gastos por categoria e ritmo de gastos"}
+              {qtdAlerta > 0 &&
+                ` · ${qtdAlerta} ${qtdAlerta === 1 ? "categoria perto ou acima" : "categorias perto ou acima"} do orçado`}
+            </p>
+          </div>
+          <button
+            type="button"
+            aria-expanded={graficosAbertos}
+            aria-controls="graficos-do-mes"
+            onClick={alternarGraficos}
+            onPointerEnter={carregarGraficos}
+            onFocus={carregarGraficos}
+            className="inline-flex shrink-0 items-center gap-2 rounded-lg border border-borda px-3 py-2 text-sm font-medium text-grafite transition hover:bg-latte/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-celeste"
           >
+            {graficosAbertos ? "Esconder" : "Mostrar"}
+            <ChevronDown
+              size={16}
+              aria-hidden
+              className={`transition-transform ${graficosAbertos ? "rotate-180" : ""}`}
+            />
+          </button>
+        </div>
+
+        {graficosAbertos && (
+          <div id="graficos-do-mes" className="flex flex-col gap-10 lg:gap-14">
+          <div className="grid grid-cols-1 gap-12 lg:grid-cols-2 lg:gap-16">
+            {/* Na Família não há renda: o gráfico fica só no espaço pessoal */}
+            {!naFamilia && (
+              <Secao
+                nivel="h3"
+                titulo="Da renda até a sobra"
+                extra={
+                  orcGrupo && (
+                    <span className="flex items-center gap-1.5 text-sm text-muda">
+                      <span className="inline-block w-4 border-t-2 border-dashed border-grafite" />
+                      orçado
+                    </span>
+                  )
+                }
+              >
+                {esperando ? (
+                  <Carregando altura="h-64" />
+                ) : semDados ? (
+                  <Vazio
+                    altura="h-64"
+                    texto="O caminho da renda até a sobra aparece aqui. Registre o primeiro lançamento do mês em “Nova transação”."
+                  />
+                ) : (
+                  // No computador, o gráfico acompanha a altura da lista de
+                  // categorias ao lado (mínimo de 16rem)
+                  <div className="relative h-64 lg:h-auto lg:min-h-64 lg:flex-1">
+                    <Suspense fallback={<Carregando altura="h-full" />}>
+                      <GraficoCascata
+                        className="absolute inset-0"
+                        dados={dadosCascata}
+                        comOrcado={!!orcGrupo}
+                        mostrar={mostrar}
+                        eixo={compacto}
+                      />
+                    </Suspense>
+                  </div>
+                )}
+              </Secao>
+            )}
+
+            <Secao
+              nivel="h3"
+              titulo="Gastos por categoria"
+              className={naFamilia ? "lg:col-span-2" : ""}
+              extra={
+                qtdAlerta > 0 && (
+                  <span className="rounded-full bg-alerta/15 px-2.5 py-0.5 text-sm font-medium text-alerta">
+                    {qtdAlerta} perto ou acima do orçado
+                  </span>
+                )
+              }
+            >
+              {esperando ? (
+                <Carregando altura="h-64" />
+              ) : semDados ? (
+                <Vazio
+                  altura="h-64"
+                  texto={
+                    naFamilia
+                      ? "Os gastos que cada pessoa divide com a casa aparecem aqui. Cada um escolhe o que divide em Configurações › Família."
+                      : "Os gastos por categoria aparecem aqui a partir do primeiro lançamento do mês."
+                  }
+                />
+              ) : (
+                <ul className="flex flex-col gap-3.5 text-sm">
+                  {categoriasCard.map((c) => {
+                    const largura = c.orcado
+                      ? Math.min(c.pct, 1) * 100
+                      : r.saidas
+                        ? Math.min((c.gasto / r.saidas) * 100, 100)
+                        : 0;
+                    return (
+                      <li
+                        key={c.id}
+                        tabIndex={c.alerta ? 0 : undefined}
+                        className="group relative flex flex-col gap-1.5 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-celeste focus-visible:ring-offset-4 focus-visible:ring-offset-nevoa"
+                      >
+                        {c.alerta && (
+                          <span
+                            role="tooltip"
+                            className="pointer-events-none absolute -top-8 left-0 z-10 hidden whitespace-nowrap rounded-lg bg-grafite px-2.5 py-1 text-xs text-cartao shadow-md group-hover:block group-focus:block"
+                          >
+                            {Math.round(c.pct * 100)}% do orçado,{" "}
+                            {c.restante < 0
+                              ? `passou ${mostrar(-c.restante)}`
+                              : `resta ${mostrar(c.restante)}`}
+                          </span>
+                        )}
+                        <div className="flex justify-between gap-3">
+                          <span className="flex min-w-0 items-center gap-1.5 font-medium text-grafite">
+                            <span className="truncate">{c.categoria}</span>
+                            {c.alerta && (
+                              <AlertTriangle
+                                size={14}
+                                aria-label="Perto ou acima do orçado"
+                                className={`shrink-0 ${
+                                  c.situacao === "estourou"
+                                    ? "text-erro"
+                                    : "text-alerta"
+                                }`}
+                              />
+                            )}
+                          </span>
+                          <span className="shrink-0 text-right tabular-nums">
+                            <span className="font-semibold text-grafite">
+                              {mostrar(c.gasto)}
+                            </span>
+                            {c.orcado ? (
+                              <span className="text-muda">
+                                {" "}
+                                de {mostrar(c.orcado)}
+                              </span>
+                            ) : null}
+                          </span>
+                        </div>
+                        <div className="h-1.5 rounded-full bg-ardosia/15">
+                          <div
+                            className={`h-1.5 rounded-full ${
+                              c.orcado ? COR_BARRA[c.situacao] : "bg-ardosia/60"
+                            }`}
+                            style={{ width: `${largura}%` }}
+                          />
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </Secao>
+          </div>
+
+          <Secao nivel="h3" titulo="Ritmo de gastos">
+            {!esperando && !semDados && ritmo.diferenca != null && (
+              <p className="-mt-2 mb-4 text-sm text-muda">
+                <strong
+                  className={ritmo.diferenca > 0 ? "text-saida" : "text-entrada"}
+                >
+                  {mostrar(Math.abs(ritmo.diferenca))}
+                </strong>{" "}
+                {ritmo.diferenca > 0 ? "acima" : "abaixo"} do normal no dia{" "}
+                {ritmo.diaRef}. O normal é a mediana de {ritmo.qtdMeses}{" "}
+                {ritmo.qtdMeses === 1 ? "mês anterior" : "meses anteriores"}.
+              </p>
+            )}
+            {!esperando && !semDados && ritmo.diferenca == null && (
+              <p className="-mt-2 mb-4 text-sm text-muda">
+                Ainda não há meses anteriores para comparar.
+              </p>
+            )}
             {esperando ? (
-              <Carregando altura="h-64" />
+              <Carregando altura="h-72" />
             ) : semDados ? (
               <Vazio
-                altura="h-64"
-                texto="O caminho da renda até a sobra aparece aqui. Registre o primeiro lançamento do mês em “Nova transação”."
+                texto={
+                  naFamilia
+                    ? "O ritmo aparece aqui a partir do primeiro gasto da casa no mês."
+                    : "O ritmo aparece aqui a partir do primeiro gasto do mês."
+                }
               />
             ) : (
-              // No computador, o gráfico acompanha a altura da lista de
-              // categorias ao lado (mínimo de 16rem)
-              <div className="relative h-64 lg:h-auto lg:min-h-64 lg:flex-1">
-                <Suspense fallback={<Carregando altura="h-full" />}>
-                  <GraficoCascata
-                    className="absolute inset-0"
-                    dados={dadosCascata}
-                    comOrcado={!!orcGrupo}
-                    mostrar={mostrar}
-                    eixo={compacto}
-                  />
-                </Suspense>
-              </div>
+              <Suspense fallback={<Carregando altura="h-72" />}>
+                <GraficoRitmo
+                  pontos={ritmo.pontos}
+                  diaHoje={diaHoje}
+                  pontoHoje={pontoHoje}
+                  mostrar={mostrar}
+                  eixo={compacto}
+                />
+              </Suspense>
             )}
           </Secao>
+          </div>
         )}
-
-        <Secao
-          titulo="Gastos por categoria"
-          className={naFamilia ? "lg:col-span-2" : ""}
-          extra={
-            qtdAlerta > 0 && (
-              <span className="rounded-full bg-alerta/15 px-2.5 py-0.5 text-sm font-medium text-alerta">
-                {qtdAlerta} perto ou acima do orçado
-              </span>
-            )
-          }
-        >
-          {esperando ? (
-            <Carregando altura="h-64" />
-          ) : semDados ? (
-            <Vazio
-              altura="h-64"
-              texto={
-                naFamilia
-                  ? "Os gastos que cada pessoa divide com a casa aparecem aqui. Cada um escolhe o que divide em Configurações › Família."
-                  : "Os gastos por categoria aparecem aqui a partir do primeiro lançamento do mês."
-              }
-            />
-          ) : (
-            <ul className="flex flex-col gap-3.5 text-sm">
-              {categoriasCard.map((c) => {
-                const largura = c.orcado
-                  ? Math.min(c.pct, 1) * 100
-                  : r.saidas
-                    ? Math.min((c.gasto / r.saidas) * 100, 100)
-                    : 0;
-                return (
-                  <li
-                    key={c.id}
-                    tabIndex={c.alerta ? 0 : undefined}
-                    className="group relative flex flex-col gap-1.5 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-celeste focus-visible:ring-offset-4 focus-visible:ring-offset-nevoa"
-                  >
-                    {c.alerta && (
-                      <span
-                        role="tooltip"
-                        className="pointer-events-none absolute -top-8 left-0 z-10 hidden whitespace-nowrap rounded-lg bg-grafite px-2.5 py-1 text-xs text-cartao shadow-md group-hover:block group-focus:block"
-                      >
-                        {Math.round(c.pct * 100)}% do orçado,{" "}
-                        {c.restante < 0
-                          ? `passou ${mostrar(-c.restante)}`
-                          : `resta ${mostrar(c.restante)}`}
-                      </span>
-                    )}
-                    <div className="flex justify-between gap-3">
-                      <span className="flex min-w-0 items-center gap-1.5 font-medium text-grafite">
-                        <span className="truncate">{c.categoria}</span>
-                        {c.alerta && (
-                          <AlertTriangle
-                            size={14}
-                            aria-label="Perto ou acima do orçado"
-                            className={`shrink-0 ${
-                              c.situacao === "estourou"
-                                ? "text-erro"
-                                : "text-alerta"
-                            }`}
-                          />
-                        )}
-                      </span>
-                      <span className="shrink-0 text-right tabular-nums">
-                        <span className="font-semibold text-grafite">
-                          {mostrar(c.gasto)}
-                        </span>
-                        {c.orcado ? (
-                          <span className="text-muda">
-                            {" "}
-                            de {mostrar(c.orcado)}
-                          </span>
-                        ) : null}
-                      </span>
-                    </div>
-                    <div className="h-1.5 rounded-full bg-ardosia/15">
-                      <div
-                        className={`h-1.5 rounded-full ${
-                          c.orcado ? COR_BARRA[c.situacao] : "bg-ardosia/60"
-                        }`}
-                        style={{ width: `${largura}%` }}
-                      />
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </Secao>
-      </div>
-
-      <Secao titulo="Ritmo de gastos">
-        {!esperando && !semDados && ritmo.diferenca != null && (
-          <p className="-mt-2 mb-4 text-sm text-muda">
-            <strong
-              className={ritmo.diferenca > 0 ? "text-saida" : "text-entrada"}
-            >
-              {mostrar(Math.abs(ritmo.diferenca))}
-            </strong>{" "}
-            {ritmo.diferenca > 0 ? "acima" : "abaixo"} do normal no dia{" "}
-            {ritmo.diaRef}. O normal é a mediana de {ritmo.qtdMeses}{" "}
-            {ritmo.qtdMeses === 1 ? "mês anterior" : "meses anteriores"}.
-          </p>
-        )}
-        {!esperando && !semDados && ritmo.diferenca == null && (
-          <p className="-mt-2 mb-4 text-sm text-muda">
-            Ainda não há meses anteriores para comparar.
-          </p>
-        )}
-        {esperando ? (
-          <Carregando altura="h-72" />
-        ) : semDados ? (
-          <Vazio
-            texto={
-              naFamilia
-                ? "O ritmo aparece aqui a partir do primeiro gasto da casa no mês."
-                : "O ritmo aparece aqui a partir do primeiro gasto do mês."
-            }
-          />
-        ) : (
-          <Suspense fallback={<Carregando altura="h-72" />}>
-            <GraficoRitmo
-              pontos={ritmo.pontos}
-              diaHoje={diaHoje}
-              pontoHoje={pontoHoje}
-              mostrar={mostrar}
-              eixo={compacto}
-            />
-          </Suspense>
-        )}
-      </Secao>
+      </section>
 
       <TutorialDaPagina
         nome="dashboard"

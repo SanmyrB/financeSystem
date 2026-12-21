@@ -32,13 +32,13 @@ export default function SecaoJogo({ session }) {
     <section
       data-tour="jogo"
       aria-labelledby="titulo-jogo"
-      className="flex flex-col gap-4 rounded-2xl bg-cartao p-4 md:p-6"
+      className="flex flex-col gap-4 rounded-xl border border-borda/60 bg-cartao p-4 md:p-7"
     >
       <div className="flex items-start justify-between gap-4">
         <div>
           <h2
             id="titulo-jogo"
-            className="flex items-center gap-2 text-lg font-semibold"
+            className="flex items-center gap-2 text-xl font-medium"
           >
             <Bird size={20} className="text-ardosia" aria-hidden />
             Ninho do Renato

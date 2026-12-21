@@ -83,7 +83,7 @@ export default function CarteiraDaFamilia({ session, familia }) {
       <Cabecalho titulo="Carteira" session={session} />
 
       <section className="rounded-2xl bg-cartao p-6">
-        <h2 className="text-xl font-semibold">Faturas da casa</h2>
+        <h2 className="text-xl font-medium">Faturas da casa</h2>
         <p className="mb-4 mt-1 max-w-3xl text-sm text-muda">
           As faturas do cartão de cada pessoa, só com os gastos que ela divide
           com a casa, deste mês em diante. O resto da fatura continua só de

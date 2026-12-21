@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowUpRight,
-  CircleHelp,
+  CalendarCheck,
   Lock,
   Pencil,
   Settings2,
@@ -45,6 +45,7 @@ import {
   podeSerPagoPorBeneficio,
   paraNumero,
   paraTexto,
+  mensalDoAnual,
   pendentes,
   realizadoPorCategoria,
   resumoOrcamento,
@@ -70,8 +71,29 @@ import {
 const CAMPO =
   "h-10 w-full rounded-lg border border-borda bg-superficie px-3 text-sm text-grafite focus:outline-none focus:ring-4 focus:ring-celeste/60 disabled:opacity-50";
 
+// Nas linhas das categorias o campo parece texto até receber o clique
+// (gravura, dez/2026: "clique no valor orçado para mudar")
+const CAMPO_LEVE =
+  "h-9 w-full rounded-lg border border-transparent bg-transparent px-3 text-sm text-grafite transition hover:border-borda/60 focus:border-ardosia focus:bg-cartao focus:outline-none focus:ring-2 focus:ring-ardosia/20 disabled:opacity-50";
+
 const GRADE =
   "lg:grid lg:grid-cols-[minmax(0,1fr)_10rem_9rem_minmax(0,1.4fr)_2.25rem] lg:items-center lg:gap-x-4";
+
+// Realizado | barra | quanto resta (dentro da coluna "Realizado")
+const GRADE_ANDAMENTO =
+  "grid grid-cols-[6.5rem_minmax(3rem,1fr)_8.5rem] items-center gap-x-4";
+
+const juntar = (itens) =>
+  new Intl.ListFormat("pt-BR", { style: "long", type: "conjunction" }).format(
+    itens,
+  );
+
+// "VR", "VA"; com mais de uma palavra, as iniciais ("Vale Cultura" = "VC")
+function siglaDe(nome) {
+  const partes = nome.trim().split(/\s+/);
+  const base = partes.length > 1 ? partes.map((p) => p[0]).join("") : partes[0];
+  return base.slice(0, 3).toUpperCase();
+}
 
 const MESES_HISTORICO = 6;
 
@@ -83,9 +105,14 @@ const COR_BARRA = {
   sem_orcamento: "bg-erro",
 };
 
-function ValorOrcado({ valor, disabled, onSalvar }) {
+// doAno: enquanto a pessoa digita, aparece "É do ano? Dividir por 12",
+// para gasto que vence uma vez por ano (só nas categorias)
+function ValorOrcado({ valor, disabled, onSalvar, doAno = false, leve = false }) {
   const [texto, setTexto] = useState(paraTexto(valor));
   const [valorAntes, setValorAntes] = useState(valor);
+  const [digitando, setDigitando] = useState(false);
+  const campo = useRef(null);
+  const botao = useRef(null);
   if (valor !== valorAntes) {
     setValorAntes(valor);
     setTexto(paraTexto(valor));
@@ -101,27 +128,59 @@ function ValorOrcado({ valor, disabled, onSalvar }) {
     else setTexto(paraTexto(valor));
   }
 
+  // Sair do campo salva, menos quando o foco vai do campo para o botão do
+  // ano (ou volta dele para o campo)
+  function saiuDe(e, outro) {
+    if (e.relatedTarget && e.relatedTarget === outro.current) return;
+    setDigitando(false);
+    sair();
+  }
+
+  function dividirPorDoze() {
+    const n = paraNumero(texto);
+    if (n != null && !Number.isNaN(n) && n > 0)
+      setTexto(paraTexto(mensalDoAnual(n)));
+    campo.current?.focus();
+  }
+
   return (
     <div className="relative">
       <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs text-muda">
         R$
       </span>
       <input
+        ref={campo}
         inputMode="decimal"
         aria-label="Valor orçado no mês"
         placeholder="0,00"
         value={texto}
         disabled={disabled}
         onChange={(e) => setTexto(e.target.value)}
-        onBlur={sair}
+        onFocus={() => setDigitando(true)}
+        onBlur={(e) => saiuDe(e, botao)}
         onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
-        className={`${CAMPO} pl-9 text-right tabular-nums`}
+        className={`${leve ? CAMPO_LEVE : CAMPO} pl-9 text-right tabular-nums`}
       />
+      {doAno && digitando && !disabled && (
+        <button
+          ref={botao}
+          type="button"
+          // o clique não tira o foco do campo
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={dividirPorDoze}
+          onBlur={(e) => saiuDe(e, campo)}
+          className="absolute right-0 top-full z-10 mt-1 inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-borda bg-cartao px-2.5 py-1 text-xs font-semibold text-ardosia shadow-md transition hover:bg-superficie focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-celeste/60"
+        >
+          <CalendarCheck size={14} aria-hidden="true" />
+          É do ano? Dividir por 12
+        </button>
+      )}
     </div>
   );
 }
 
-// Barra de andamento + "R$ X de R$ Y" e quanto resta
+// Realizado, barra fina e quanto resta. Quando passa, a barra fica cheia e
+// um risco mostra onde estava o orçado (gravura, dez/2026)
 function Andamento({ item, modo }) {
   const { brl } = useMoeda();
   const { orcado, realizado, restante, pct, situacao } = item;
@@ -139,7 +198,9 @@ function Andamento({ item, modo }) {
       </p>
     );
 
+  const passou = situacao === "estourou";
   const largura = `${Math.min(pct, 1) * 100}%`;
+  const marca = passou && realizado > 0 ? `${(orcado / realizado) * 100}%` : null;
   let direita;
   if (modo === "meta")
     direita = restante > 0 ? `Falta ${brl(restante)}` : "Meta batida";
@@ -152,66 +213,81 @@ function Andamento({ item, modo }) {
           : `Passou ${brl(-restante)}`;
 
   return (
-    <div className="flex flex-col gap-1">
-      <div className="flex items-baseline justify-between gap-2 text-xs">
-        <span className="tabular-nums text-grafite">
-          {brl(realizado)} <span className="text-muda">de {brl(orcado)}</span>
-        </span>
-        <span
-          className={`tabular-nums ${
-            situacao === "estourou"
-              ? "font-semibold text-erro"
-              : situacao === "meta_ok"
-                ? "font-semibold text-entrada"
-                : "text-muda"
-          }`}
-        >
-          {direita}
-        </span>
-      </div>
-      <div className="h-2 overflow-hidden rounded-full bg-nevoa">
+    <div className={GRADE_ANDAMENTO}>
+      <span
+        className={`text-right text-sm tabular-nums ${
+          passou ? "font-semibold text-erro" : "text-grafite"
+        }`}
+      >
+        {brl(realizado)}
+        <span className="sr-only"> de {brl(orcado)}</span>
+      </span>
+      <div className="relative h-1 rounded-full bg-borda/30">
         <div
-          className={`h-full rounded-full transition-all ${COR_BARRA[situacao]}`}
+          className={`absolute inset-y-0 left-0 rounded-full transition-all ${COR_BARRA[situacao]}`}
           style={{ width: largura }}
         />
+        {marca && (
+          <i
+            aria-hidden="true"
+            title={`Orçado: ${brl(orcado)}`}
+            className="absolute -top-1 h-3 w-px bg-ardosia"
+            style={{ left: marca }}
+          />
+        )}
       </div>
+      <span
+        className={`whitespace-nowrap text-right text-sm tabular-nums ${
+          passou
+            ? "font-semibold text-erro"
+            : situacao === "meta_ok"
+              ? "font-semibold text-entrada"
+              : "text-muda"
+        }`}
+      >
+        {direita}
+      </span>
     </div>
   );
 }
 
+// Um número da faixa do topo: o realizado grande e o orçado embaixo, em
+// itálico (gravura, dez/2026)
 function Indicador({
   titulo,
   orcado,
   realizado,
   corRealizado = "text-grafite",
+  antesDoOrcado = "de",
+  depoisDoOrcado = "orçados",
   nota,
   esperando = false,
-  className = "",
   children,
 }) {
   const { brl } = useMoeda();
   return (
-    <div
-      className={`min-w-0 ${className}`}
-    >
-      <p className="text-sm text-muda">{titulo}</p>
+    <div className="min-w-0">
+      <dt className="text-sm text-muda">{titulo}</dt>
       {esperando ? (
-        <div className="flex flex-col gap-1.5 sm:mt-1">
+        <dd className="flex flex-col gap-1.5 sm:mt-1">
           <Esqueleto className="h-6 w-28 md:h-7" />
           <Esqueleto className="h-3 w-32" />
-        </div>
+        </dd>
       ) : (
         <>
-          <p className="mt-0.5 truncate text-xl font-semibold tabular-nums text-ardosia">
-            {brl(orcado)}
-          </p>
-          <p className="mt-0.5 truncate text-sm text-muda">
-            Realizado:{" "}
-            <span className={`font-semibold tabular-nums ${corRealizado}`}>
-              {brl(realizado)}
+          <dd
+            className={`mt-0.5 truncate font-titulo text-2xl font-medium tabular-nums ${corRealizado}`}
+          >
+            {brl(realizado)}
+          </dd>
+          <dd className="mt-0.5 truncate text-sm italic text-muda">
+            {antesDoOrcado}{" "}
+            <span className="font-semibold not-italic tabular-nums text-grafite">
+              {brl(orcado)}
             </span>
-          </p>
-          {nota && <p className="mt-0.5 text-sm text-muda">{nota}</p>}
+            {depoisDoOrcado && ` ${depoisDoOrcado}`}
+          </dd>
+          {nota && <dd className="text-sm italic text-muda">{nota}</dd>}
           {children}
         </>
       )}
@@ -242,111 +318,94 @@ function CardBeneficio({ b, categorias, onCredito, onLigar, onTrocarEntrada }) {
   const ligadas = new Set(b.saidas.map((c) => c.id));
   const entradaAtual = b.entradas[0]?.id ?? "";
 
+  // O que acontece com o plano: sai da sobra livre, sobra no benefício...
   let planoTexto, planoCor;
   if (b.saidas.length === 0) {
-    planoTexto = "Nenhuma categoria ligada";
-    planoCor = "text-muda";
+    planoTexto = "";
+    planoCor = "";
   } else if (b.falta > 0) {
-    planoTexto = `${brl(b.falta)} saem da sobra livre`;
-    planoCor = "font-semibold text-erro";
+    planoTexto = `${brl(b.falta)} saem da sobra livre.`;
+    planoCor = "font-semibold not-italic text-erro";
   } else if (b.sobraOrcada > 0) {
-    planoTexto = `Sobra ${brl(b.sobraOrcada)} no benefício`;
-    planoCor = "font-semibold text-entrada";
+    planoTexto = `Sobram ${brl(b.sobraOrcada)} do ${b.nome} neste mês.`;
+    planoCor = "font-semibold not-italic text-entrada";
   } else {
-    planoTexto = "Cabe no crédito";
-    planoCor = "text-muda";
+    planoTexto = "Cabe no crédito.";
+    planoCor = "";
   }
 
+  // "Restaurante" ou, se dividida com outro benefício, "Restaurante (60%)"
+  const pagas = b.saidas.map((c) => {
+    const dividida = b.compartilhadas.find((x) => x.id === c.id);
+    return dividida ? `${c.nome} (${Math.round(dividida.parte * 100)}%)` : c.nome;
+  });
+  const credito = b.credito
+    ? `${brl(b.credito)} de crédito`
+    : "crédito não informado";
+
+  // Benefício em frase, sem tabela (gravura, dez/2026)
   return (
-    <div className="flex flex-col gap-3 rounded-xl border border-borda/50 p-4">
-      <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0">
-          <p className="truncate font-semibold text-grafite">{b.nome}</p>
-          <p className="text-xs text-muda">
-            {b.credito ? `${brl(b.credito)} por mês` : "Crédito não informado"}
+    <div className="flex flex-col gap-3 py-3.5">
+      <div className="flex items-center gap-4">
+        <span
+          aria-hidden="true"
+          className="grid size-11 shrink-0 place-items-center rounded-lg border border-borda font-titulo text-[0.9375rem] font-medium text-ardosia"
+        >
+          {siglaDe(b.nome)}
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="text-grafite">
+            {b.saidas.length === 0 ? (
+              <>
+                O {b.nome} ainda não paga nenhuma categoria ({credito}).
+              </>
+            ) : (
+              <>
+                O {b.nome} paga{" "}
+                <b className="font-semibold">{juntar(pagas)}</b>: {credito} e{" "}
+                {brl(b.orcadoCategorias)}{" "}
+                {b.compartilhadas.length > 0 ? "da parte orçada" : "orçados"}.
+              </>
+            )}
+          </p>
+          <p className="text-sm italic text-muda">
+            {planoTexto && <span className={planoCor}>{planoTexto} </span>}
+            Usado {brl(b.usado)} de {brl(base)}
+            {b.recebido > 0 ? "" : " previsto"}:{" "}
+            {/* A cor que era da barra: vermelho passou, amarelo perto do fim */}
+            <span
+              className={
+                situacao === "estourou"
+                  ? "font-semibold not-italic text-erro"
+                  : situacao === "atencao"
+                    ? "font-semibold not-italic text-alerta"
+                    : undefined
+              }
+            >
+              {resta >= 0 ? `resta ${brl(resta)}` : `passou ${brl(-resta)}`}
+            </span>
+            .
           </p>
         </div>
         <button
           type="button"
           onClick={() => setAjustando((a) => !a)}
+          aria-expanded={ajustando}
           className="flex shrink-0 items-center gap-1 text-xs font-medium text-secundaria hover:underline"
         >
           <Settings2 size={14} /> Ajustar
         </button>
       </div>
 
-      <div className="flex flex-col gap-1">
-        <div className="flex items-baseline justify-between gap-2 text-xs">
-          <span className="tabular-nums text-grafite">
-            Usado {brl(b.usado)}{" "}
-            <span className="text-muda">
-              de {brl(base)}
-              {b.recebido > 0 ? "" : " previsto"}
-            </span>
-          </span>
-          <span
-            className={`tabular-nums ${
-              resta < 0 ? "font-semibold text-erro" : "text-muda"
-            }`}
-          >
-            {resta >= 0 ? `Resta ${brl(resta)}` : `Passou ${brl(-resta)}`}
-          </span>
-        </div>
-        <div className="h-2 overflow-hidden rounded-full bg-nevoa">
-          <div
-            className={`h-full rounded-full transition-all ${COR_BARRA[situacao]}`}
-            style={{ width: `${Math.min(pct ?? 0, 1) * 100}%` }}
-          />
-        </div>
-      </div>
-
-      <div className="flex flex-col gap-1.5 border-t border-borda/50 pt-2 text-xs">
-        <div className="flex items-baseline justify-between gap-2">
-          <span className="text-muda">
-            {b.compartilhadas.length > 0
-              ? "Parte do orçado nas categorias: "
-              : "Orçado nas categorias: "}
-            <span className="tabular-nums text-grafite">
-              {brl(b.orcadoCategorias)}
-            </span>
-          </span>
-          <span className={`text-right tabular-nums ${planoCor}`}>
-            {planoTexto}
-          </span>
-        </div>
-        {b.saidas.length > 0 && (
-          <div className="flex flex-wrap gap-1">
-            {b.saidas.map((c) => {
-              const dividida = b.compartilhadas.find((x) => x.id === c.id);
-              return (
-                <span
-                  key={c.id}
-                  title={
-                    dividida
-                      ? `Também ligada a ${dividida.com.join(", ")}: ${Math.round(dividida.parte * 100)}% do orçado fica com ${b.nome}`
-                      : undefined
-                  }
-                  className={`rounded-full px-2 py-0.5 text-grafite ${
-                    dividida ? "bg-latte" : "bg-celeste/30"
-                  }`}
-                >
-                  {c.nome}
-                  {dividida && ` · ${Math.round(dividida.parte * 100)}%`}
-                </span>
-              );
-            })}
-          </div>
-        )}
-        {b.compartilhadas.length > 0 && (
-          <p className="text-muda">
-            {b.compartilhadas.map((c) => c.nome).join(", ")}{" "}
-            {b.compartilhadas.length === 1 ? "também está" : "também estão"} em{" "}
-            {[...new Set(b.compartilhadas.flatMap((c) => c.com))].join(", ")}. O
-            orçado foi dividido pelo crédito de cada um. Se cada benefício paga
-            uma coisa, deixe a categoria ligada só a um.
-          </p>
-        )}
-      </div>
+      {b.compartilhadas.length > 0 && (
+        <p className="pl-[3.75rem] text-xs text-muda">
+          {b.compartilhadas.map((c) => c.nome).join(", ")}{" "}
+          {b.compartilhadas.length === 1 ? "também está" : "também estão"} em{" "}
+          {[...new Set(b.compartilhadas.flatMap((c) => c.com))].join(", ")}. O
+          orçado foi dividido pelo crédito de cada um. Se cada benefício paga
+          uma coisa, deixe a categoria ligada só a um.
+        </p>
+      )}
 
       {ajustando && (
         <div className="flex flex-col gap-3 rounded-xl bg-nevoa p-3 text-xs text-muda">
@@ -727,11 +786,11 @@ const Budget = ({ session }) => {
           <span className="truncate text-xs text-muda">{item.dica}</span>
         </div>
         <div className="grid grid-cols-2 gap-2 lg:contents">
-          <p className="flex h-10 items-center rounded-lg bg-nevoa px-3 text-sm text-muda">
+          <p className="flex h-9 items-center px-3 text-sm text-muda">
             {item.rotulo}
           </p>
           <p
-            className="flex h-10 items-center justify-end rounded-lg bg-nevoa px-3 text-sm tabular-nums text-grafite"
+            className="flex h-9 items-center justify-end px-3 text-sm tabular-nums text-grafite"
             title="Calculado pelo prazo da meta. Ajuste em Metas e investimentos."
           >
             {item.orcado != null ? brl(item.orcado) : "—"}
@@ -796,7 +855,7 @@ const Budget = ({ session }) => {
             aria-label="Classificação"
             value={classificacaoDe(item)}
             onChange={(e) => mudarClassificacao(item.id, e.target.value)}
-            className={CAMPO}
+            className={CAMPO_LEVE}
           >
             {CLASSIFICACOES.map((c) => (
               <option key={c.valor} value={c.valor}>
@@ -806,8 +865,8 @@ const Budget = ({ session }) => {
           </select>
           {beneficios.idsCredito.has(item.id) ? (
             <p
-              className="flex h-10 items-center justify-end rounded-lg bg-nevoa px-3 text-sm tabular-nums text-grafite"
-              title="Soma do crédito por mês dos benefícios. Ajuste no card de cada benefício."
+              className="flex h-9 items-center justify-end px-3 text-sm tabular-nums text-grafite"
+              title="Soma do crédito por mês dos benefícios. Ajuste em Ajustar, no benefício."
             >
               {brl(item.orcado)}
             </p>
@@ -816,6 +875,8 @@ const Budget = ({ session }) => {
               valor={item.orcado}
               disabled={inativa}
               onSalvar={(v) => mudarValor(item.id, v)}
+              doAno
+              leve
             />
           )}
         </div>
@@ -834,47 +895,41 @@ const Budget = ({ session }) => {
     );
   }
 
+  // O verbo do resumo de cada grupo: "R$ X orçados · R$ Y gastos"
+  const VERBO_DO_GRUPO = {
+    entrada: "recebidos",
+    fixo: "pagos",
+    investimento: "aportados",
+  };
+
   function secao(s, i) {
     const aClassificar = s.chave === "a_classificar";
+    const n = s.itens.length;
     return (
       <section
         key={s.chave}
         data-tour={i === 0 ? "grupos" : undefined}
         className={
-          aClassificar ? "-mx-2 rounded-xl bg-latte/40 px-2 py-3 md:-mx-3 md:px-3" : ""
+          aClassificar ? "-mx-3 rounded-xl bg-latte/40 px-3 py-3" : ""
         }
       >
-        <div className="mb-1 flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="text-lg font-semibold">
-            {s.titulo}{" "}
-            <span className="text-sm font-normal text-muda">
-              ({s.itens.length})
-            </span>
-          </h2>
-          {!aClassificar && (
-            <span className="text-sm tabular-nums text-muda">
-              <span className="font-semibold text-grafite">
-                {brl(s.realizado)}
-              </span>{" "}
-              de {brl(s.orcado)}
-            </span>
-          )}
+        {/* Grupo com resumo em itálico (gravura, dez/2026) */}
+        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-borda pb-2">
+          <h2 className="text-lg font-medium">{s.titulo}</h2>
+          <span className="text-sm italic tabular-nums text-muda">
+            {!aClassificar &&
+              `${brl(s.orcado)} orçados · ${brl(s.realizado)} ${
+                VERBO_DO_GRUPO[s.chave] ?? "gastos"
+              } · `}
+            {n} {n === 1 ? "categoria" : "categorias"}
+          </span>
         </div>
         {aClassificar && (
-          <p className="mb-2 text-sm text-muda">
+          <p className="mt-2 text-sm text-muda">
             Escolha a classificação de cada uma para ela ir para o grupo certo.
           </p>
         )}
-        <div
-          className={`hidden border-b border-borda/50 pb-2 text-xs text-muda ${GRADE}`}
-        >
-          <span>Categoria</span>
-          <span>Classificação</span>
-          <span className="text-right">Orçado por mês</span>
-          <span>Realizado</span>
-          <span />
-        </div>
-        <div className="divide-y divide-borda/40">
+        <div className="divide-y divide-borda/30">
           {s.itens.map((item) => linha(item, s.modo))}
         </div>
       </section>
@@ -935,9 +990,9 @@ const Budget = ({ session }) => {
 
       {/* Sobra: mesma conta do Dashboard e de Transações (sobraDoMes).
           Número principal = antes de investir; abaixo, depois dos aportes. */}
-      <div
+      <dl
         data-tour="indicadores"
-        className={`grid grid-cols-2 gap-x-6 gap-y-6 ${
+        className={`grid grid-cols-2 gap-x-6 gap-y-6 rounded-xl border border-borda/60 bg-cartao px-6 py-5 md:px-7 lg:gap-x-0 lg:[&>div+div]:border-l lg:[&>div+div]:border-borda/45 lg:[&>div+div]:pl-6 lg:[&>div]:pr-6 ${
           naFamilia ? "lg:max-w-2xl" : "lg:grid-cols-4"
         }`}
       >
@@ -984,12 +1039,14 @@ const Budget = ({ session }) => {
             titulo="Sobra do mês"
             orcado={resumo.sobra.orcado}
             realizado={resumo.sobra.realizado}
+            antesDoOrcado="prevista no orçado:"
+            depoisDoOrcado=""
             esperando={esperando}
             corRealizado={
               resumo.sobra.realizado < 0 ? "text-erro" : "text-entrada"
             }
           >
-            <p className="mt-1 border-t border-borda/50 pt-1 text-xs text-muda">
+            <dd className="mt-1.5 border-t border-borda/40 pt-1.5 text-xs text-muda">
               Depois dos aportes:{" "}
               <span
                 className={`font-semibold tabular-nums ${
@@ -1001,9 +1058,9 @@ const Budget = ({ session }) => {
               <span className="whitespace-nowrap">
                 (orçado {brl(resumo.sobra.depoisOrcado)})
               </span>
-            </p>
+            </dd>
             {resumo.temBeneficios && (
-              <p
+              <dd
                 className="mt-0.5 text-xs text-muda"
                 title="Na conta dá para usar em qualquer coisa. Nos benefícios só vale nas categorias ligadas a eles."
               >
@@ -1015,11 +1072,11 @@ const Budget = ({ session }) => {
                 <span className="font-semibold tabular-nums text-grafite">
                   {brl(resumo.sobraBeneficios.realizado)}
                 </span>
-              </p>
+              </dd>
             )}
           </Indicador>
         )}
-      </div>
+      </dl>
 
       {resumo.semCategoria > 0 && (
         <p className="-mt-3 text-sm text-muda">
@@ -1059,20 +1116,14 @@ const Budget = ({ session }) => {
       )}
 
       {beneficios.lista.length > 0 && (
-        <section
-          data-tour="beneficios"
-          className="rounded-2xl bg-cartao p-4 md:p-6"
-        >
-          <h2 className="mb-3 flex items-center gap-2 text-xl font-semibold">
-            Benefícios
-            <span
-              title="Cada benefício só paga as categorias ligadas a ele. Se o orçado dessas categorias passar do crédito, a diferença sai da sobra livre."
-              className="text-muda"
-            >
-              <CircleHelp size={16} />
+        <section data-tour="beneficios">
+          <div className="mb-3.5 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+            <h2 className="text-xl font-medium">Benefícios</h2>
+            <span className="text-sm text-muda">
+              Cada benefício só paga as categorias ligadas a ele
             </span>
-          </h2>
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+          </div>
+          <div className="divide-y divide-borda/35 rounded-xl border border-borda/60 bg-cartao px-6 py-1">
             {beneficios.lista.map((b) => (
               <CardBeneficio
                 key={b.id}
@@ -1119,6 +1170,11 @@ const Budget = ({ session }) => {
             </label>
           )}
         </div>
+        {categoriasOk && secoes.length > 0 && (
+          <span className="text-sm italic text-muda">
+            Clique no valor orçado para mudar.
+          </span>
+        )}
       </div>
 
       {!categoriasOk ? (
@@ -1138,7 +1194,19 @@ const Budget = ({ session }) => {
         </p>
       ) : (
         // Uma folha só para todos os grupos: são o formulário do orçamento
-        <div className="flex flex-col gap-10 rounded-2xl bg-cartao p-4 md:p-6">
+        <div className="flex flex-col gap-7 rounded-xl border border-borda/60 bg-cartao px-6 pb-3 pt-5 md:px-7">
+          <div
+            aria-hidden="true"
+            className={`-mb-5 hidden text-xs text-muda ${GRADE}`}
+          >
+            <span>Categoria</span>
+            <span className="px-3">Classificação</span>
+            <span className="px-3 text-right">Orçado por mês</span>
+            <span className={GRADE_ANDAMENTO}>
+              <span className="text-right">Realizado</span>
+            </span>
+            <span />
+          </div>
           {(naFamilia
             ? secoes.filter((s) => s.chave !== "entrada")
             : secoes

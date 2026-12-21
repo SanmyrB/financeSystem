@@ -30,7 +30,7 @@ export default function DocumentoLegal({ titulo, children }) {
 export function Secao({ titulo, children }) {
   return (
     <section className="flex flex-col gap-2">
-      <h2 className="text-xl font-semibold">{titulo}</h2>
+      <h2 className="text-xl font-medium">{titulo}</h2>
       {children}
     </section>
   );

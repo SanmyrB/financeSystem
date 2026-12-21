@@ -39,7 +39,7 @@ function ConviteDeslogado() {
   const navigate = useNavigate();
   return (
     <Moldura>
-      <h1 className="text-2xl font-bold text-ardosia">
+      <h1 className="text-2xl font-medium text-ardosia">
         Você recebeu um convite
       </h1>
       <p className="mt-2 text-sm text-muda">
@@ -97,7 +97,7 @@ function ConviteAceitar({ codigo }) {
   if (convite?.situacao === "ja_membro")
     return (
       <Moldura>
-        <h1 className="text-2xl font-bold text-ardosia">
+        <h1 className="text-2xl font-medium text-ardosia">
           Você já está na {convite.familia}
         </h1>
         <Button className="mt-6" onClick={irParaOApp}>
@@ -109,7 +109,7 @@ function ConviteAceitar({ codigo }) {
   if (convite && convite.situacao !== "ok")
     return (
       <Moldura>
-        <h1 className="text-2xl font-bold text-ardosia">
+        <h1 className="text-2xl font-medium text-ardosia">
           Não deu para usar este convite
         </h1>
         <p className="mt-2 text-sm text-muda">{MENSAGENS[convite.situacao]}</p>
@@ -123,7 +123,7 @@ function ConviteAceitar({ codigo }) {
     <Moldura>
       {convite && (
         <>
-          <h1 className="text-2xl font-bold text-ardosia">
+          <h1 className="text-2xl font-medium text-ardosia">
             Entrar na {convite.familia}?
           </h1>
           <p className="mt-2 text-sm text-muda">

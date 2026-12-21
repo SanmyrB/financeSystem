@@ -214,7 +214,7 @@ export default function Tutorial({ passos, onFechar }) {
         <p className="text-xs text-muda">
           Passo {indice + 1} de {passos.length}
         </p>
-        <h2 id="tutorial-titulo" className="mt-1 text-lg font-bold text-ardosia">
+        <h2 id="tutorial-titulo" className="mt-1 text-lg font-medium text-ardosia">
           {passo.titulo}
         </h2>
         <div id="tutorial-texto" className="mt-2 text-sm text-grafite">

@@ -25,7 +25,7 @@ import {
   limiteDoCartao,
   proximasFaturas,
 } from "../utils/cartao";
-import { saldosDasCarteiras } from "../utils/carteira";
+import { saldosDasCarteiras, TIPOS_CARTEIRA } from "../utils/carteira";
 import { paraNumero } from "../utils/numero";
 // Sem o olho de ocultar: o valor pago é o que a pessoa digitou
 import { brl as reais } from "../utils/moeda";
@@ -53,22 +53,36 @@ const mesBR = (anoMes) =>
     .replace(". de ", "/")
     .replace(" de ", "/");
 
+// Status em palavra com um ponto, sem caixa colorida (gravura, dez/2026);
+// o ponto é cheio quando a fatura está paga
 const ESTILO_STATUS = {
-  aberta: { rotulo: "Aberta", classe: "bg-celeste/30 text-ardosia" },
-  fechada: { rotulo: "Fechada", classe: "bg-latte text-grafite" },
-  atrasada: { rotulo: "Atrasada", classe: "bg-erro-fundo text-erro" },
+  aberta: { rotulo: "Aberta", classe: "text-muda" },
+  fechada: { rotulo: "Fechada", classe: "text-grafite" },
+  atrasada: { rotulo: "Atrasada", classe: "font-semibold text-erro" },
+  paga: { rotulo: "Paga", classe: "text-entrada" },
 };
 
 function Status({ fatura }) {
   const { rotulo, classe } = ESTILO_STATUS[fatura.status];
   return (
     <span
-      className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${classe}`}
+      className={`inline-flex items-center gap-1.5 whitespace-nowrap text-sm ${classe}`}
     >
+      <span
+        aria-hidden="true"
+        className={`size-[7px] shrink-0 rounded-full border-[1.5px] border-current ${
+          fatura.status === "paga" ? "bg-current" : ""
+        }`}
+      />
       {rotulo}
     </span>
   );
 }
+
+// "Benefício (VA/VR)" vira "Benefício": o nome da carteira já diz qual é
+const rotuloDoTipo = Object.fromEntries(
+  TIPOS_CARTEIRA.map((t) => [t.valor, t.rotulo.replace(/ \(.*\)$/, "")]),
+);
 
 function Prazo({ dias }) {
   if (dias < 0)
@@ -118,7 +132,7 @@ function ItensDaFatura({ itens }) {
 }
 
 const BOTAO_PAGAR =
-  "rounded-lg bg-ardosia px-3 py-1.5 text-xs font-semibold text-cartao transition hover:bg-ardosia-forte";
+  "rounded-lg border border-borda px-3 py-1.5 text-xs font-semibold text-grafite transition hover:bg-superficie";
 
 const lancamentos = (n) => `${n} ${n === 1 ? "lançamento" : "lançamentos"}`;
 
@@ -239,7 +253,7 @@ function PagarFatura({ fatura, cartao, carteiras, onFechar, onPago }) {
         className="w-full max-w-md rounded-t-2xl bg-cartao p-6 shadow-xl sm:rounded-2xl"
       >
         <div className="mb-5 flex items-center justify-between">
-          <h2 className="text-xl font-bold text-ardosia">Pagar fatura</h2>
+          <h2 className="text-xl font-medium text-ardosia">Pagar fatura</h2>
           <button
             type="button"
             onClick={onFechar}
@@ -343,9 +357,6 @@ function PagarFatura({ fatura, cartao, carteiras, onFechar, onPago }) {
     </div>
   );
 }
-
-const CARD_SALDO =
-  "min-w-0 flex-1 basis-full rounded-2xl p-5 sm:basis-[calc(50%-0.5rem)] lg:basis-[calc(20%-0.8rem)]";
 
 // Leituras da página, já no cache (services/cache.js), ou null se falta algo
 function carteiraDoCache() {
@@ -503,176 +514,191 @@ const Wallet = ({ session }) => {
 
       {carregando && <p className="text-sm text-muda">Carregando cartões…</p>}
       {erro && <p className="text-sm text-erro">{erro}</p>}
-      {!carregando && !erro && cartoes.length === 0 && (
-        <p
-          data-tour="cartoes"
-          className="rounded-2xl border border-dashed border-borda p-6 text-sm text-muda"
-        >
-          Você ainda não tem cartões cadastrados.
-        </p>
-      )}
-
-      {cartao && (
-        <div data-tour="cartoes" className="grid gap-6 lg:grid-cols-[3fr_2fr]">
-          <section className="min-w-0">
-            <h2 className="mb-5 text-xl font-semibold">Meus cartões</h2>
-            <CarrosselCartoes
-              cartoes={cartoes}
-              selecionado={indice}
-              onChange={setSelecionado}
-              onEditar={setEditando}
-            />
-          </section>
-
-          <section className="flex flex-col">
-            <h2 className="text-center text-xl font-semibold">
-              Limite disponível no{" "}
-              <span className="text-muda">{cartao.nome}</span>
-            </h2>
-
-            <p
-              className={`mt-3 text-center text-4xl font-bold tabular-nums
-                ${estourou ? "text-erro" : "text-ardosia"}`}
-            >
-              {semLimite ? "—" : brl(resumo.disponivel)}
-            </p>
-            <p className="mt-1 text-center text-sm text-muda">
-              {semLimite
-                ? "Cadastre o limite do cartão para ver o disponível"
-                : `de ${brl(resumo.limite)}`}
-            </p>
-
-            {!semLimite && (
-              <div className="mt-5">
-                <div
-                  className="h-3 overflow-hidden rounded-full bg-ardosia/15"
-                  role="progressbar"
-                  aria-valuenow={Math.round(resumo.percentual)}
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                  aria-label="Limite comprometido"
-                >
-                  <div
-                    className={`h-full rounded-full transition-all ${estourou ? "bg-erro" : "bg-ardosia"}`}
-                    style={{ width: `${resumo.percentual}%` }}
-                  />
-                </div>
-                <div className="mt-2 flex justify-between text-xs text-muda">
-                  <span>Usado {brl(resumo.usado)}</span>
-                  <span>{Math.round(resumo.percentual)}%</span>
-                </div>
-              </div>
+      {/* Cartões à esquerda e carteiras em lista à direita (gravura, dez/2026) */}
+      {/* Os dois papéis com a mesma altura: o que sobra se divide entre as
+          linhas das carteiras e o espaço em volta do cartão */}
+      <div className="grid items-stretch gap-8 lg:grid-cols-[1.55fr_1fr]">
+        <section data-tour="cartoes" className="flex min-w-0 flex-col">
+          <div className="mb-3.5 flex min-h-9 items-center justify-between gap-3">
+            <h2 className="text-xl font-medium">Meus cartões</h2>
+            {cartoes.length > 0 && (
+              <span className="text-sm text-muda">
+                {cartoes.length} {cartoes.length === 1 ? "cartão" : "cartões"}
+              </span>
             )}
-
-            <dl className="mt-6 grid grid-cols-2 gap-6 border-t border-borda/40 pt-5">
-              <div>
-                <dt className="text-sm text-muda">Próxima fatura</dt>
-                <dd className="mt-1 text-xl font-semibold tabular-nums">
-                  {brl(resumo.proximaFatura?.valor ?? 0)}
-                </dd>
-                {resumo.proximaFatura && (
-                  <dd className="text-sm text-muda">
-                    Vence {dataCurta(resumo.proximaFatura.vencimento)}
-                  </dd>
-                )}
-              </div>
-              <div>
-                <dt className="text-sm text-muda">
-                  Parcelas das faturas seguintes
-                </dt>
-                <dd className="mt-1 text-xl font-semibold tabular-nums">
-                  {brl(resumo.futuras)}
-                </dd>
-              </div>
-            </dl>
-          </section>
-        </div>
-      )}
-
-      {!carregando && (
-        <div data-tour="carteiras" className="flex flex-col gap-6">
-        {!erro && (
-          <div className="flex items-center justify-between gap-3">
-            <h2 className="text-xl font-semibold">Minhas carteiras</h2>
-            <button
-              type="button"
-              onClick={() => abrirCarteira(null)}
-              className="flex h-9 items-center gap-1.5 rounded-lg border border-borda/60 px-3 text-sm font-medium text-ardosia transition hover:bg-cartao"
-            >
-              <Plus size={16} />
-              Nova carteira
-            </button>
           </div>
-        )}
-        {!erro && saldos.carteiras.length === 0 && (
-          <p className="rounded-2xl border border-dashed border-borda p-6 text-sm text-muda">
-            Você ainda não tem carteiras cadastradas.
-          </p>
-        )}
-        {saldos.carteiras.length > 0 && (
-          <div className="-mt-2 flex flex-wrap gap-4">
-            {/* O total fica sem caixa: as caixas são das carteiras, que abrem */}
-            <section className={`${CARD_SALDO} !pl-0`}>
-              <p className="text-sm text-muda">Total disponível</p>
-              <p className="mt-1 text-2xl font-bold tabular-nums text-ardosia">
-                {brl(saldos.total)}
-              </p>
-              <p className="mt-2 flex flex-wrap gap-x-3 gap-y-0.5 text-sm text-muda">
-                {saldos.grupos.map((g) => (
-                  <span key={g.chave}>
-                    {g.rotulo}: {brl(g.valor)}
-                  </span>
-                ))}
-              </p>
-            </section>
 
-            {saldos.carteiras.map((c) => (
-              <section key={c.id} className={`${CARD_SALDO} relative bg-cartao`}>
-                <p className="truncate pr-8 text-sm text-muda">{c.nome}</p>
+          {!carregando && !erro && cartoes.length === 0 && (
+            <p className="rounded-xl border border-dashed border-borda p-6 text-sm text-muda">
+              Você ainda não tem cartões cadastrados.
+            </p>
+          )}
+
+          {cartao && (
+            <div className="flex flex-1 flex-col rounded-xl border border-borda/60 bg-cartao px-6 py-7 md:px-8">
+              <div className="grid flex-1 items-center gap-8 xl:grid-cols-[minmax(0,24rem)_1fr]">
+                <CarrosselCartoes
+                  cartoes={cartoes}
+                  selecionado={indice}
+                  onChange={setSelecionado}
+                  onEditar={setEditando}
+                />
+
+                <dl className="min-w-0">
+                  <dt className="text-sm text-muda">
+                    Limite disponível no {cartao.nome}
+                  </dt>
+                  <dd
+                    className={`mt-0.5 font-titulo text-[1.875rem] font-medium tabular-nums
+                      ${estourou ? "text-erro" : "text-ardosia"}`}
+                  >
+                    {semLimite ? "—" : brl(resumo.disponivel)}
+                  </dd>
+                  {semLimite ? (
+                    <dd className="mt-1 text-sm italic text-muda">
+                      Cadastre o limite do cartão para ver o disponível
+                    </dd>
+                  ) : (
+                    <>
+                      <dd className="mt-2.5">
+                        <div
+                          className="h-1 overflow-hidden rounded-full bg-borda/30"
+                          role="progressbar"
+                          aria-valuenow={Math.round(resumo.percentual)}
+                          aria-valuemin={0}
+                          aria-valuemax={100}
+                          aria-label="Limite comprometido"
+                        >
+                          <div
+                            className={`h-full rounded-full transition-all ${estourou ? "bg-erro" : "bg-ardosia"}`}
+                            style={{ width: `${resumo.percentual}%` }}
+                          />
+                        </div>
+                      </dd>
+                      <dd className="mt-2 text-sm italic text-muda">
+                        {brl(resumo.usado)} usados de {brl(resumo.limite)} ·{" "}
+                        {Math.round(resumo.percentual)}%
+                      </dd>
+                    </>
+                  )}
+                </dl>
+              </div>
+
+              <dl className="mt-6 grid grid-cols-2 gap-4 border-t border-borda/45 pt-5">
+                <div>
+                  <dt className="text-sm text-muda">Próxima fatura</dt>
+                  <dd className="mt-0.5 font-titulo text-[1.1875rem] font-medium tabular-nums">
+                    {brl(resumo.proximaFatura?.valor ?? 0)}
+                  </dd>
+                  {resumo.proximaFatura && (
+                    <dd className="text-sm italic text-muda">
+                      vence {dataCurta(resumo.proximaFatura.vencimento)}
+                    </dd>
+                  )}
+                </div>
+                <div>
+                  <dt className="text-sm text-muda">
+                    Parcelas das faturas seguintes
+                  </dt>
+                  <dd className="mt-0.5 font-titulo text-[1.1875rem] font-medium tabular-nums">
+                    {brl(resumo.futuras)}
+                  </dd>
+                </div>
+              </dl>
+            </div>
+          )}
+        </section>
+
+        {!carregando && (
+          <section data-tour="carteiras" className="flex min-w-0 flex-col">
+            {!erro && (
+              <div className="mb-3.5 flex min-h-9 items-center justify-between gap-3">
+                <h2 className="text-xl font-medium">Minhas carteiras</h2>
                 <button
                   type="button"
-                  onClick={() => abrirCarteira(c)}
-                  aria-label={`Editar ${c.nome}`}
-                  className="absolute right-3 top-3 flex size-8 items-center justify-center rounded-full text-muda transition hover:bg-nevoa hover:text-ardosia"
+                  onClick={() => abrirCarteira(null)}
+                  className="flex h-9 items-center gap-1.5 rounded-lg border border-borda/60 px-3 text-sm font-medium text-ardosia transition hover:bg-cartao"
                 >
-                  <Pencil size={15} />
+                  <Plus size={16} />
+                  Nova carteira
                 </button>
-                <p
-                  className={`mt-1 text-2xl font-bold tabular-nums ${
-                    c.saldo < 0 ? "text-erro" : "text-grafite"
-                  }`}
-                >
-                  {brl(c.saldo)}
-                </p>
-                <p className="mt-2 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muda">
-                  <span>
-                    Entradas no mês:{" "}
-                    <span className="text-entrada">{brl(c.entradasMes)}</span>
-                  </span>
-                  <span>
-                    Saídas no mês:{" "}
-                    <span className="text-erro">{brl(c.saidasMes)}</span>
-                  </span>
-                </p>
-              </section>
-            ))}
-          </div>
+              </div>
+            )}
+            {!erro && saldos.carteiras.length === 0 && (
+              <p className="rounded-xl border border-dashed border-borda p-6 text-sm text-muda">
+                Você ainda não tem carteiras cadastradas.
+              </p>
+            )}
+            {saldos.carteiras.length > 0 && (
+              <div className="flex flex-1 flex-col rounded-xl border border-borda/60 bg-cartao px-6 py-5">
+                {/* O total em cima, e cada carteira numa linha */}
+                <dl className="border-b border-borda pb-4">
+                  <dt className="text-sm text-muda">Total disponível</dt>
+                  <dd className="mt-0.5 font-titulo text-[1.875rem] font-medium tabular-nums text-ardosia">
+                    {brl(saldos.total)}
+                  </dd>
+                  <dd className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-sm italic text-muda">
+                    {saldos.grupos.map((g) => (
+                      <span key={g.chave}>
+                        {g.rotulo}: {brl(g.valor)}
+                      </span>
+                    ))}
+                  </dd>
+                </dl>
+                <ul className="flex flex-1 flex-col divide-y divide-borda/30">
+                  {saldos.carteiras.map((c) => (
+                    <li key={c.id} className="flex flex-1 items-center gap-3 py-3">
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-grafite">{c.nome}</p>
+                        <p className="flex flex-wrap gap-x-2 text-xs text-muda">
+                          <span>{rotuloDoTipo[c.tipo] ?? "Carteira"}</span>
+                          {(c.entradasMes > 0 || c.saidasMes > 0) && (
+                            <span>
+                              · no mês, entrou{" "}
+                              <span className="text-entrada">
+                                {brl(c.entradasMes)}
+                              </span>{" "}
+                              e saiu{" "}
+                              <span className="text-erro">
+                                {brl(c.saidasMes)}
+                              </span>
+                            </span>
+                          )}
+                        </p>
+                      </div>
+                      <span
+                        className={`shrink-0 font-medium tabular-nums ${
+                          c.saldo < 0 ? "text-erro" : "text-grafite"
+                        }`}
+                      >
+                        {brl(c.saldo)}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => abrirCarteira(c)}
+                        aria-label={`Editar ${c.nome}`}
+                        className="flex size-8 shrink-0 items-center justify-center rounded-full text-muda transition hover:bg-superficie hover:text-ardosia"
+                      >
+                        <Pencil size={15} />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </section>
         )}
-        </div>
-      )}
+      </div>
 
       {cartao && (
-        <section
-          data-tour="faturas"
-          className="rounded-2xl bg-cartao p-6"
-        >
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-xl font-semibold">Próximas faturas</h2>
+        <section data-tour="faturas">
+          <div className="mb-3.5 flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-xl font-medium">Próximas faturas</h2>
             <select
               aria-label="Filtrar faturas por cartão"
               value={filtroCartao}
               onChange={(e) => setFiltroCartao(e.target.value)}
-              className="h-11 w-full rounded-lg border border-borda bg-superficie px-3.5 text-sm text-grafite focus:outline-none focus:ring-4 focus:ring-celeste/60 sm:w-56"
+              className="h-10 w-full rounded-lg border border-borda bg-cartao px-3 text-sm text-grafite focus:outline-none focus:ring-4 focus:ring-celeste/60 sm:w-56"
             >
               <option value="">Todos os cartões</option>
               {cartoes.map((c) => (
@@ -682,6 +708,7 @@ const Wallet = ({ session }) => {
               ))}
             </select>
           </div>
+          <div className="rounded-xl border border-borda/60 bg-cartao px-6 pb-3 pt-5">
           {faturas.length === 0 ? (
             <p className="rounded-xl bg-nevoa p-4 text-sm text-muda">
               Nenhuma fatura a pagar.
@@ -690,7 +717,7 @@ const Wallet = ({ session }) => {
             <>
               <table className="hidden w-full text-sm sm:table">
                 <thead>
-                  <tr className="border-b border-borda/50 text-left text-xs text-muda">
+                  <tr className="border-b border-borda text-left text-[0.8125rem] text-muda">
                     <th className="pb-2 font-medium">Referência</th>
                     <th className="pb-2 font-medium">Fecha em</th>
                     <th className="pb-2 font-medium">Vencimento</th>
@@ -832,7 +859,7 @@ const Wallet = ({ session }) => {
             <>
               <table className="hidden w-full text-sm sm:table">
                 <thead>
-                  <tr className="border-b border-borda/50 text-left text-xs text-muda">
+                  <tr className="border-b border-borda text-left text-[0.8125rem] text-muda">
                     <th className="pb-2 font-medium">Fatura</th>
                     <th className="pb-2 font-medium">Cartões</th>
                     <th className="pb-2 font-medium">Vencimento</th>
@@ -975,9 +1002,7 @@ const Wallet = ({ session }) => {
                         </p>
                       </div>
                       <div className="flex items-center gap-3">
-                        <span className="rounded-full bg-entrada/10 px-2 py-0.5 text-xs font-medium text-entrada">
-                          Paga
-                        </span>
+                        <Status fatura={{ status: "paga" }} />
                         <span className="font-semibold tabular-nums text-grafite">
                           {brl(p.valor)}
                         </span>
@@ -1029,6 +1054,7 @@ const Wallet = ({ session }) => {
               )}
             </div>
           )}
+          </div>
         </section>
       )}
 

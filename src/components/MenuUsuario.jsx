@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Megaphone, User, Users } from "lucide-react";
+import { LogOut, Megaphone, User, Users } from "lucide-react";
 import EscolhaTema from "./EscolhaTema";
 import ModalPerfil from "./ModalPerfil";
 import JanelaMensagens from "./JanelaMensagens";
 import { souAdministrador } from "../services/avisos";
+import { supabase } from "../services/connectionLogin";
 
 function Item({ icone: Icone, children, ...props }) {
   return (
@@ -23,8 +24,8 @@ function Item({ icone: Icone, children, ...props }) {
 const Divisor = () => <div className="my-1 border-t border-borda/50" />;
 
 // O círculo com a inicial (canto direito de todas as páginas) abre este
-// menu: perfil, Família e tema (Sair fica na barra lateral). Para o
-// administrador, também "Mensagens do A Par".
+// menu: perfil, Família, tema e Sair (desde a gravura, dez/2026, o Sair
+// saiu da barra lateral). Para o administrador, também "Mensagens do A Par".
 export default function MenuUsuario({ session }) {
   const [aberto, setAberto] = useState(false);
   const [perfil, setPerfil] = useState(false);
@@ -66,6 +67,12 @@ export default function MenuUsuario({ session }) {
     navigate(rota);
   };
 
+  async function sair() {
+    setAberto(false);
+    await supabase.auth.signOut();
+    navigate("/");
+  }
+
   return (
     <div ref={caixa} className="relative">
       <button
@@ -75,7 +82,7 @@ export default function MenuUsuario({ session }) {
         aria-expanded={aberto}
         aria-label="Menu da sua conta"
         data-tour="conta"
-        className="flex size-11 shrink-0 items-center justify-center rounded-full bg-cartao font-semibold uppercase text-ardosia ring-4 ring-ardosia transition hover:bg-celeste/25 focus-visible:outline-none focus-visible:ring-celeste"
+        className="flex size-10 shrink-0 items-center justify-center rounded-full bg-ardosia font-semibold uppercase text-cartao transition hover:bg-ardosia-forte focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-celeste"
       >
         {nome[0]}
       </button>
@@ -112,6 +119,10 @@ export default function MenuUsuario({ session }) {
             <p className="mb-2 text-xs text-muda">Tema</p>
             <EscolhaTema compacto />
           </div>
+          <Divisor />
+          <Item icone={LogOut} onClick={sair}>
+            Sair
+          </Item>
         </div>
       )}
 

@@ -19,7 +19,7 @@ export default function SeletorEspaco({ espacos }) {
       <div
         role="radiogroup"
         aria-labelledby="rotulo-espaco"
-        className="grid grid-cols-2 gap-1 rounded-xl bg-nevoa p-1"
+        className="grid grid-cols-2 overflow-hidden rounded-lg border border-borda"
       >
         {opcoes.map(({ id, rotulo, dica, Icone }) => {
           const marcado = ativo === id;
@@ -31,12 +31,12 @@ export default function SeletorEspaco({ espacos }) {
               aria-checked={marcado}
               onClick={() => !marcado && escolher(id)}
               title={dica}
-              className={`flex min-w-0 items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-sm transition
-                focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-celeste/60
+              className={`flex min-w-0 items-center justify-center gap-1.5 px-2 py-2 text-sm transition [&+&]:border-l [&+&]:border-borda
+                focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-celeste/60
                 ${
                   marcado
-                    ? "bg-cartao font-semibold text-ardosia shadow-sm"
-                    : "text-muda hover:text-ardosia"
+                    ? "bg-ardosia font-semibold text-cartao"
+                    : "text-grafite hover:bg-superficie"
                 }`}
             >
               <Icone size={16} className="shrink-0" aria-hidden />

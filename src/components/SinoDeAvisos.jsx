@@ -135,7 +135,7 @@ export default function SinoDeAvisos() {
         aria-expanded={aberto}
         aria-label={n ? `Avisos: ${n} ${n === 1 ? "novo" : "novos"}` : "Avisos"}
         title="Avisos"
-        className="relative flex size-11 shrink-0 items-center justify-center rounded-full text-muda transition hover:bg-cartao hover:text-ardosia focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-celeste"
+        className="relative flex size-10 shrink-0 items-center justify-center rounded-full border border-borda/70 text-grafite transition hover:bg-cartao hover:text-ardosia focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-celeste"
       >
         <Bell size={20} aria-hidden />
         {n > 0 && (

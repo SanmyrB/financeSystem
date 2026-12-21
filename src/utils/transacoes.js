@@ -60,6 +60,45 @@ export function sinal(l) {
   return -1;
 }
 
+// ---------- Lista agrupada por dia (ordem por data) ----------
+
+const DIAS_DA_SEMANA = [
+  "Domingo",
+  "Segunda",
+  "Terça",
+  "Quarta",
+  "Quinta",
+  "Sexta",
+  "Sábado",
+];
+
+// Subtítulo do dia: "Quinta, 3 de dezembro" (com o ano, se não é o atual)
+export function rotuloDoDia(iso, anoAtual = new Date().getFullYear()) {
+  const [ano, mes, dia] = iso.split("-").map(Number);
+  const data = new Date(ano, mes - 1, dia);
+  const nomeMes = data.toLocaleDateString("pt-BR", { month: "long" });
+  const doAno = ano !== anoAtual ? ` de ${ano}` : "";
+  return `${DIAS_DA_SEMANA[data.getDay()]}, ${dia} de ${nomeMes}${doAno}`;
+}
+
+// O que entrou e o que saiu em cada dia, pelo mesmo sinal da lista:
+// { "2026-12-03": { entrou, saiu } }
+export function totaisPorDia(lista) {
+  const centavos = {};
+  for (const l of lista) {
+    const d = (centavos[l.data] ??= { entrou: 0, saiu: 0 });
+    const s = sinal(l);
+    if (s > 0) d.entrou += Math.round(Number(l.valor) * 100);
+    else if (s < 0) d.saiu += Math.round(Number(l.valor) * 100);
+  }
+  return Object.fromEntries(
+    Object.entries(centavos).map(([dia, d]) => [
+      dia,
+      { entrou: d.entrou / 100, saiu: d.saiu / 100 },
+    ]),
+  );
+}
+
 // Categorias que aparecem no mês, para o filtro: [{ id, nome }]
 export function categoriasDoMes(lista) {
   const mapa = new Map();

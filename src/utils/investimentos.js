@@ -634,6 +634,19 @@ export function linhasInvestimentoOrcamento(metas, lancamentosMes) {
   return linhas;
 }
 
+// A frase do cartão de meta (gravura, dez/2026): quanto falta e quando
+// chega. m: uma meta de montarMetas. Sem alvo (reserva sem gastos
+// fechados), não há frase.
+export function fraseDaMeta(m, brl) {
+  if (m.concluida) return "Meta atingida 🎉";
+  if (m.alvo == null || m.falta == null) return "";
+  if (m.prazoPassou)
+    return `O prazo (${mesAno(m.prazo)}) já passou: faltam ${brl(m.falta)}.`;
+  if (m.sugerido != null)
+    return `Faltam ${brl(m.falta)}. Guardando ${brl(m.sugerido)} por mês, chega em ${mesAno(m.prazo)}.`;
+  return `Faltam ${brl(m.falta)}. Sem prazo, não entra no Orçamento.`;
+}
+
 // Soma do orçado das metas (para o traço do "Investido" no Dashboard)
 export const orcadoDasMetas = (metas) =>
   metas.reduce((s, m) => s + (m.sugerido ?? 0), 0);

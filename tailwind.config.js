@@ -29,6 +29,24 @@ export default {
         saida: cor("saida"),
         alerta: cor("alerta"),
       },
+      // Gravura (dez/2026): cantos menores (etiqueta 6, campo e botão 8,
+      // cartão 10, janela 14) e linha fina no lugar de sombra cinza. As
+      // classes continuam as mesmas (rounded-xl, shadow-lg...), só o valor
+      // mudou.
+      borderRadius: {
+        xl: "10px",
+        "2xl": "14px",
+      },
+      boxShadow: {
+        // botões de alternar e etiquetas marcadas: só um apoio, em marrom
+        sm: "0 1px 2px rgb(58 35 24 / 0.10)",
+        DEFAULT: "0 1px 2px rgb(58 35 24 / 0.12)",
+        // o que flutua (janelas, menus, avisos): linha da borda e uma
+        // sombra marrom bem leve embaixo
+        md: "0 0 0 1px rgb(var(--cor-borda) / 0.55), 0 8px 20px -12px rgb(58 35 24 / 0.30)",
+        lg: "0 0 0 1px rgb(var(--cor-borda) / 0.55), 0 12px 28px -14px rgb(58 35 24 / 0.32)",
+        xl: "0 0 0 1px rgb(var(--cor-borda) / 0.55), 0 18px 40px -18px rgb(58 35 24 / 0.35)",
+      },
       fontFamily: {
         titulo: ['"Bricolage Grotesque"', "system-ui", "sans-serif"],
         sans: ["Figtree", "system-ui", "sans-serif"],

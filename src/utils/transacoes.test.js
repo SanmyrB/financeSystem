@@ -6,6 +6,8 @@ import {
   selecionaveis,
   gerarCSV,
   ordenar,
+  rotuloDoDia,
+  totaisPorDia,
   paraBanco,
   nomesDosMembros,
   paraRascunho,
@@ -272,5 +274,25 @@ describe("seleção em lote", () => {
       { id: 4, tipo: "pagamento_fatura" },
     ];
     expect(selecionaveis(lista).map((l) => l.id)).toEqual([1, 2]);
+  });
+});
+
+describe("lista agrupada por dia", () => {
+  it("subtítulo com o dia da semana, e o ano só quando não é o atual", () => {
+    expect(rotuloDoDia("2026-12-03", 2026)).toBe("Quinta, 3 de dezembro");
+    expect(rotuloDoDia("2026-11-30", 2027)).toBe("Segunda, 30 de novembro de 2026");
+  });
+
+  it("soma o que entrou e o que saiu de cada dia, sem as transferências", () => {
+    const dias = totaisPorDia([
+      { data: "2026-12-01", tipo: "entrada", valor: "6200" },
+      { data: "2026-12-01", tipo: "saida", valor: "1800" },
+      { data: "2026-12-01", tipo: "saida", valor: "110.1" },
+      { data: "2026-12-01", tipo: "transferencia", valor: "500" },
+      { data: "2026-12-02", tipo: "saida", valor: "0.1" },
+      { data: "2026-12-02", tipo: "saida", valor: "0.2" },
+    ]);
+    expect(dias["2026-12-01"]).toEqual({ entrou: 6200, saiu: 1910.1 });
+    expect(dias["2026-12-02"]).toEqual({ entrou: 0, saiu: 0.3 });
   });
 });

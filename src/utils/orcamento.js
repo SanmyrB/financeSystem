@@ -18,6 +18,10 @@ export const paraTexto = (v) =>
         maximumFractionDigits: 2,
       });
 
+// Gasto que vence uma vez por ano (IPVA, IPTU, matrícula): o valor do ano
+// vira o orçado de cada mês, em centavos redondos. 1200 -> 100
+export const mensalDoAnual = (anual) => Math.round((anual / 12) * 100) / 100;
+
 // ---------- Meses ----------
 const p = (n) => String(n).padStart(2, "0");
 

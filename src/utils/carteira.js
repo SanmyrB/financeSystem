@@ -10,6 +10,15 @@
 //  * provento (rendimento de FII, dividendo) cai na conta como entrada.
 // ---------------------------------------------------------------------
 
+// Tipos aceitos pelo banco (carteiras.tipo), com o nome que aparece na tela
+export const TIPOS_CARTEIRA = [
+  { valor: "conta_corrente", rotulo: "Conta corrente" },
+  { valor: "beneficio", rotulo: "Benefício (VA/VR)" },
+  { valor: "dinheiro", rotulo: "Dinheiro" },
+  { valor: "investimento", rotulo: "Investimento" },
+  { valor: "fundo_reserva", rotulo: "Fundo de reserva" },
+];
+
 // Grupos que aparecem em letra pequena no "Total disponível"
 export const GRUPOS = [
   { chave: "conta", rotulo: "Conta", tipos: ["conta_corrente", "dinheiro"] },

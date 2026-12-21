@@ -74,7 +74,7 @@ const NewPassword = ({ onSenhaAlterada }) => {
     return (
       <TelaDeEntrada>
         <div className="flex flex-col gap-4">
-          <h1 className="mb-2 text-[1.75rem] font-semibold">
+          <h1 className="mb-2 text-[1.75rem] font-medium">
             Crie uma senha nova
           </h1>
           <p role="alert" className="text-sm text-erro">
@@ -100,7 +100,7 @@ const NewPassword = ({ onSenhaAlterada }) => {
   return (
     <TelaDeEntrada>
       <form className="flex flex-col gap-4" onSubmit={handleNewPassword}>
-        <h1 className="mb-2 text-[1.75rem] font-semibold">
+        <h1 className="mb-2 text-[1.75rem] font-medium">
           Crie uma senha nova
         </h1>
         <Input

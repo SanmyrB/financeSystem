@@ -2,6 +2,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App.jsx";
 import { BrowserRouter } from "react-router-dom";
+import { LucideProvider } from "lucide-react";
 import "./theme/tailwind.css";
 import { aplicarTema, acompanharSistema } from "./utils/tema";
 import { soAdiantando } from "./pages/carregadores";
@@ -33,11 +34,16 @@ window.addEventListener("vite:preloadError", (evento) => {
 createRoot(document.getElementById("root")).render(
   <StrictMode>
     <BrowserRouter>
-      {/* Última rede: se algo quebrar fora das páginas internas (login,
-          configuração inicial, convite), aparece um aviso, não a tela branca */}
-      <LimiteDeErro telaCheia>
-        <App />
-      </LimiteDeErro>
+      {/* Ícones em traço fino (1,5), como a gravura (dez/2026). Quem passa
+          strokeWidth no ícone continua valendo */}
+      <LucideProvider strokeWidth={1.5}>
+        {/* Última rede: se algo quebrar fora das páginas internas (login,
+            configuração inicial, convite), aparece um aviso, não a tela
+            branca */}
+        <LimiteDeErro telaCheia>
+          <App />
+        </LimiteDeErro>
+      </LucideProvider>
     </BrowserRouter>
   </StrictMode>,
 );

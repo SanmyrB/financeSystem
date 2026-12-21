@@ -51,7 +51,7 @@ const ResetPassword = () => {
   return (
     <TelaDeEntrada>
       <form onSubmit={handleResetPassword} className="flex flex-col gap-4">
-        <h1 className="text-[1.75rem] font-semibold">Redefinir senha</h1>
+        <h1 className="text-[1.75rem] font-medium">Redefinir senha</h1>
         <p className="mb-2 text-sm text-muda">
           Informe o e-mail da sua conta. Enviamos um link para você criar uma
           senha nova.

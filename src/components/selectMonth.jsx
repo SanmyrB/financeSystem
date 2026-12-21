@@ -20,10 +20,10 @@ export default function SeletorMes({ ano, mes, onChange, min, max }) {
   });
   const nome = `${nomeMes.charAt(0).toUpperCase()}${nomeMes.slice(1)} de ${ano}`;
   const seta =
-    "rounded-full p-2 text-ardosia transition hover:bg-nevoa disabled:opacity-30 disabled:hover:bg-transparent";
+    "rounded-full p-1.5 text-ardosia transition hover:bg-superficie disabled:opacity-30 disabled:hover:bg-transparent";
 
   return (
-    <div className="flex items-center gap-1 rounded-xl bg-cartao px-2 py-1">
+    <div className="flex h-10 items-center gap-1 rounded-lg border border-borda bg-cartao px-1.5">
       <button
         type="button"
         onClick={() => mover(-1)}
@@ -33,7 +33,7 @@ export default function SeletorMes({ ano, mes, onChange, min, max }) {
       >
         <ChevronLeft size={18} />
       </button>
-      <span className="min-w-36 text-center text-sm font-semibold text-ardosia">
+      <span className="min-w-36 text-center text-sm font-medium text-grafite">
         {nome}
       </span>
       <button

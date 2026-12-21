@@ -12,6 +12,7 @@ import {
   lerPartes,
   mesDeHoje,
   partesIguais,
+  partesPelaRenda,
   propostasEmAberto,
   situacaoDaProposta,
   somarMeses,
@@ -76,6 +77,41 @@ describe("partes", () => {
   it("texto das partes: você primeiro, e quem saiu", () => {
     expect(textoDasPartes({ ana: 40, eu: 60 }, membros)).toBe("Você 60%, Ana 40%");
     expect(textoDasPartes({ eu: 50, bia: 50 }, membros)).toBe("Você 50%, quem saiu 50%");
+  });
+});
+
+describe("partes pela renda", () => {
+  it("divide na proporção das rendas", () => {
+    expect(partesPelaRenda({ eu: 6000, ana: 4000 })).toEqual({ eu: 60, ana: 40 });
+    expect(partesPelaRenda({ eu: 7000, ana: 2000, bia: 1000 })).toEqual({ eu: 70, ana: 20, bia: 10 });
+  });
+
+  it("arredonda para múltiplos de 5% e sempre soma 100", () => {
+    // 62,5% / 37,5%: o empate vai para quem ganha mais
+    expect(partesPelaRenda({ eu: 5000, ana: 3000 })).toEqual({ eu: 65, ana: 35 });
+    // 4.321 / 2.987: 59,1% / 40,9%
+    expect(partesPelaRenda({ eu: 4321, ana: 2987 })).toEqual({ eu: 60, ana: 40 });
+    const tres = partesPelaRenda({ eu: 1000, ana: 1000, bia: 1000 });
+    expect(Object.values(tres).reduce((a, b) => a + b, 0)).toBe(100);
+    expect(Object.values(tres).every((n) => n % 5 === 0)).toBe(true);
+  });
+
+  it("quem não tem renda fica com 0%", () => {
+    expect(partesPelaRenda({ eu: 3000, ana: 0 })).toEqual({ eu: 100, ana: 0 });
+  });
+
+  it("sem renda válida não sugere nada", () => {
+    expect(partesPelaRenda({ eu: 3000, ana: null })).toBeNull();
+    expect(partesPelaRenda({ eu: 3000, ana: NaN })).toBeNull();
+    expect(partesPelaRenda({ eu: -10, ana: 100 })).toBeNull();
+    expect(partesPelaRenda({ eu: 0, ana: 0 })).toBeNull();
+    expect(partesPelaRenda({})).toBeNull();
+  });
+
+  it("a sugestão passa na validação da proposta", () => {
+    const partes = partesPelaRenda({ eu: 5000, ana: 3000 });
+    const digitadas = Object.fromEntries(Object.entries(partes).map(([k, v]) => [k, String(v)]));
+    expect(validarProposta(digitadas, membros, "2027-01", "2026-12")).toBe("");
   });
 });
 
@@ -166,7 +202,7 @@ describe("saldo da casa, por par", () => {
     // Ana: 40% dos seus 1000 = 400; você: 60% dos 2000 dela = 1200
     expect(par(s, "ana")).toMatchObject({ rotulo: "Ana", membro: true, aReceber: 400, aPagar: 1200, saldo: -800 });
     expect(s.pares.map((p) => p.chave)).toEqual(["ana"]);
-    expect(limpo(fraseDoSaldo(s, brl))).toBe("Você deve R$ 800,00 a Ana.");
+    expect(limpo(fraseDoSaldo(s, brl))).toBe("Para acertar, passe R$ 800,00 para Ana.");
     expect(temSaldoEmAberto(s)).toBe(true);
     expect(sugestaoDeAcerto(s, membros)).toEqual({ de: "eu", para: "ana", valor: 800 });
   });
@@ -180,7 +216,7 @@ describe("saldo da casa, por par", () => {
     expect(par(saldoPorPar(dados, membros), "ana")).toMatchObject({ acertos: 500, saldo: -300 });
     const daAna = membros.map((m) => ({ ...m, eu: m.id === "ana" }));
     const visto = saldoPorPar(dados, daAna);
-    expect(limpo(fraseDoSaldo(visto, brl))).toBe("Sanmyr deve R$ 300,00 a você.");
+    expect(limpo(fraseDoSaldo(visto, brl))).toBe("Para acertar, Sanmyr passa R$ 300,00 para você.");
     expect(sugestaoDeAcerto(visto, daAna)).toEqual({ de: "eu", para: "ana", valor: 300 });
 
     dados.acertos.push({ id: 10, de: "eu", para: "ana", valor: "300.00", data: "2026-12-16" });
@@ -243,7 +279,7 @@ describe("saldo da casa, por par", () => {
       { gastos: [gasto(700, "eu", ["bia", "eu"]), gasto(100, "ana", ["ana", "bia", "eu"])], divisoes: [div3], acertos: [] },
       tres,
     );
-    expect(limpo(fraseDoSaldo(s, brl))).toBe("Você deve R$ 50,00 a Ana. Bia deve R$ 200,00 a você.");
+    expect(limpo(fraseDoSaldo(s, brl))).toBe("Para acertar, passe R$ 50,00 para Ana. Para acertar, Bia passa R$ 200,00 para você.");
     expect(sugestaoDeAcerto(s, tres)).toEqual({ de: "bia", para: "eu", valor: 200 });
   });
 
@@ -284,7 +320,7 @@ describe("saldo da casa, por par", () => {
     expect(s.pares.map((p) => p.rotulo)).toEqual(["Ana", "Quem saiu da Família"]);
     // ele deve 50; você deve 150 do registro fixo; você pagou 10 a quem apagou a conta
     expect(par(s, QUEM_SAIU)).toMatchObject({ membro: false, aReceber: 50, aPagar: 150, acertos: 10, saldo: -90 });
-    expect(limpo(fraseDoSaldo(s, brl))).toBe("Você deve R$ 90,00 a quem saiu da Família.");
+    expect(limpo(fraseDoSaldo(s, brl))).toBe("Para acertar, passe R$ 90,00 para quem saiu da Família.");
     // Quem saiu não é sugerido no acerto
     expect(sugestaoDeAcerto(s, membros)).toEqual({ de: "eu", para: "ana", valor: null });
   });
@@ -303,7 +339,7 @@ describe("saldo da casa, por par", () => {
 
   it("com o olho fechado, a frase usa o formatador da tela", () => {
     const s = saldoPorPar({ gastos: [gasto(100, "ana")], divisoes: [dez], acertos: [] }, membros);
-    expect(fraseDoSaldo(s, () => "R$ ••••")).toBe("Você deve R$ •••• a Ana.");
+    expect(fraseDoSaldo(s, () => "R$ ••••")).toBe("Para acertar, passe R$ •••• para Ana.");
   });
 });
 

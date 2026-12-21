@@ -16,7 +16,9 @@ export const PASSOS = [
   "Revisão",
 ];
 
-// Só o Individual existe por enquanto; os outros aparecem como "em breve"
+// Todo mundo começa pelo Individual. A Família já existe, mas nasce depois,
+// por convite em Configurações; os outros perfis ainda não existem.
+// "selo": o que aparece no cartão de quem não dá para escolher aqui.
 export const PERFIS = [
   {
     valor: "individual",
@@ -27,20 +29,24 @@ export const PERFIS = [
   {
     valor: "familia",
     rotulo: "Família",
-    descricao: "As contas da casa, com mais de uma pessoa.",
+    descricao:
+      "As contas da casa com outra pessoa. Depois de concluir, crie a Família e convide em Configurações.",
     disponivel: false,
+    selo: "Depois",
   },
   {
     valor: "negocio",
     rotulo: "Pequeno negócio",
     descricao: "Receitas e despesas de um comércio ou serviço.",
     disponivel: false,
+    selo: "Em breve",
   },
   {
     valor: "condominio",
     rotulo: "Condomínio",
     descricao: "Arrecadação e despesas do condomínio.",
     disponivel: false,
+    selo: "Em breve",
   },
 ];
 

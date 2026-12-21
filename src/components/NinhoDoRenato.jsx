@@ -5,22 +5,11 @@ import {
   DIAS_POR_SEMANA,
   etapaDoNinho,
 } from "../utils/ninho";
+import { AGUADA, Galho, Passaro } from "./Gravuras";
 
 // O ninho do Renato, no Início. Abrir o Início já é a olhada do dia
-// (regras em utils/ninho.js). Os desenhos são provisórios, até a
-// identidade visual do A Par.
-
-const BARRO = "#b5713f";
-const BARRO_SOMBRA = "#945a30";
-const BARRO_LUZ = "#cf8d58";
-const BARRO_ESCURO = "#a8653a";
-const PORTA = "#3a2318";
-const CASCA = "#7a4e30";
-const CASCA_SOMBRA = "#5b3a24";
-const FOLHA = "#6f9a4a";
-const FOLHA_ESCURA = "#557a38";
-const PALHA = "#d9b867";
-const CONTORNO = "#b8a27a";
+// (regras em utils/ninho.js). Desenho em gravura de prancha (dez/2026):
+// traço fino, a aguada no barro já feito e o pontilhado do que falta.
 
 const FRASE = {
   galho: "O Renato chegou e escolheu um galho.",
@@ -30,143 +19,146 @@ const FRASE = {
   pronto: "Ninho pronto! Na próxima olhada, o Renato começa outro.",
 };
 
-function Galho() {
+// Rótulo da anotação de prancha (a linha fina que sai do ninho)
+const ANOTACAO = {
+  galho: "o galho escolhido",
+  base: "a base de barro",
+  paredes: "as paredes",
+  pronto: "o ninho pronto",
+};
+
+// O que vem depois, na legenda
+const PROXIMO = {
+  galho: "a base começa na bolinha 3",
+  base: "as paredes começam na bolinha 13",
+  paredes: `o ninho fica pronto na bolinha ${BARRO_POR_NINHO}`,
+};
+
+// Formas do ninho (no mesmo desenho do galho)
+const CUPULA =
+  "M150 162 C 138 110, 170 66, 213 63 C 256 66, 288 110, 276 154";
+const BASE = "M150 162 C 156 140, 268 136, 276 154 C 240 163, 186 164, 150 162 Z";
+const PAREDES =
+  "M150 162 C 145.8 143.8, 146 126, 152 112 C 185 102, 245 101, 274 110 C 282 122, 280.2 138.6, 276 154 C 240 163, 186 164, 150 162 Z";
+const BOCA = "M152 112 C 185 120, 245 120, 274 110";
+const INTEIRO = `${CUPULA} C 240 163, 186 164, 150 162 Z`;
+
+function Pontilhado({ d }) {
+  return <path d={d} strokeWidth="1" strokeDasharray="1.5 6" />;
+}
+
+function PortaPontilhada() {
   return (
-    <g>
-      <path
-        d="M6 117 C50 113 110 111 194 105 L194 117 C120 122 60 125 6 129 Z"
-        fill={CASCA}
-      />
-      <path
-        d="M6 125 C60 122 120 119 194 114 L194 117 C120 122 60 125 6 129 Z"
-        fill={CASCA_SOMBRA}
-        stroke="none"
-      />
-      <path d="M152 109 C158 98 165 90 177 82" stroke={CASCA} strokeWidth="4" />
-      <path d="M40 125 C34 132 30 138 23 144" stroke={CASCA} strokeWidth="3.5" />
-      <path
-        d="M177 82 C181 72 190 67 197 69 C193 77 185 82 177 82 Z"
-        fill={FOLHA}
-      />
-      <path
-        d="M177 82 C171 74 171 65 175 59 C181 65 181 74 177 82 Z"
-        fill={FOLHA_ESCURA}
-      />
-      <path
-        d="M23 144 C15 141 11 135 13 129 C21 131 25 138 23 144 Z"
-        fill={FOLHA}
-      />
-    </g>
+    <ellipse
+      cx="226"
+      cy="122"
+      rx="15"
+      ry="19"
+      strokeWidth="1"
+      strokeDasharray="1.5 6"
+    />
   );
 }
 
-function Contorno({ d }) {
-  return <path d={d} stroke={CONTORNO} strokeWidth="1.5" strokeDasharray="5 5" />;
-}
-
-function Base() {
+// Hachura do barro: risquinhos na base
+function HachuraDaBase() {
   return (
-    <g>
-      <path
-        d="M56 113 C56 106 74 102 100 102 C126 102 144 105 144 109 L144 113 C130 118 72 119 56 117 Z"
-        fill={BARRO}
-      />
-      <circle cx="76" cy="101" r="5" fill={BARRO} />
-      <circle cx="92" cy="99" r="5.5" fill={BARRO_ESCURO} />
-      <circle cx="110" cy="99" r="5" fill={BARRO} />
-      <circle cx="126" cy="101" r="4.5" fill={BARRO_ESCURO} />
-    </g>
+    <path
+      d="M164 156 l7 -2 M180 152 l8 -1 M198 150 l8 0 M216 149 l8 0 M234 150 l8 1 M252 152 l7 2 M172 160 l7 -1 M192 158 l8 0 M212 157 l8 0 M232 158 l8 1"
+      strokeWidth=".8"
+    />
   );
 }
 
-function Paredes() {
+function Ninho({ etapa }) {
+  if (etapa === "galho")
+    return (
+      <>
+        <Pontilhado d={`${CUPULA} C 240 163, 186 164, 150 162`} />
+        <PortaPontilhada />
+      </>
+    );
+  if (etapa === "base")
+    return (
+      <>
+        <path className={AGUADA} d={BASE} strokeWidth="1.2" />
+        <HachuraDaBase />
+        <Pontilhado d={CUPULA} />
+        <PortaPontilhada />
+      </>
+    );
+  if (etapa === "paredes")
+    return (
+      <>
+        <path className={AGUADA} d={PAREDES} strokeWidth="1.2" />
+        <path d={BOCA} strokeWidth=".9" />
+        <path
+          d="M156 150 C 190 143, 240 143, 272 148 M154 136 C 190 128, 240 128, 276 134 M153 122 C 190 114, 240 114, 276 120"
+          strokeWidth=".7"
+        />
+        <Pontilhado d="M152 112 C 160 80, 186 64, 213 63 C 240 64, 266 80, 274 110" />
+      </>
+    );
   return (
-    <g>
+    <>
+      <path className={AGUADA} d={INTEIRO} strokeWidth="1.2" />
       <path
-        d="M54 113 C50 96 56 82 68 76 L132 76 C144 82 150 96 146 110 C130 117 72 118 54 113 Z"
-        fill={BARRO}
+        d="M158 150 C 190 143, 240 143, 272 148 M154 134 C 190 125, 240 125, 276 132 M156 116 C 186 106, 240 106, 274 114 M166 98 C 190 88, 236 88, 262 96 M180 80 C 198 72, 228 72, 246 78"
+        strokeWidth=".7"
       />
       <path
-        d="M120 77 L132 76 C144 82 150 96 146 110 C140 112 134 113 128 114 C134 100 130 86 120 77 Z"
-        fill={BARRO_SOMBRA}
-        stroke="none"
+        d="M212 140 C 206 128, 206 108, 220 103 C 232 106, 236 126, 230 140 Z"
+        fill="currentColor"
+        fillOpacity=".85"
+        strokeWidth="1"
       />
-      <ellipse cx="100" cy="76" rx="32" ry="6" fill={BARRO_LUZ} />
-      <ellipse cx="100" cy="77" rx="25" ry="3.5" fill={CASCA_SOMBRA} stroke="none" />
-    </g>
+    </>
   );
 }
 
-function Pronto() {
-  return (
-    <g>
-      <path
-        d="M54 113 C46 80 66 44 100 42 C134 44 154 80 146 110 C130 117 72 118 54 113 Z"
-        fill={BARRO}
-      />
-      <path
-        d="M112 44 C134 50 152 80 146 110 C138 113 130 114 122 115 C136 90 132 62 112 44 Z"
-        fill={BARRO_SOMBRA}
-        stroke="none"
-      />
-      <path d="M64 72 C70 59 80 51 92 47" stroke={BARRO_LUZ} strokeWidth="4" />
-      <path d="M72 113 C70 97 74 85 84 81 C94 83 98 97 96 114 Z" fill={PORTA} />
-    </g>
-  );
-}
-
-const CUPULA = "M54 113 C48 82 68 46 100 44 C132 46 152 82 146 109";
-
-function Desenho({ etapa, descricao }) {
+function Desenho({ etapa, bolinhas, descricao }) {
+  // A anotação sai do barro (ou do galho, quando ainda não há barro)
+  const ponto = etapa === "galho" ? [213, 160] : [246, 155];
+  const rotulo =
+    etapa === "pronto"
+      ? ANOTACAO.pronto
+      : `${ANOTACAO[etapa]} · ${bolinhas} de ${BARRO_POR_NINHO} bolinhas`;
   return (
     <svg
-      viewBox="0 0 200 150"
+      viewBox="20 44 480 170"
       role="img"
       aria-label={descricao}
-      className="h-24 w-32 shrink-0 text-grafite sm:h-28 sm:w-36"
+      className="h-auto w-full text-ardosia"
       fill="none"
       stroke="currentColor"
-      strokeWidth="2.5"
       strokeLinecap="round"
       strokeLinejoin="round"
     >
       <Galho />
-      {etapa === "galho" && <Contorno d={CUPULA} />}
-      {etapa === "base" && (
-        <>
-          <Contorno d={CUPULA} />
-          <Base />
-        </>
-      )}
-      {etapa === "paredes" && (
-        <>
-          <Contorno d="M68 76 C76 56 88 46 100 45 C112 46 124 56 132 76" />
-          <Paredes />
-        </>
-      )}
-      {etapa === "pronto" && <Pronto />}
-      <path
-        d="M84 112 l10 -5 M104 110 l8 3 M120 108 l-6 -4"
-        stroke={PALHA}
-        strokeWidth="1.2"
+      <Ninho etapa={etapa} />
+      <Passaro transform="translate(296 96) scale(1.35)" />
+      <circle
+        cx={ponto[0]}
+        cy={ponto[1]}
+        r="2.2"
+        fill="currentColor"
+        stroke="none"
       />
+      <path
+        d={`M${ponto[0]} ${ponto[1]} L 262 194 L 484 194`}
+        strokeWidth=".8"
+      />
+      <text
+        x="268"
+        y="188"
+        fill="currentColor"
+        stroke="none"
+        className="font-sans italic"
+        fontSize="13"
+      >
+        {rotulo}
+      </text>
     </svg>
-  );
-}
-
-function DiasDaSemana({ dias }) {
-  const feitos = Math.min(dias, DIAS_POR_SEMANA);
-  return (
-    <span className="flex items-center gap-1" aria-hidden>
-      {Array.from({ length: DIAS_POR_SEMANA }, (_, i) => (
-        <span
-          key={i}
-          className={`size-2.5 rounded-full border border-ardosia ${
-            i < feitos ? "bg-ardosia" : ""
-          }`}
-        />
-      ))}
-    </span>
   );
 }
 
@@ -194,59 +186,40 @@ export default function NinhoDoRenato({ session }) {
   const frase = FRASE[etapa === "galho" && prontos > 0 ? "novo" : etapa];
   const diasNaSemana = ninho.dias.length;
   const contou = diasNaSemana >= DIAS_POR_SEMANA;
+  const descricao = `${frase} ${bolinhas} de ${BARRO_POR_NINHO} bolinhas de barro.`;
 
   return (
     <section
       data-tour="ninho"
       aria-labelledby="titulo-ninho"
-      className="flex min-w-0 items-center gap-4 sm:gap-6"
+      className="flex min-w-0 flex-col"
     >
-      <Desenho etapa={etapa} descricao={frase} />
-      <div className="flex min-w-0 flex-1 flex-col gap-2">
-        <div>
-          <h2 id="titulo-ninho" className="text-base font-semibold">
-            O ninho do Renato
-          </h2>
-          <p className="text-sm text-grafite">{frase}</p>
-        </div>
-
-        <div className="flex flex-col gap-1">
-          <div
-            className="h-1.5 max-w-xs rounded-full bg-ardosia/15"
-            role="progressbar"
-            aria-label="Bolinhas de barro neste ninho"
-            aria-valuemin={0}
-            aria-valuemax={BARRO_POR_NINHO}
-            aria-valuenow={bolinhas}
-          >
-            <div
-              className="h-1.5 rounded-full bg-ardosia"
-              style={{ width: `${(bolinhas / BARRO_POR_NINHO) * 100}%` }}
-            />
-          </div>
-          <p className="text-xs text-muda">
-            {bolinhas} de {BARRO_POR_NINHO} bolinhas de barro
-            {prontos > 0 &&
-              `, ${prontos} ${prontos === 1 ? "ninho pronto" : "ninhos prontos"}`}
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muda">
-          <span className="flex items-center gap-2">
-            <DiasDaSemana dias={diasNaSemana} />
-            {contou
-              ? `Semana contada: ${diasNaSemana} dias`
-              : `Esta semana: ${diasNaSemana} de ${DIAS_POR_SEMANA} dias`}
+      <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
+        <h2 id="titulo-ninho" className="text-xl font-medium">
+          O ninho do Renato
+        </h2>
+        {ninho.seguidas > 0 && (
+          <span className="text-sm text-muda">
+            {ninho.seguidas}{" "}
+            {ninho.seguidas === 1 ? "semana seguida" : "semanas seguidas"}
           </span>
-          {ninho.seguidas > 0 && (
-            <strong className="font-semibold text-grafite">
-              {ninho.seguidas}{" "}
-              {ninho.seguidas === 1 ? "semana seguida" : "semanas seguidas"}
-            </strong>
-          )}
-        </div>
-
-        <p className="text-sm text-muda">
+        )}
+      </div>
+      <div className="flex flex-1 flex-col gap-2 rounded-xl border border-borda/60 bg-cartao px-6 py-5">
+        <Desenho etapa={etapa} bolinhas={bolinhas} descricao={descricao} />
+        <p className="text-sm italic text-muda">
+          <strong className="font-semibold not-italic text-grafite">
+            {contou
+              ? `Semana contada: ${diasNaSemana} dias.`
+              : `${diasNaSemana} de ${DIAS_POR_SEMANA} dias nesta semana.`}
+          </strong>{" "}
+          {frase}
+          {PROXIMO[etapa] &&
+            ` O pontilhado é o que falta construir: ${PROXIMO[etapa]}.`}
+          {prontos > 0 &&
+            ` ${prontos} ${prontos === 1 ? "ninho pronto" : "ninhos prontos"} até aqui.`}
+        </p>
+        <p className="text-xs text-muda">
           Cada dia em que você abre o Início vira uma bolinha de barro. Com{" "}
           {DIAS_POR_SEMANA} dias diferentes até domingo, às 15h, a semana
           entra na sequência.

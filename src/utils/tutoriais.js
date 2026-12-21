@@ -13,61 +13,29 @@
 //   só existem para quem tem cartão)
 
 export const TUTORIAIS = {
+  // O do Início é curto de propósito (dez/2026): quem testou achou o app
+  // com informação demais. Só o essencial para começar; o resto cada aba
+  // mostra no próprio tutorial, na primeira visita.
   dashboard: [
     {
       id: "inicio",
       titulo: "Boas-vindas ao A Par!",
       texto:
-        "Vamos mostrar onde fica cada coisa. Leva menos de um minuto, e dá para pular quando quiser.",
-    },
-    {
-      id: "menu",
-      alvo: ["menu", "menu-celular"],
-      lado: "direita",
-      titulo: "As abas do app",
-      texto: "Por aqui você chega a todas elas (no celular, algumas ficam em “Mais”):",
-      lista: [
-        ["Transações", "os lançamentos do mês, com busca e filtros"],
-        ["Carteira", "cartões, faturas e o saldo de cada conta"],
-        ["Orçamento", "quanto você planeja gastar em cada categoria"],
-        ["Metas e investimentos", "juntar dinheiro com um objetivo e acompanhar as aplicações"],
-        ["Configurações", "a Família, para dividir as finanças da casa"],
-      ],
-    },
-    {
-      id: "mes",
-      alvo: ["mes"],
-      titulo: "Um mês de cada vez",
-      texto:
-        "As telas mostram sempre um mês. Use as setas para ver os meses anteriores.",
+        "São só três coisas para começar. Cada aba tem o próprio tutorial, que aparece na primeira vez que você a abrir. Para rever, use “Ver tutorial” no menu.",
     },
     {
       id: "acao",
       alvo: ["acao"],
-      titulo: "Registre entradas e saídas",
+      titulo: "Registre o que entra e o que sai",
       texto:
-        "É por aqui que você lança o que entra e o que sai. O saldo, o orçamento e os gráficos se atualizam a partir desses lançamentos.",
+        "É por aqui que você lança. O resto do app se atualiza a partir desses lançamentos.",
     },
     {
       id: "resumo",
       alvo: ["resumo"],
       titulo: "O resumo do mês",
       texto:
-        "A frase do alto diz quanto sobrou no mês. No mês atual, a linha de baixo mostra como ele deve fechar, depois dos gastos fixos que ainda faltam. Embaixo, o que entrou, o que saiu e o que está nas contas.",
-    },
-    {
-      id: "ocultar",
-      alvo: ["ocultar"],
-      titulo: "Esconda os valores",
-      texto:
-        "Vai abrir o app perto de outras pessoas? Toque no olho para esconder os valores. Vale para todas as telas, até você tocar de novo.",
-    },
-    {
-      id: "graficos",
-      alvo: ["graficos"],
-      titulo: "Para onde vai o dinheiro",
-      texto:
-        "Os gráficos mostram o caminho da renda até a sobra e comparam o gasto de cada categoria com o orçado. Mais abaixo, o ritmo de gastos compara este mês com os anteriores.",
+        "A frase do alto diz quanto sobra no mês. Embaixo, o que entrou, o que saiu e o que está nas contas. Perto de outras pessoas? Toque no olho do alto da tela para esconder os valores.",
     },
     {
       id: "ninho",
@@ -75,27 +43,7 @@ export const TUTORIAIS = {
       se: "jogo",
       titulo: "O ninho do Renato",
       texto:
-        "Cada dia em que você abre o Início vira uma bolinha de barro no ninho do Renato, o joão-de-barro. Abrindo em 3 dias diferentes da semana, ela entra na sequência. Conta só o olhar, nunca quanto você gastou. Se preferir sem o ninho, desligue em Configurações.",
-    },
-    {
-      id: "revisao",
-      alvo: ["revisao"],
-      titulo: "A revisão da semana",
-      texto:
-        "Todo domingo, às 15h, fica pronta a revisão da semana que passou: quanto entrou, quanto saiu e a categoria que mais se afastou da média das semanas anteriores.",
-    },
-    {
-      id: "conta",
-      alvo: ["conta"],
-      titulo: "Sua conta",
-      texto:
-        "No círculo com a sua inicial ficam o seu perfil, a Família e a escolha entre o tema claro e o escuro.",
-    },
-    {
-      id: "fim",
-      titulo: "Tudo pronto!",
-      texto:
-        "Cada aba tem um tutorial rápido, que aparece na primeira vez que você a abrir. Para rever o da tela em que você está, abra o menu (no celular, em “Mais”) e escolha “Ver tutorial”.",
+        "Cada dia em que você abre o Início vira uma bolinha de barro no ninho do Renato, o joão-de-barro. Conta só o olhar, nunca quanto você gastou. Se preferir sem o ninho, desligue em Configurações.",
     },
   ],
 
@@ -231,7 +179,7 @@ export const TUTORIAIS = {
       alvo: ["botoes"],
       titulo: "Metas, aplicações e aportes",
       texto:
-        "O primeiro botão cria uma meta ou cadastra uma aplicação, conforme a parte aberta. “Novo aporte” registra o dinheiro que você guardou.",
+        "“Novo aporte” registra o dinheiro que você guardou. O outro botão cria uma meta ou cadastra uma aplicação, conforme a parte aberta.",
     },
     {
       id: "metas",

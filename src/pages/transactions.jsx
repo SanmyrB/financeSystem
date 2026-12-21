@@ -20,6 +20,7 @@ import SeletorMes from "../components/selectMonth";
 import ModalTransacao from "../components/ModalTransacao";
 import JanelaExportar from "../components/JanelaExportar";
 import JanelaLixeira from "../components/JanelaLixeira";
+import { Capim } from "../components/Gravuras";
 import Button from "../components/button";
 import TransacoesDaFamilia from "../components/TransacoesDaFamilia";
 import { buscarCompartilhamentos } from "../services/familia";
@@ -48,6 +49,8 @@ import {
   textoParcela,
   nomeDaConta,
   sinal,
+  rotuloDoDia,
+  totaisPorDia,
   categoriasDoMes,
   filtrar,
   totais,
@@ -79,6 +82,9 @@ const CAMPO_EDICAO =
 // Colunas: seleção | data | descrição | categoria (xl) | conta (lg) | valor | seta
 const GRADE =
   "grid items-center gap-x-3 px-3 grid-cols-[1rem_2.75rem_minmax(0,1fr)_auto_1.25rem] lg:grid-cols-[1rem_2.75rem_minmax(0,1fr)_10rem_8rem_1.25rem] xl:grid-cols-[1rem_2.75rem_minmax(0,1fr)_10rem_10rem_8rem_1.25rem]";
+// Agrupada por dia, o subtítulo do dia substitui a coluna da data
+const GRADE_POR_DIA =
+  "grid items-center gap-x-3 px-3 grid-cols-[1rem_minmax(0,1fr)_auto_1.25rem] lg:grid-cols-[1rem_minmax(0,1fr)_10rem_8rem_1.25rem] xl:grid-cols-[1rem_minmax(0,1fr)_10rem_10rem_8rem_1.25rem]";
 
 const CAIXA = "size-4 cursor-pointer accent-ardosia disabled:cursor-default";
 
@@ -92,8 +98,10 @@ const FILTROS_VAZIOS = {
 
 const ORDEM_INICIAL = { campo: "data", dir: "desc" };
 
+// Como num caderno de contas (gravura, dez/2026): só a entrada ganha cor;
+// a saída fica na cor do texto, com o "−" na frente
 const corDoValor = (l) =>
-  sinal(l) > 0 ? "text-entrada" : sinal(l) < 0 ? "text-saida" : "text-muda";
+  sinal(l) > 0 ? "text-entrada" : sinal(l) < 0 ? "text-grafite" : "text-muda";
 
 // brl: de useMoeda (esconde o valor com o olho fechado)
 const valorComSinal = (l, brl) =>
@@ -113,6 +121,22 @@ const nomeCategoria = (l) =>
 const deOutroMes = (l) => l.mes && l.mes !== l.data.slice(0, 7);
 
 const SEM_DADOS = { lista: [], porData: [] };
+
+// Subtítulo de cada dia na lista: "Quinta, 3 de dezembro · saiu R$ 182,40"
+function SubtituloDoDia({ dia, totais, brl }) {
+  const partes = [
+    totais.entrou > 0 && `entrou ${brl(totais.entrou)}`,
+    totais.saiu > 0 && `saiu ${brl(totais.saiu)}`,
+  ].filter(Boolean);
+  return (
+    <div className="flex flex-wrap items-baseline gap-x-2 border-b border-borda/55 px-3 pb-1.5 pt-4 text-sm italic text-muda">
+      <span className="font-titulo text-[0.95rem] font-medium not-italic text-ardosia">
+        {rotuloDoDia(dia)}
+      </span>
+      {partes.join(" · ")}
+    </div>
+  );
+}
 
 function Campo({ label, children, className = "" }) {
   return (
@@ -236,6 +260,12 @@ const Transactions = ({ session }) => {
   const visiveis = useMemo(
     () => ordenar(filtrar(lista, filtros, contas), ordem),
     [lista, filtros, contas, ordem],
+  );
+  // Ordenada por data, a lista ganha um subtítulo por dia com o total do
+  // dia; por valor ou descrição, os dias somem
+  const porDia = useMemo(
+    () => (ordem.campo === "data" ? totaisPorDia(visiveis) : null),
+    [ordem.campo, visiveis],
   );
 
   const t = useMemo(() => totais(visiveis), [visiveis]);
@@ -431,10 +461,11 @@ const Transactions = ({ session }) => {
     <button
       type="button"
       onClick={() => mudarFiltro({ tipo: valor })}
-      className={`rounded-lg px-3 py-1.5 text-sm font-semibold transition ${
+      aria-pressed={filtros.tipo === valor}
+      className={`px-3.5 py-2 text-sm transition [&+&]:border-l [&+&]:border-borda ${
         filtros.tipo === valor
-          ? "bg-ardosia text-cartao"
-          : "text-muda hover:bg-nevoa"
+          ? "bg-ardosia font-semibold text-cartao"
+          : "text-grafite hover:bg-superficie"
       }`}
     >
       {rotulo}
@@ -463,7 +494,7 @@ const Transactions = ({ session }) => {
           }
         }}
         aria-expanded={aberto}
-        className={`${GRADE} w-full cursor-pointer border-b border-borda/30 py-3 text-left text-sm transition focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-celeste ${
+        className={`${porDia ? GRADE_POR_DIA : GRADE} w-full cursor-pointer border-b border-borda/30 py-3 text-left text-sm transition focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-celeste ${
           aberto
             ? "bg-celeste/20"
             : marcado
@@ -481,23 +512,25 @@ const Transactions = ({ session }) => {
           title={ehEditavel(l) ? "Selecionar" : motivoBloqueio(l)}
           className={CAIXA}
         />
-        <span className="whitespace-nowrap text-sm tabular-nums text-muda">
-          {diaMes(l.data)}
-        </span>
+        {!porDia && (
+          <span className="whitespace-nowrap text-sm tabular-nums text-muda">
+            {diaMes(l.data)}
+          </span>
+        )}
         <span className="min-w-0">
           <span className="flex min-w-0 items-center gap-2">
             <span className="truncate font-medium text-grafite">
               {l.descricao || "—"}
             </span>
             {l.parcela && (
-              <span className="shrink-0 rounded-md bg-celeste/30 px-1.5 py-0.5 text-xs font-semibold text-ardosia">
-                {textoParcela(l)}
+              <span className="shrink-0 text-xs text-muda">
+                · {textoParcela(l)}
               </span>
             )}
             {deOutroMes(l) && (
               <span
                 title={`Compra de ${diaMes(l.data)} que conta em ${nomeDoMes(l.mes)}, o mês em que a fatura vence`}
-                className="shrink-0 rounded-md bg-latte px-1.5 py-0.5 text-xs font-semibold text-ardosia"
+                className="shrink-0 rounded-full border border-borda/75 px-2 py-px text-xs text-muda"
               >
                 fatura de {nomeDoMes(l.mes, true)}
               </span>
@@ -505,7 +538,7 @@ const Transactions = ({ session }) => {
             {dividido && (
               <span
                 title={`Dividido com a Família: ${comQuemVe(dividido)} ${dividido.com_quem.length > 1 ? "veem" : "vê"} o valor, a data e a categoria, sem a descrição`}
-                className="inline-flex shrink-0 items-center gap-1 rounded-md bg-celeste/30 px-1.5 py-0.5 text-xs font-semibold text-ardosia"
+                className="inline-flex shrink-0 items-center gap-1 rounded-full border border-borda/75 px-2 py-px text-xs text-muda"
               >
                 <Users size={12} aria-hidden />
                 dividido
@@ -520,8 +553,15 @@ const Transactions = ({ session }) => {
             </span>
           </span>
         </span>
-        <span className="hidden truncate text-muda xl:block">
-          {nomeCategoria(l)}
+        {/* Categoria como etiqueta só com contorno (gravura, dez/2026) */}
+        <span className="hidden min-w-0 xl:block">
+          {nomeCategoria(l) === "—" ? (
+            <span className="text-muda">—</span>
+          ) : (
+            <span className="inline-block max-w-full truncate align-middle rounded-full border border-borda/75 px-2 py-px text-xs text-muda">
+              {nomeCategoria(l)}
+            </span>
+          )}
         </span>
         <span className="hidden truncate text-muda lg:block">
           {nomeDaConta(l, contas)}
@@ -775,15 +815,16 @@ const Transactions = ({ session }) => {
       </Cabecalho>
 
       {/* data-tour: elementos que o tutorial destaca (utils/tutoriais.js) */}
+      {/* Totais sem caixa, separados por um traço fino (gravura, dez/2026) */}
       <dl
         data-tour="totais"
-        className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3"
+        className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3 sm:gap-x-0 sm:[&>div+div]:border-l sm:[&>div+div]:border-borda/45 sm:[&>div+div]:pl-6 sm:[&>div]:pr-6"
       >
         <div className="min-w-0">
           <dt className="text-sm text-muda">
             Entradas{temFiltro ? " filtradas" : ""}
           </dt>
-          <dd className="mt-0.5 text-xl font-semibold tabular-nums text-entrada">
+          <dd className="mt-0.5 font-titulo text-2xl font-medium tabular-nums text-entrada">
             {esperando ? <Esqueleto className="h-7 w-28" /> : brl(t.entradas)}
           </dd>
         </div>
@@ -791,29 +832,33 @@ const Transactions = ({ session }) => {
           <dt className="text-sm text-muda">
             Saídas{temFiltro ? " filtradas" : ""}
           </dt>
-          <dd className="mt-0.5 text-xl font-semibold tabular-nums text-saida">
+          <dd className="mt-0.5 font-titulo text-2xl font-medium tabular-nums text-saida">
             {esperando ? <Esqueleto className="h-7 w-28" /> : brl(t.gastos)}
           </dd>
           {!esperando && t.aportes > 0 && (
-            <dd className="text-sm text-muda">
-              Mais {brl(t.aportes)} investidos, que não são gasto
+            <dd className="text-sm italic text-muda">
+              Mais{" "}
+              <span className="font-semibold not-italic text-grafite">
+                {brl(t.aportes)}
+              </span>{" "}
+              investidos, que não são gasto
             </dd>
           )}
         </div>
         <div className="min-w-0">
           <dt className="text-sm text-muda">Sobra do mês</dt>
           <dd
-            className={`mt-0.5 text-xl font-semibold tabular-nums ${
+            className={`mt-0.5 font-titulo text-2xl font-medium tabular-nums ${
               mes.antes < 0 ? "text-saida" : "text-entrada"
             }`}
           >
             {esperando ? <Esqueleto className="h-7 w-28" /> : brl(mes.antes)}
           </dd>
           {!esperando && mes.aportes > 0 && (
-            <dd className="text-sm text-muda">
+            <dd className="text-sm italic text-muda">
               Depois dos aportes:{" "}
               <span
-                className={`font-semibold tabular-nums ${
+                className={`font-semibold not-italic tabular-nums ${
                   mes.depois < 0 ? "text-saida" : "text-grafite"
                 }`}
               >
@@ -824,7 +869,7 @@ const Transactions = ({ session }) => {
         </div>
       </dl>
 
-      <section className="flex min-w-0 flex-col rounded-2xl bg-cartao p-4 md:p-6">
+      <section className="flex min-w-0 flex-col rounded-xl border border-borda/60 bg-cartao p-4 md:px-7 md:py-6">
         <div data-tour="busca" className="mb-3 flex gap-3">
           <label className="relative flex-1">
             <Search
@@ -857,9 +902,7 @@ const Transactions = ({ session }) => {
             title="O que foi excluído fica 30 dias na Lixeira e pode voltar"
             aria-label="Lixeira"
             className="!w-auto shrink-0 ring-1 ring-borda"
-          >
-            <span className="hidden sm:inline">Lixeira</span>
-          </Button>
+          />
         </div>
 
         {/* Filtros */}
@@ -867,7 +910,7 @@ const Transactions = ({ session }) => {
           data-tour="filtros"
           className="mb-4 flex flex-wrap items-center gap-3"
         >
-          <div className="flex gap-1 rounded-xl bg-superficie p-1">
+          <div className="flex overflow-hidden rounded-lg border border-borda">
             {botaoTipo("todos", "Todas")}
             {botaoTipo("entrada", "Entradas")}
             {botaoTipo("saida", "Saídas")}
@@ -1016,9 +1059,10 @@ const Transactions = ({ session }) => {
               ))}
             </div>
           ) : visiveis.length === 0 ? (
-            <div className="flex h-40 flex-col items-center justify-center gap-2 rounded-xl bg-superficie px-6 text-center text-sm text-muda">
+            <div className="flex min-h-40 flex-col items-center justify-center gap-2 rounded-xl bg-superficie px-6 py-6 text-center text-sm text-muda">
               {temFiltro ? (
                 <>
+                  <Capim className="h-14 w-14 text-ardosia/70" />
                   Nenhum lançamento de {nomeDoMes(mesAberto)} combina com esses
                   filtros.
                   <button
@@ -1041,7 +1085,7 @@ const Transactions = ({ session }) => {
                 }`}
               >
                 <div
-                  className={`${GRADE} sticky top-0 z-10 border-b border-borda/50 bg-superficie py-3 text-sm font-semibold text-grafite`}
+                  className={`${porDia ? GRADE_POR_DIA : GRADE} sticky top-0 z-10 border-b border-borda/50 bg-superficie py-3 text-sm font-semibold text-grafite`}
                 >
                   <input
                     type="checkbox"
@@ -1056,16 +1100,36 @@ const Transactions = ({ session }) => {
                     aria-label="Selecionar todos"
                     className={CAIXA}
                   />
-                  {cabecalhoOrdenavel("data", "Data")}
-                  {cabecalhoOrdenavel("descricao", "Descrição")}
+                  {porDia ? (
+                    // Sem a coluna da data: a ordem por data fica aqui
+                    <span className="flex items-center gap-3">
+                      {cabecalhoOrdenavel("data", "Data")}
+                      <span aria-hidden="true" className="text-borda">
+                        ·
+                      </span>
+                      {cabecalhoOrdenavel("descricao", "Descrição")}
+                    </span>
+                  ) : (
+                    <>
+                      {cabecalhoOrdenavel("data", "Data")}
+                      {cabecalhoOrdenavel("descricao", "Descrição")}
+                    </>
+                  )}
                   <span className="hidden xl:block">Categoria</span>
                   <span className="hidden lg:block">Conta</span>
                   {cabecalhoOrdenavel("valor", "Valor", "justify-self-end")}
                   <span />
                 </div>
 
-                {visiveis.map((l) => (
+                {visiveis.map((l, i) => (
                   <div key={l.id}>
+                    {porDia && l.data !== visiveis[i - 1]?.data && (
+                      <SubtituloDoDia
+                        dia={l.data}
+                        totais={porDia[l.data]}
+                        brl={brl}
+                      />
+                    )}
                     {linha(l)}
                     {abertoId === l.id && (
                       <div className="border-b border-borda/50 bg-celeste/10 px-3 pb-4 pt-3">

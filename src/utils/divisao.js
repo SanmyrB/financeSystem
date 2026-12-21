@@ -79,6 +79,43 @@ export function validarProposta(digitadas, membros, mes, mesAtual) {
   return "";
 }
 
+// Partes proporcionais à renda, em múltiplos de 5%, somando 100. Redondas
+// de propósito: a parte combinada fica visível para a Família, e a
+// proporção exata revelaria a renda de cada um. rendas: { id: número } (as
+// rendas não são guardadas). Devolve null se faltar alguma renda, se
+// alguma for negativa ou se todas forem zero.
+export function partesPelaRenda(rendas, passo = 5) {
+  const ids = Object.keys(rendas);
+  const valores = ids.map((id) => rendas[id]);
+  if (
+    !ids.length ||
+    valores.some((v) => typeof v !== "number" || !Number.isFinite(v) || v < 0)
+  )
+    return null;
+  const total = valores.reduce((a, b) => a + b, 0);
+  if (total <= 0) return null;
+  // Em "pedaços" de 5%: 20 pedaços. Cada um leva o piso do que lhe cabe, e
+  // os pedaços que sobram vão para quem ficou mais perto do próximo (no
+  // empate, para quem ganha mais).
+  const pedacos = Math.round(100 / passo);
+  const exatos = valores.map((v) => (v / total) * pedacos);
+  const partes = exatos.map((e) => Math.floor(e + 1e-9));
+  let faltam = pedacos - partes.reduce((a, b) => a + b, 0);
+  const ordem = ids
+    .map((_, i) => i)
+    .sort(
+      (a, b) =>
+        exatos[b] - partes[b] - (exatos[a] - partes[a]) ||
+        valores[b] - valores[a],
+    );
+  for (const i of ordem) {
+    if (faltam <= 0) break;
+    partes[i] += 1;
+    faltam -= 1;
+  }
+  return Object.fromEntries(ids.map((id, i) => [id, partes[i] * passo]));
+}
+
 // Divisão que vale no mês ("AAAA-MM"): entre as combinadas que começam até
 // esse mês, a combinada por último. null se nenhuma vale.
 export function divisaoDoMes(divisoes, mes) {
@@ -261,14 +298,16 @@ export const temSaldoEmAberto = (saldo) => emAberto(saldo).length > 0;
 
 // A frase do Início da Família, uma por pessoa com conta em aberto. brl: o
 // formatador da tela (useMoeda), que esconde o valor com o olho fechado.
+// Diz o que fazer para acertar, sem "deve": a conversa sobre dinheiro do
+// casal soa como ajuste, não como cobrança.
 export function fraseDoSaldo(saldo, brl) {
   const abertos = emAberto(saldo);
   if (!abertos.length) return "Você está em dia com a casa.";
   return abertos
     .map((p) =>
       p.saldo > 0
-        ? `${p.rotulo} deve ${brl(p.saldo)} a você.`
-        : `Você deve ${brl(-p.saldo)} a ${p.membro ? p.rotulo : "quem saiu da Família"}.`,
+        ? `Para acertar, ${p.rotulo} passa ${brl(p.saldo)} para você.`
+        : `Para acertar, passe ${brl(-p.saldo)} para ${p.membro ? p.rotulo : "quem saiu da Família"}.`,
     )
     .join(" ");
 }

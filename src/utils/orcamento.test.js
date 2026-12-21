@@ -3,6 +3,7 @@ import {
   incluirMetasNasSecoes,
   janelaHistorico,
   medianaPorCategoria,
+  mensalDoAnual,
   montarBeneficios,
   montarSecoes,
   paraNumero,
@@ -10,6 +11,14 @@ import {
   resumoOrcamento,
   situacao,
 } from "./orcamento";
+
+describe("gasto do ano", () => {
+  it("divide o valor do ano em 12 meses, em centavos", () => {
+    expect(mensalDoAnual(1200)).toBe(100);
+    expect(mensalDoAnual(1000)).toBe(83.33);
+    expect(mensalDoAnual(2500.5)).toBe(208.38);
+  });
+});
 
 describe("paraNumero", () => {
   it("lê o número no formato brasileiro", () => {

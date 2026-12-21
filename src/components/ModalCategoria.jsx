@@ -113,7 +113,7 @@ export default function ModalCategoria({
         className="max-h-[95vh] w-full max-w-lg overflow-y-auto rounded-t-2xl bg-cartao p-6 shadow-xl sm:rounded-2xl"
       >
         <div className="mb-5 flex items-center justify-between">
-          <h2 className="text-xl font-bold text-ardosia">
+          <h2 className="text-xl font-medium text-ardosia">
             {editando ? "Editar categoria" : "Nova categoria"}
           </h2>
           <button

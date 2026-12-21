@@ -16,7 +16,7 @@ Quem esquecer a senha pode pedir a redefinição na tela de login. O sistema env
 
 ## Tutorial
 
-Cada aba tem um tour guiado, que aparece sozinho na primeira vez que a pessoa a abre e destaca as principais partes da tela. O do Início também apresenta o menu, a troca de mês, o olho de ocultar valores, o ninho do Renato, a revisão da semana e o menu da conta. Os tours podem ser pulados a qualquer momento, e o da tela aberta pode ser revisto pelo menu, em Ver tutorial (no celular, em Mais › Ver tutorial). Cada um aparece sozinho só uma vez por pessoa, mesmo em outro aparelho.
+Cada aba tem um tour guiado, que aparece sozinho na primeira vez que a pessoa a abre e destaca as principais partes da tela. O do Início é curto de propósito, porque quem testou achou o app com informação demais: só o botão de registrar, o resumo do mês (com o olho de ocultar valores) e o ninho do Renato. Os tours podem ser pulados a qualquer momento, e o da tela aberta pode ser revisto pelo menu, em Ver tutorial (no celular, em Mais › Ver tutorial). Cada um aparece sozinho só uma vez por pessoa, mesmo em outro aparelho.
 
 ## Botões, confirmações e erros
 
@@ -66,9 +66,11 @@ O alto da tela é um bloco marrom, o único que chama atenção na página. Ele 
 
 A Família cuida só dos gastos da casa, não das entradas: a renda de cada um fica no espaço pessoal. Por isso, no Início da Família o bloco marrom diz quanto somaram os gastos da casa no mês ("Os gastos da casa somam R$ 2.300,00 em dezembro até agora"), sem entradas, sobra, previsão e saldo das contas, e o gráfico "Da renda até a sobra" não aparece; os gastos por categoria ocupam a largura toda. Em Transações e no Orçamento da Família também não aparecem os totais de entradas e de sobra, e a nova transação lá é sempre uma saída.
 
-No espaço Família, logo abaixo do bloco marrom fica o acerto da casa: uma frase como "Você deve R$ 800,00 a Ana", "Ana deve R$ 800,00 a você" ou "Você está em dia com a casa". O saldo é acumulado, não muda com o mês escolhido, e soma os gastos da casa pagos com o dinheiro de cada um, mês a mês, pela divisão combinada que valia no mês. Gastos pagos com conta ou cartão da Família não entram, porque esse dinheiro já é da casa. Também ficam de fora os gastos de categorias privadas e os de meses sem divisão combinada (a conta diz quantos são). "Como chegamos nesse número" abre a conta de cada pessoa e a lista dos acertos. "Registrar acerto" grava quem pagou quanto a quem, já preenchido com o valor que zera a conta. Quem registra é uma das duas pessoas do acerto, que não muda depois: quem errou apaga e registra de novo. O acerto não mexe nas contas pessoais de ninguém; para a transferência aparecer na conta, cada um lança a saída ou a entrada no próprio espaço. As regras ficam no banco (`supabase/acerto-etapa-2.sql`) e a conta, em `src/utils/divisao.js`.
+No espaço Família, logo abaixo do bloco marrom fica o acerto da casa: uma frase que diz o que fazer para acertar, sem tom de cobrança: "Para acertar, passe R$ 800,00 para Ana", "Para acertar, Ana passa R$ 800,00 para você" ou "Você está em dia com a casa". O saldo é acumulado, não muda com o mês escolhido, e soma os gastos da casa pagos com o dinheiro de cada um, mês a mês, pela divisão combinada que valia no mês. Gastos pagos com conta ou cartão da Família não entram, porque esse dinheiro já é da casa. Também ficam de fora os gastos de categorias privadas e os de meses sem divisão combinada (a conta diz quantos são). "Como chegamos nesse número" abre a conta de cada pessoa e a lista dos acertos. "Registrar acerto" grava quem pagou quanto a quem, já preenchido com o valor que zera a conta. Quem registra é uma das duas pessoas do acerto, que não muda depois: quem errou apaga e registra de novo. O acerto não mexe nas contas pessoais de ninguém; para a transferência aparecer na conta, cada um lança a saída ou a entrada no próprio espaço. As regras ficam no banco (`supabase/acerto-etapa-2.sql`) e a conta, em `src/utils/divisao.js`.
 
-No mês atual, o mesmo bloco traz a previsão da sobra no fim do mês: as entradas esperadas, menos o que já saiu, menos os gastos fixos que ainda faltam. Para cada categoria de entrada e de gasto fixo, o esperado é o orçado ou, sem orçado, a mediana dos últimos 6 meses (mês sem lançamento conta como zero, para um 13º ou um IPVA não virar esperado todo mês). Até o valor real ser lançado, vale o esperado; se o real vier maior, vale o real. Os gastos variáveis não entram nesse número, que funciona como o teto do que ainda dá para gastar com eles; uma linha abaixo mostra a sobra se eles chegarem ao orçado. O botão "Como chegamos na previsão" abre a conta, com o que falta entrar e os fixos que faltam. A conta fica em `src/utils/previsao.js`.
+No mês atual, o mesmo bloco traz a previsão da sobra no fim do mês: as entradas esperadas, menos o que já saiu, menos os gastos fixos que ainda faltam. Para cada categoria de entrada e de gasto fixo, o esperado é o orçado ou, sem orçado, a mediana dos últimos 6 meses, que a tela chama de "o normal" (mês sem lançamento conta como zero, para um 13º ou um IPVA não virar esperado todo mês). Até o valor real ser lançado, vale o esperado; se o real vier maior, vale o real. Os gastos variáveis não entram nesse número, que funciona como o teto do que ainda dá para gastar com eles; uma linha abaixo mostra a sobra se eles chegarem ao orçado. O botão "Como chegamos na previsão" abre a conta, com o que falta entrar e os fixos que faltam. Se o mês for fechar no vermelho, aparece junto o link "Ver no Orçamento onde dá para ajustar", para a notícia ruim vir com uma ação. A conta fica em `src/utils/previsao.js`.
+
+Do dia 1 ao dia 7, no espaço pessoal, uma frase acima do bloco marrom conta como o mês anterior fechou: "Novembro fechou com R$ 1.000,00 de sobra, e você guardou R$ 500,00" (ou quanto saiu a mais do que entrou). É o fechamento do mês: o fim de um mês vira um momento, em vez de passar em branco. Usa a mesma leitura de quando a pessoa volta um mês no seletor. A frase fica em `src/utils/fechamento.js`.
 
 Nos totais do mês (Início, Transações e Orçamento), a compra no crédito conta no mês em que a fatura dela vence, que é quando o dinheiro sai da conta. Assim, as saídas de janeiro batem com a fatura que vence em janeiro, mesmo que parte das compras dela tenha sido feita em dezembro. O resto (débito, Pix, dinheiro, entradas) conta pela data. Se o cartão não tiver os dias de fechamento e vencimento cadastrados, a compra conta pela data. A regra fica em `src/utils/competencia.js`.
 
@@ -125,6 +127,8 @@ Em seguida, mostramos quais categorias são pagas por cada benefício, indicando
 
 Por fim, aparecem todas as categorias planejadas, divididas entre entradas e saídas. As saídas são classificadas como fixas, essenciais ou supérfluas. Para cada categoria, definimos um valor, que é sempre comparado com os lançamentos do mês selecionado, mostrando quais categorias passaram do orçado e quanto falta para as outras passarem.
 
+Para gasto que vence uma vez por ano (IPVA, IPTU, matrícula), enquanto a pessoa digita o valor orçado aparece "É do ano? Dividir por 12": o valor do ano vira o orçado de cada mês. É só uma ajuda para digitar; o orçado continua mensal.
+
 As metas criadas na aba Metas e investimentos aparecem automaticamente na seção de investimentos do orçamento. O orçado de cada meta é quanto é preciso guardar por mês para chegar no prazo (metas sem prazo não têm orçado), e o realizado é a soma dos aportes do mês feitos para ela. Os aportes que não pertencem a nenhuma meta aparecem na linha "Aportes sem meta". Essas linhas não são editadas no Orçamento, e sim na aba Metas e investimentos.
 
 Todas as categorias podem ser editadas, alterando o nome e a classificação. Na tela, também é possível trocar o mês para ver os gastos e o orçado, além de adicionar novas categorias.
@@ -141,9 +145,9 @@ Em ambas as seções, é possível registrar novos aportes.
 
 A aba Configurações tem a Família: a pessoa cria um espaço a mais, para dividir as finanças da casa, e convida quem mora com ela por um link. As finanças pessoais de cada um continuam só suas. O item Família do menu da conta também leva para cá.
 
-Na Família fica também a divisão dos gastos da casa: quanto cada pessoa paga (por exemplo, 60/40), a partir de um mês. Qualquer pessoa propõe, quem propõe já aceita, e a divisão vale quando todas aceitam. Os meses passados não mudam: para mudar, propõe-se outra, deste mês em diante. Quem não concorda recusa a proposta, e quem propôs pode retirá-la. Uma proposta deixa de valer se o mês de início passar ou se alguém entrar ou sair da Família antes de todos aceitarem. Quem recebe uma proposta é avisado no sino.
+Na Família fica também a divisão dos gastos da casa: quanto cada pessoa paga (por exemplo, 60/40), a partir de um mês. Ao propor, "Calcular pela renda" preenche as partes na proporção da renda de cada um, em múltiplos de 5% para não revelar a renda exata. As rendas digitadas ficam só na tela: não são guardadas nem enviadas. Qualquer pessoa propõe, quem propõe já aceita, e a divisão vale quando todas aceitam. Os meses passados não mudam: para mudar, propõe-se outra, deste mês em diante. Quem não concorda recusa a proposta, e quem propôs pode retirá-la. Uma proposta deixa de valer se o mês de início passar ou se alguém entrar ou sair da Família antes de todos aceitarem. Quem recebe uma proposta é avisado no sino.
 
-Para sair da Família, o app pede confirmação na própria tela e mostra antes o saldo da casa de quem sai ("Você deve R$ 300,00 a Bia"), com a sugestão de registrar o acerto antes. Sair continua permitido: o saldo fica na conta de quem continua, como "Quem saiu da Família".
+Para sair da Família, o app pede confirmação na própria tela e mostra antes o saldo da casa de quem sai ("Para acertar, passe R$ 300,00 para Bia"), com a sugestão de registrar o acerto antes. Sair continua permitido: o saldo fica na conta de quem continua, como "Quem saiu da Família".
 
 Também é aqui que se liga e desliga o ninho do Renato. Desligado, o ninho sai do Início e as olhadas param de contar; o barro já juntado fica guardado para quando a pessoa religar.
 
@@ -212,7 +216,7 @@ Ideias já discutidas e anotadas, mas ainda não implementadas. A ordem não é 
 
 ### Identidade visual e telas
 
-- **Identidade própria:** a paleta está aplicada, no claro e no escuro (fundo amarelo, marrom, azul e celeste, em `src/theme/tailwind.css`). Caixa só para o que se mexe: tabelas, formulários e janelas ficam num "papel" tirado do próprio amarelo (#FDF2CC), sem sombra; o resto fica direto no fundo. Nos gráficos, os grupos de gasto são uma escala de marrons, e vermelho e âmbar ficam só para alerta. As telas de entrada (login, cadastro, pedir o link e criar a senha nova) abrem com o que o app faz e uma cascata em miniatura. Faltam a marca, o logo e o favicon definitivos.
+- **Identidade própria:** a paleta está aplicada, no claro e no escuro (fundo amarelo, marrom, azul e celeste, em `src/theme/tailwind.css`). Caixa só para o que se mexe: tabelas, formulários e janelas ficam num "papel" tirado do próprio amarelo (#FDF2CC), sem sombra; o resto fica direto no fundo. Nos gráficos, os grupos de gasto são uma escala de marrons, e vermelho e âmbar ficam só para alerta. As telas de entrada (login, cadastro, pedir o link e criar a senha nova) abrem com o que o app faz e uma cascata em miniatura. A direção escolhida é a gravura botânica em traço fino (propostas de 16/12/2026, sem cor nova). Nada muda no front sem prévia aprovada, tela por tela (imagens em `TS\Referência`). Proposta de base (20/12/2026, ainda não aplicada): cantos menores (etiqueta 6 px, campo e botão 8, cartão 10, janela 14), linha fina no lugar de sombra cinza, ícones em traço 1,5 e títulos em Bricolage mais leve, sem fonte serifada. Faltam o Início novo, as gravuras (ramo de ipê, capim, ninho), a marca, o logo e o favicon definitivos.
 - **Outros modos em Configurações**, além da Família.
 
 ### Contas e acesso
@@ -231,8 +235,20 @@ Ideias já discutidas e anotadas, mas ainda não implementadas. A ordem não é 
 - **Revisão dos Termos de Uso e da Política de Privacidade** por um advogado.
 - **Se o app passar a ser cobrado:** planos pagos da hospedagem e do banco (o plano gratuito da Vercel é só para uso não comercial), registro da marca e um meio de pagamento.
 
+**Regras para quando o app for cobrado.** No Reclame Aqui, as maiores reclamações sobre apps parecidos são "cobrança indevida" e "não consigo cancelar". Para o A Par não repetir isso:
+
+- **Cancelar** no próprio app, em 2 cliques, sem precisar de e-mail nem WhatsApp.
+- **Renovação:** avisar 7 dias antes, sem renovação surpresa.
+- **Arrependimento:** devolver o dinheiro em até 7 dias da compra, sem perguntas (Código de Defesa do Consumidor, art. 49).
+- **Cobrança indevida:** estorno rápido, sem a pessoa precisar insistir.
+- **Teste grátis:** dizer a data em que ele vira pago e avisar antes.
+- **Planos:** a página de planos só promete o que já existe, e o plano casal só é vendido depois de o convite ser testado do começo ao fim.
+- **Mudar ou encerrar um recurso:** avisar com prazo e oferecer a exportação dos dados antes.
+- **Excluir a conta** continua sem barreiras, como já é hoje.
+- **Prazo de resposta:** cumprir o que o "Relatar um problema" promete (hoje, 2 dias úteis).
+
 ## Perspectivas do sistema
 
 A ideia é, futuramente, adicionar módulos em que seja possível criar uma família e fazer a gestão financeira dela, além de módulos para pequenos comércios e condomínios, sempre com foco em transparência e gestão financeira.
 
-Atualizado em: 16/12/2026
+Atualizado em: 20/12/2026

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  fraseDaMeta,
   gastoMedioMensal,
   linhasInvestimentoOrcamento,
   montarMetas,
@@ -275,5 +276,35 @@ describe("quantoDaMetaNaAplicacao", () => {
   it("nunca negativo (dados antigos com resgate a mais)", () => {
     const a = { id: 5, historico: [mov(1, "aporte", 100, 70), mov(2, "resgate", 300, 70)] };
     expect(quantoDaMetaNaAplicacao(a, "f:70")).toBe(0);
+  });
+});
+
+describe("frase do cartão de meta", () => {
+  const brl = (v) => `R$ ${v.toFixed(2).replace(".", ",")}`;
+  const meta = (campos) => ({
+    alvo: 3000,
+    falta: 300,
+    sugerido: null,
+    prazo: null,
+    prazoPassou: false,
+    concluida: false,
+    ...campos,
+  });
+
+  it("com prazo: quanto guardar por mês e quando chega", () => {
+    expect(fraseDaMeta(meta({ sugerido: 150, prazo: "2027-01-15" }), brl)).toBe(
+      "Faltam R$ 300,00. Guardando R$ 150,00 por mês, chega em jan/2027.",
+    );
+  });
+
+  it("sem prazo, prazo vencido, atingida e sem alvo", () => {
+    expect(fraseDaMeta(meta(), brl)).toBe(
+      "Faltam R$ 300,00. Sem prazo, não entra no Orçamento.",
+    );
+    expect(fraseDaMeta(meta({ prazo: "2026-10-01", prazoPassou: true, sugerido: 300 }), brl)).toBe(
+      "O prazo (out/2026) já passou: faltam R$ 300,00.",
+    );
+    expect(fraseDaMeta(meta({ concluida: true, falta: 0 }), brl)).toBe("Meta atingida 🎉");
+    expect(fraseDaMeta(meta({ alvo: null, falta: null }), brl)).toBe("");
   });
 });

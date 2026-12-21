@@ -143,7 +143,7 @@ export default function PrimeiroAcesso({ session, onConcluido }) {
             <p className="text-sm text-muda">
               {primeiroNome ? `Olá, ${primeiroNome}!` : "Olá!"}
             </p>
-            <h1 className="text-2xl font-bold text-ardosia">
+            <h1 className="text-2xl font-medium text-ardosia">
               Vamos configurar a sua conta
             </h1>
           </div>
@@ -277,7 +277,7 @@ function Progresso({ passo }) {
 function Titulo({ titulo, texto }) {
   return (
     <div className="flex flex-col gap-1">
-      <h2 className="text-xl font-semibold text-grafite">{titulo}</h2>
+      <h2 className="text-xl font-medium text-grafite">{titulo}</h2>
       {texto && <p className="text-sm text-muda">{texto}</p>}
     </div>
   );
@@ -291,7 +291,7 @@ function PassoPerfil({ dados, mudar }) {
     <>
       <Titulo
         titulo="Como você vai usar o sistema?"
-        texto="O perfil define as categorias iniciais. Por enquanto, só o Individual está disponível."
+        texto="O perfil define as categorias iniciais. Todo mundo começa pelo Individual; a Família vem depois, por convite."
       />
       <div
         role="radiogroup"
@@ -320,7 +320,7 @@ function PassoPerfil({ dados, mudar }) {
                   {p.rotulo}
                   {!p.disponivel && (
                     <span className="rounded-full bg-latte px-2 py-0.5 text-xs font-medium">
-                      Em breve
+                      {p.selo}
                     </span>
                   )}
                 </span>
@@ -350,10 +350,10 @@ function PassoRenda({ dados, mudar }) {
     <>
       <Titulo
         titulo="Quanto entra por mês?"
-        texto="A entrada fixa é o seu salário ou a renda que cai todo mês. Ela vira o valor planejado da categoria Salário no Orçamento."
+        texto="O seu salário, ou a renda que cai todo mês. Ela vira o valor planejado da categoria Salário no Orçamento."
       />
       <Input
-        label="Entrada fixa por mês (R$)"
+        label="Salário ou renda do mês (R$)"
         inputMode="decimal"
         placeholder="0,00"
         value={dados.renda}
@@ -889,7 +889,7 @@ function PassoRevisao({ dados, irPara }) {
         <Item rotulo="Perfil" onEditar={() => irPara(0)}>
           {perfil?.rotulo}
         </Item>
-        <Item rotulo="Entrada fixa" onEditar={() => irPara(1)}>
+        <Item rotulo="Salário ou renda" onEditar={() => irPara(1)}>
           {renda != null ? `${brl(renda)} por mês` : "Não informada"}
         </Item>
         <Item rotulo="Benefícios" onEditar={() => irPara(1)}>

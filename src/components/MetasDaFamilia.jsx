@@ -86,7 +86,7 @@ export default function MetasDaFamilia({ session, familia }) {
         className="flex flex-col gap-3 rounded-2xl bg-cartao p-5"
       >
         <div className="flex items-start justify-between gap-2">
-          <h3 className="min-w-0 text-lg font-semibold leading-snug">
+          <h3 className="min-w-0 text-lg font-medium leading-snug">
             {m.icone && <span className="mr-1.5">{m.icone}</span>}
             {m.nome}
           </h3>

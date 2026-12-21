@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { X } from "lucide-react";
 import Button from "./button";
 import { paraNumero } from "../utils/numero";
+import { TIPOS_CARTEIRA } from "../utils/carteira";
 import {
   atualizarCarteira,
   cartoesPagosPelaCarteira,
@@ -14,14 +15,6 @@ import { avisar } from "../utils/avisos";
 const CAMPO =
   "h-11 w-full appearance-auto rounded-lg border border-borda bg-superficie px-3.5 text-grafite focus:outline-none focus:ring-4 focus:ring-celeste/60";
 
-// Tipos aceitos pelo banco (carteiras.tipo)
-const TIPOS_CARTEIRA = [
-  { valor: "conta_corrente", rotulo: "Conta corrente" },
-  { valor: "beneficio", rotulo: "Benefício (VA/VR)" },
-  { valor: "dinheiro", rotulo: "Dinheiro" },
-  { valor: "investimento", rotulo: "Investimento" },
-  { valor: "fundo_reserva", rotulo: "Fundo de reserva" },
-];
 
 function Campo({ label, dica, children }) {
   return (
@@ -150,7 +143,7 @@ export default function ModalCarteira({ aberto, onFechar, onSalvo, carteira }) {
         className="max-h-[95vh] w-full max-w-lg overflow-y-auto rounded-t-2xl bg-cartao p-6 shadow-xl sm:rounded-2xl"
       >
         <div className="mb-5 flex items-center justify-between">
-          <h2 className="text-xl font-bold text-ardosia">
+          <h2 className="text-xl font-medium text-ardosia">
             {editando ? "Editar carteira" : "Nova carteira"}
           </h2>
           <button

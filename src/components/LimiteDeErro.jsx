@@ -54,7 +54,7 @@ function TelaDeErro({ codigo, telaCheia }) {
     >
       <section role="alert" className="w-full max-w-md text-center">
         <TriangleAlert size={32} className="mx-auto text-alerta" aria-hidden />
-        <h1 className="mt-3 font-titulo text-2xl font-bold text-ardosia">
+        <h1 className="mt-3 font-titulo text-2xl font-medium text-ardosia">
           Algo deu errado nesta tela
         </h1>
         <p className="mt-2 text-sm text-grafite">

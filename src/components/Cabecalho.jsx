@@ -12,7 +12,24 @@ const primeiroNome = (session) =>
     .trim()
     .split(/\s+/)[0];
 
-// saudacao: "Olá, Ana." no lugar do subtítulo (página Início)
+// "Boa tarde" pela hora; "Segunda-feira, 21 de dezembro"
+function saudacaoDeAgora(nome) {
+  const agora = new Date();
+  const h = agora.getHours();
+  const oi = h >= 5 && h < 12 ? "Bom dia" : h >= 12 && h < 18 ? "Boa tarde" : "Boa noite";
+  const dia = agora.toLocaleDateString("pt-BR", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+  });
+  return {
+    titulo: nome ? `${oi}, ${nome}` : oi,
+    data: dia.charAt(0).toUpperCase() + dia.slice(1),
+  };
+}
+
+// saudacao: no Início o título vira "Boa tarde, Ana" e o subtítulo, a data
+// de hoje (gravura, dez/2026)
 // semValores: página sem dinheiro na tela, sem o olho de ocultar valores
 export default function Cabecalho({
   titulo,
@@ -32,19 +49,26 @@ export default function Cabecalho({
   const naFamilia = !!useOutletContext()?.naFamilia;
   const fechar = useCallback(() => setAberto(false), []);
   const temAcao = Modal && rotuloAcao;
-  const nome = primeiroNome(session);
-  const texto = saudacao ? (nome ? `Olá, ${nome}.` : "Olá!") : subtitulo;
+  // Calculada uma vez ao abrir a página
+  const [oi] = useState(() => saudacaoDeAgora(primeiroNome(session)));
+  const tituloNaTela = saudacao ? oi.titulo : titulo;
+  const texto = saudacao ? oi.data : subtitulo;
 
   return (
     <>
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-ardosia">{titulo}</h1>
+          <h1 className="text-[1.75rem] font-medium leading-tight tracking-tight text-ardosia">
+            {tituloNaTela}
+          </h1>
           {texto && <p className="text-sm text-muda">{texto}</p>}
         </div>
 
-        <div className="flex items-center gap-4 lg:gap-7">
+        {/* Ordem da gravura: mês, olho, sino, ação principal e a conta */}
+        <div className="flex items-center gap-3">
           {children}
+          {!semValores && <BotaoOlho />}
+          {!naFamilia && <SinoDeAvisos />}
           {temAcao && (
             <Button
               onClick={() => setAberto(true)}
@@ -55,11 +79,7 @@ export default function Cabecalho({
               {rotuloAcao}
             </Button>
           )}
-          <div className="flex items-center gap-2">
-            {!naFamilia && <SinoDeAvisos />}
-            {!semValores && <BotaoOlho />}
-            <MenuUsuario session={session} />
-          </div>
+          <MenuUsuario session={session} />
         </div>
       </header>
 
