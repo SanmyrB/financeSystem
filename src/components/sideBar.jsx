@@ -191,7 +191,8 @@ export default function Sidebar({ espacos }) {
         <Capim className="pointer-events-none mb-2 hidden h-36 w-36 shrink-0 text-ardosia/80 lg:block [@media(max-height:820px)]:lg:hidden" />
         {/* Sair fica no menu da conta (círculo com a inicial, MenuUsuario) */}
         <div className="shrink-0">
-          <p className="flex flex-wrap gap-x-2 px-2.5 text-xs text-muda">
+          {/* Numa linha só: cabe na largura da barra com letra 11px */}
+          <p className="flex gap-x-1.5 whitespace-nowrap px-1 text-[0.6875rem] text-muda">
             <span>© A Par 2026</span>
             <span aria-hidden="true">·</span>
             <NavLink
