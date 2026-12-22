@@ -2,15 +2,16 @@
 // Cálculos do cartão de crédito (sem acesso ao banco)
 // Datas sempre no formato "AAAA-MM-DD".
 // ---------------------------------------------------------------------
+import { diasEntre, diasNoMes, hojeISO, mesParaData, somarMes } from "./datas";
+
+// Uma compra cai numa fatura que vence até 2 meses depois (fecha dia 28 e
+// vence dia 5: a compra de 29/11 fecha em 28/12 e vence em 5/1)
+export const MESES_ATE_A_FATURA = 2;
 
 const p = (n) => String(n).padStart(2, "0");
-const diasNoMes = (ano, mes) => new Date(ano, mes, 0).getDate(); // mes 1–12
+// O dia no mês, sem passar do último (dia 31 em fevereiro vira 28)
 const dataISO = (ano, mes, dia) =>
   `${ano}-${p(mes)}-${p(Math.min(dia, diasNoMes(ano, mes)))}`;
-const somarMes = (ano, mes, n) => {
-  const t = ano * 12 + (mes - 1) + n;
-  return { ano: Math.floor(t / 12), mes: (t % 12) + 1 };
-};
 
 // Identifica uma fatura: cartão + data de vencimento
 export const chaveFatura = (cartaoId, vencimento) =>
@@ -19,11 +20,6 @@ export const chaveFatura = (cartaoId, vencimento) =>
 // pagas: lista de { cartao_id, vencimento } vinda de faturas_pagas
 const conjuntoPagas = (pagas = []) =>
   new Set(pagas.map((f) => chaveFatura(f.cartao_id, f.vencimento)));
-
-export const hojeISO = () => {
-  const d = new Date();
-  return dataISO(d.getFullYear(), d.getMonth() + 1, d.getDate());
-};
 
 // Em qual fatura cai uma compra feita em "data"?
 // Compra NO dia do fechamento ou depois vai para a fatura do mês seguinte.
@@ -137,12 +133,13 @@ export function limiteDoCartao(
   };
 }
 
-// Data mais antiga que ainda pode estar numa fatura não vencida
-// (usada para não buscar o histórico inteiro do banco)
+// Data mais antiga que ainda pode estar numa fatura não paga (usada para
+// não buscar o histórico inteiro do banco): MESES_ATE_A_FATURA para trás,
+// mais um mês para a fatura que venceu e não foi paga
 export function inicioDaBusca(hoje = hojeISO()) {
   const [ano, mes] = hoje.split("-").map(Number);
-  const m = somarMes(ano, mes, -3);
-  return dataISO(m.ano, m.mes, 1);
+  const m = somarMes(ano, mes, -(MESES_ATE_A_FATURA + 1));
+  return mesParaData(m.ano, m.mes);
 }
 
 // Faturas ainda não pagas de vários cartões, ordenadas por vencimento.
@@ -198,7 +195,6 @@ export function proximasFaturas(
     }
   }
 
-  const diaMs = 24 * 60 * 60 * 1000;
   return Object.values(faturas)
     .map((f) => ({
       ...f,
@@ -209,9 +205,7 @@ export function proximasFaturas(
           : hoje >= f.fechamento
             ? "fechada"
             : "aberta",
-      diasParaVencer: Math.round(
-        (new Date(f.vencimento + "T12:00") - new Date(hoje + "T12:00")) / diaMs,
-      ),
+      diasParaVencer: diasEntre(hoje, f.vencimento),
     }))
     .sort(
       (a, b) =>

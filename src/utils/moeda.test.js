@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { VALOR_OCULTO, brl, compacto, formatadores, preco } from "./moeda";
-import { brl as brlOrcamento } from "./orcamento";
-import { brl as brlTransacoes } from "./transacoes";
-import { brl as brlInvestimentos, preco as precoInvestimentos } from "./investimentos";
+import * as investimentos from "./investimentos";
+import * as orcamento from "./orcamento";
+import * as transacoes from "./transacoes";
 
 // O toLocaleString põe um espaço especial entre "R$" e o número
 const limpo = (texto) => texto.replace(/\s/g, " ");
@@ -52,13 +52,13 @@ describe("formatadores", () => {
 });
 
 describe("uma função só", () => {
-  // Os utilitários antigos reexportam a mesma função (sem cópias que
-  // possam ficar diferentes)
-  it("orcamento, transacoes e investimentos usam a de moeda.js", () => {
-    expect(brlOrcamento).toBe(brl);
-    expect(brlTransacoes).toBe(brl);
-    expect(brlInvestimentos).toBe(brl);
-    expect(precoInvestimentos).toBe(preco);
+  // Os utilitários antigos não têm mais cópia nem reexport: quem formata
+  // importa de moeda.js (sem cópias que possam ficar diferentes)
+  it("orcamento, transacoes e investimentos não têm o seu brl", () => {
+    for (const m of [orcamento, transacoes, investimentos]) {
+      expect(m.brl).toBeUndefined();
+      expect(m.preco).toBeUndefined();
+    }
   });
 
   it("nenhuma tela formata reais por conta própria", () => {

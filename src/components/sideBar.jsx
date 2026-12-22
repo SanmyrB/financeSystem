@@ -1,61 +1,23 @@
 import { useCallback, useEffect, useState } from "react";
 import { NavLink, useLocation } from "react-router-dom";
+import { CircleHelp, MessageSquareWarning, X } from "lucide-react";
 import { adiantarPagina } from "../pages/carregadores";
+import { EVENTOS, avisarEvento } from "../utils/eventos";
+import { ROTAS } from "../utils/rotas";
 import BarraDeAbas from "./BarraDeAbas";
 import SeletorEspaco from "./SeletorEspaco";
 import RelatarProblema from "./RelatarProblema";
+import Marca from "./Marca";
 import { Capim } from "./Gravuras";
-import {
-  House,
-  Wallet,
-  Settings,
-  X,
-  DiagramSankey,
-  HandCoins,
-  Landmark,
-  CircleHelp,
-  MessageSquareWarning,
-} from "lucide-react";
+import { ABAS, CONTA_E_AJUDA } from "./menu";
 
-// pagina: nome em pages/carregadores.js, para adiantar o download
-// Os quatro primeiros também ficam na barra de abas do celular (BarraDeAbas)
-const menuPrincipal = [
-  { to: "inicio", pagina: "dashboard", label: "Início", icon: House },
-  {
-    to: "transações",
-    pagina: "transactions",
-    label: "Transações",
-    icon: DiagramSankey,
-  },
-  { to: "carteira", pagina: "wallet", label: "Carteira", icon: Wallet },
-  { to: "orçamento", pagina: "budget", label: "Orçamento", icon: HandCoins },
-  {
-    to: "investimentos",
-    pagina: "investments",
-    label: "Metas e investimentos",
-    icon: Landmark,
-  },
-];
-const abasDoCelular = menuPrincipal.slice(0, 4);
-
-// Ajuda saiu do menu (não há página ainda); no lugar dela, "Ver tutorial"
-// abre o tutorial da página aberta
-const menuOutros = [
-  {
-    to: "configuracoes",
-    pagina: "settings",
-    label: "Configurações",
-    icon: Settings,
-  },
-];
-
-function Item({ to, pagina, label, icon: Icon, onNavegar }) {
+function Item({ rota, pagina, rotulo, icone: Icone, onNavegar }) {
   // Mouse (ou dedo) sobre o link, ou foco pelo teclado: começa a baixar a
   // página, para a troca parecer imediata no clique
   const adiantar = () => adiantarPagina(pagina);
   return (
     <NavLink
-      to={to}
+      to={rota}
       onClick={onNavegar}
       onPointerEnter={adiantar}
       onFocus={adiantar}
@@ -70,8 +32,8 @@ function Item({ to, pagina, label, icon: Icon, onNavegar }) {
         }`
       }
     >
-      <Icon size={18} />
-      {label}
+      <Icone size={18} />
+      {rotulo}
     </NavLink>
   );
 }
@@ -81,7 +43,7 @@ function Secao({ rotulo, itens, onNavegar, tour, children }) {
   return (
     <nav aria-label={rotulo} data-tour={tour} className="flex flex-col gap-1">
       {itens.map((item) => (
-        <Item key={item.to} {...item} onNavegar={onNavegar} />
+        <Item key={item.rota} {...item} onNavegar={onNavegar} />
       ))}
       {children}
     </nav>
@@ -110,11 +72,7 @@ export default function Sidebar({ espacos }) {
   return (
     <>
       {/* No celular: as abas ficam embaixo, e "Mais" abre esta barra */}
-      <BarraDeAbas
-        itens={abasDoCelular}
-        menuAberto={aberto}
-        onMais={() => setAberto(true)}
-      />
+      <BarraDeAbas menuAberto={aberto} onMais={() => setAberto(true)} />
 
       <div
         aria-hidden="true"
@@ -131,14 +89,7 @@ export default function Sidebar({ espacos }) {
           lg:sticky lg:top-0 lg:w-56 lg:translate-x-0 xl:w-64`}
       >
         <div className="mb-6 flex items-center justify-between gap-2 px-2.5">
-          <div className="flex items-center gap-2.5">
-            <span className="flex size-[1.875rem] items-center justify-center rounded-full bg-ardosia text-sm font-semibold text-cartao">
-              A
-            </span>
-            <span className="font-titulo text-[1.2rem] font-medium text-ardosia">
-              A Par
-            </span>
-          </div>
+          <Marca onde="barra" />
           <button
             type="button"
             onClick={onFechar}
@@ -153,18 +104,22 @@ export default function Sidebar({ espacos }) {
           {espacos && <SeletorEspaco espacos={espacos} />}
           <Secao
             rotulo="Abas"
-            itens={menuPrincipal}
+            itens={ABAS}
             onNavegar={onFechar}
             tour="menu"
           />
           <div className="mx-2.5 my-3 border-t border-borda/45" />
-          <Secao rotulo="Conta e ajuda" itens={menuOutros} onNavegar={onFechar}>
+          <Secao
+            rotulo="Conta e ajuda"
+            itens={CONTA_E_AJUDA}
+            onNavegar={onFechar}
+          >
             {/* Abre o tutorial da página aberta (TutorialDaPagina.jsx) */}
             <button
               type="button"
               onClick={() => {
                 onFechar();
-                window.dispatchEvent(new Event("ver-tutorial"));
+                avisarEvento(EVENTOS.verTutorial);
               }}
               className="flex items-center gap-3 rounded-lg px-3 py-[0.5625rem] text-left text-[0.9375rem] text-grafite transition hover:bg-superficie hover:text-ardosia"
             >
@@ -196,7 +151,7 @@ export default function Sidebar({ espacos }) {
             <span>© A Par 2026</span>
             <span aria-hidden="true">·</span>
             <NavLink
-              to="/privacidade"
+              to={ROTAS.privacidade}
               onClick={onFechar}
               className="hover:text-ardosia hover:underline"
             >
@@ -204,7 +159,7 @@ export default function Sidebar({ espacos }) {
             </NavLink>
             <span aria-hidden="true">·</span>
             <NavLink
-              to="/termos"
+              to={ROTAS.termos}
               onClick={onFechar}
               className="hover:text-ardosia hover:underline"
             >

@@ -1,5 +1,5 @@
 // Validações e mensagens de Meu perfil (a janela só exibe)
-import { avaliarSenha } from "./passwordStrenght";
+import { REGRA_DA_SENHA, avaliarSenha } from "./passwordStrenght";
 import { mensagemErroDoisFatores } from "./doisFatores";
 import { mensagemDoErro, semInternet } from "./erros";
 
@@ -10,7 +10,7 @@ export const emailValido = (email) =>
 export function validarTrocaSenha({ atual, nova, confirmar }) {
   if (!atual) return "Informe a senha atual.";
   if (!avaliarSenha(nova).forte)
-    return "A nova senha precisa de 12+ caracteres, maiúscula, minúscula, número e símbolo.";
+    return `A nova senha precisa de ${REGRA_DA_SENHA}.`;
   if (nova !== confirmar) return "As senhas não coincidem.";
   if (nova === atual) return "A nova senha precisa ser diferente da atual.";
   return "";
@@ -20,7 +20,7 @@ export function validarTrocaSenha({ atual, nova, confirmar }) {
 // falhou: "characters" (falta um tipo de caractere), "length" (curta) ou
 // "pwned" (apareceu em vazamentos). Na regra de caracteres, o Supabase só
 // conta como símbolo os sinais do teclado americano: acento, ç e espaço
-// não contam, embora o medidor do app (passwordStrenght.js) os aceite.
+// não contam (o medidor do app, passwordStrenght.js, conta igual).
 export function mensagemSenhaFraca(motivos = []) {
   if (motivos.includes("pwned"))
     return "Essa senha já apareceu em vazamentos de dados na internet. Escolha outra.";
@@ -31,12 +31,12 @@ export function mensagemSenhaFraca(motivos = []) {
   return "Essa senha é fraca demais.";
 }
 
-// Mensagem amigável para erros do login (Supabase Auth)
-// padrao: o texto quando o erro não é nenhum dos conhecidos
-// padrao: o texto de quem não está salvando (carregar, criar a conta...);
-// sem ele, vale a mensagem geral de utils/erros.js
+// Mensagem amigável para erros do login (Supabase Auth). Só monta o texto:
+// quem chama registra o erro no console.
+// padrao: o texto de quem não está salvando (carregar, criar a conta...),
+// quando o erro não é nenhum dos conhecidos; sem ele, vale a mensagem
+// geral de utils/erros.js
 export function mensagemErroPerfil(err, padrao) {
-  console.error(err);
   const codigo = err?.code ?? "";
   const texto = String(err?.message ?? "");
   // senha_atual_errada: conferida no navegador; current_password_*: no servidor

@@ -1,34 +1,33 @@
-import { NavLink, useMatch } from "react-router-dom";
+import { NavLink, matchPath, useLocation } from "react-router-dom";
 import { Menu } from "lucide-react";
 import { adiantarPagina } from "../pages/carregadores";
+import { NA_BARRA, NO_MAIS, decodificar } from "./menu";
 
 // Barra fixa embaixo, só no celular e no tablet (no computador fica a
-// barra lateral). Mostra as quatro abas do dia a dia; "Mais" abre o menu
-// completo (components/sideBar.jsx), com as outras abas, o tutorial e Sair.
-// itens: os quatro primeiros do menu principal da barra lateral
-export default function BarraDeAbas({ itens, menuAberto, onMais }) {
+// barra lateral). Mostra as abas do dia a dia (NA_BARRA, em menu.js); "Mais"
+// abre o menu completo (components/sideBar.jsx), com as outras abas, o
+// tutorial e Sair.
+export default function BarraDeAbas({ menuAberto, onMais }) {
   // As abas que só estão no "Mais" acendem o "Mais"
-  const naMetas = useMatch("/home/investimentos");
-  const naConfiguracoes = useMatch("/home/configuracoes");
-  const maisAtivo = !!(naMetas || naConfiguracoes);
+  const caminho = decodificar(useLocation().pathname);
+  const maisAtivo = NO_MAIS.some(({ rota }) => matchPath(rota, caminho));
 
   return (
     <nav
       aria-label="Abas"
-      data-tour="menu-celular"
       className="fixed inset-x-0 bottom-0 z-30 border-t border-borda/60 bg-cartao pb-[env(safe-area-inset-bottom)] lg:hidden"
     >
       <ul className="mx-auto grid max-w-lg grid-cols-5">
-        {itens.map(({ to, pagina, curto, label, icon }) => (
-          <li key={to}>
+        {NA_BARRA.map(({ rota, pagina, rotulo, icone }) => (
+          <li key={rota}>
             <NavLink
-              to={to}
+              to={rota}
               onPointerEnter={() => adiantarPagina(pagina)}
               onFocus={() => adiantarPagina(pagina)}
               className={({ isActive }) => estilo(isActive)}
             >
               {({ isActive }) => (
-                <Aba icone={icon} ativo={isActive} rotulo={curto ?? label} />
+                <Aba icone={icone} ativo={isActive} rotulo={rotulo} />
               )}
             </NavLink>
           </li>

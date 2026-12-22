@@ -1,23 +1,17 @@
 import { useMemo, useSyncExternalStore } from "react";
 import { formatadores } from "../utils/moeda";
+import { CHAVES, gravarLocal, lerLocal } from "../utils/armazenamento";
 
 // ---------------------------------------------------------------------
 // "Ocultar valores": o olho do cabeçalho (components/BotaoOlho.jsx) vale
 // para o app todo. A escolha fica neste aparelho (só o liga/desliga, sem
-// nenhum valor) e é a mesma chave que o Dashboard usava, para quem já
-// tinha escondido continuar assim.
+// nenhum valor) e é a mesma chave que o Dashboard usava (CHAVES.olho), para
+// quem já tinha escondido continuar assim.
 // ---------------------------------------------------------------------
 
-const CHAVE = "saldoOculto";
 const ouvintes = new Set();
 
-function ler() {
-  try {
-    return localStorage.getItem(CHAVE) === "true";
-  } catch {
-    return false;
-  }
-}
+const ler = () => lerLocal(CHAVES.olho) === "true";
 
 let oculto = ler();
 
@@ -27,7 +21,7 @@ function avisar() {
 
 // Outra aba do mesmo navegador mudou: acompanha
 function outraAba(e) {
-  if (e.key !== CHAVE) return;
+  if (e.key !== CHAVES.olho) return;
   oculto = ler();
   avisar();
 }
@@ -45,11 +39,8 @@ const agora = () => oculto;
 
 export function alternarValores() {
   oculto = !oculto;
-  try {
-    localStorage.setItem(CHAVE, String(oculto));
-  } catch {
-    // navegador sem localStorage: vale até fechar a aba
-  }
+  // Sem localStorage, vale até fechar a aba
+  gravarLocal(CHAVES.olho, String(oculto));
   avisar();
 }
 

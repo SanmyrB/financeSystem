@@ -1,20 +1,24 @@
 import { useEffect, useState } from "react";
-import { Navigate, useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { Users } from "lucide-react";
 import Button from "../components/button";
 import Carregando from "../components/Carregando";
+import FaixaDeErro from "../components/FaixaDeErro";
+import { mensagemFamilia } from "../services/familia";
 import {
   aceitarConvite,
   guardarConvitePendente,
   limparConvitePendente,
-  mensagemFamilia,
   verConvite,
-} from "../services/familia";
+} from "../services/convite";
+import { DIAS_DO_CONVITE } from "../utils/familia";
+import { ROTAS } from "../utils/rotas";
 
-// Explicação de cada situação do convite (ver ver_convite no SQL)
+// Explicação de cada situação que ver_convite (SQL) devolve. As que não
+// estão aqui são "ok" e "ja_membro", que têm tela própria.
 const MENSAGENS = {
   invalido: "Este link de convite não existe. Peça um link novo.",
-  expirado: "Este convite venceu (vale 7 dias). Peça um link novo.",
+  expirado: `Este convite venceu (vale ${DIAS_DO_CONVITE} dias). Peça um link novo.`,
   usado: "Este convite já foi usado. Peça um link novo.",
   outra_familia:
     "Você já participa de outra Família. Para entrar nesta, saia da atual em Configurações.",
@@ -47,7 +51,7 @@ function ConviteDeslogado() {
         sua conta ou crie uma para aceitar. Depois de entrar, você volta para
         este convite.
       </p>
-      <Button className="mt-6" onClick={() => navigate("/")}>
+      <Button className="mt-6" onClick={() => navigate(ROTAS.entrada)}>
         Entrar ou criar conta
       </Button>
     </Moldura>
@@ -69,7 +73,10 @@ function ConviteAceitar({ codigo }) {
         if (c.situacao !== "ok") limparConvitePendente();
         setConvite(c);
       })
-      .catch((err) => ativo && setErro(mensagemFamilia(err)));
+      .catch((err) => {
+        console.error(err);
+        if (ativo) setErro(mensagemFamilia(err));
+      });
     return () => {
       ativo = false;
     };
@@ -77,7 +84,7 @@ function ConviteAceitar({ codigo }) {
 
   function irParaOApp() {
     limparConvitePendente();
-    navigate("/home/inicio", { replace: true });
+    navigate(ROTAS.inicio, { replace: true });
   }
 
   async function aceitar() {
@@ -85,8 +92,9 @@ function ConviteAceitar({ codigo }) {
     setErro("");
     try {
       await aceitarConvite(codigo);
-      navigate("/home/inicio", { replace: true });
+      navigate(ROTAS.inicio, { replace: true });
     } catch (err) {
+      console.error(err);
       setErro(mensagemFamilia(err));
       setAceitando(false);
     }
@@ -143,11 +151,7 @@ function ConviteAceitar({ codigo }) {
           </ul>
         </>
       )}
-      {erro && (
-        <p role="alert" className="mt-4 rounded-xl bg-erro-fundo px-4 py-3 text-sm text-erro">
-          {erro}
-        </p>
-      )}
+      <FaixaDeErro className="mt-4">{erro}</FaixaDeErro>
       <div className="mt-6 flex flex-col gap-2">
         {convite && (
           <Button onClick={aceitar} carregando={aceitando}>
@@ -162,10 +166,13 @@ function ConviteAceitar({ codigo }) {
   );
 }
 
-// Rota /convite/:codigo. Funciona com ou sem login: o código fica guardado
-// e, depois do login (e do primeiro acesso, se for conta nova), o app volta
-// para cá. configurado: igual ao de App.jsx (null = verificando).
-export default function Convite({ session, configurado }) {
+// Rota do convite (ROTAS.convite). Funciona com ou sem login: o código fica
+// guardado e, depois do login (e do primeiro acesso, se for conta nova), o
+// app volta para cá (pages/home.jsx).
+// telaAntes: o que o App mostra no lugar do convite enquanto a configuração
+// inicial está sendo verificada ou ainda falta (App.jsx). O convite é guardado
+// mesmo assim.
+export default function Convite({ session, telaAntes }) {
   const { codigo } = useParams();
 
   useEffect(() => {
@@ -173,7 +180,5 @@ export default function Convite({ session, configurado }) {
   }, [codigo]);
 
   if (!session) return <ConviteDeslogado />;
-  if (configurado == null) return <Carregando telaCheia />;
-  if (!configurado) return <Navigate to="/primeiro-acesso" replace />;
-  return <ConviteAceitar codigo={codigo} />;
+  return telaAntes ?? <ConviteAceitar codigo={codigo} />;
 }

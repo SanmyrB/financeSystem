@@ -5,6 +5,7 @@ import Privacidade from "./privacidade";
 import Termos from "./termos";
 import CaixaAceite from "../components/CaixaAceite";
 import { CONTROLADOR, dataDaVersao } from "../utils/legal";
+import { DIAS_DO_CONVITE, LIMITE_DA_FAMILIA } from "../utils/familia";
 
 const html = (elemento) => renderToString(<MemoryRouter>{elemento}</MemoryRouter>);
 
@@ -24,6 +25,15 @@ describe("páginas de Termos e Privacidade", () => {
     const pagina = html(<Termos />);
     expect(pagina).toContain("Termos de Uso");
     expect(pagina).toContain('href="/privacidade"');
+  });
+
+  // O texto dos Termos é escrito à mão: mudar um número dele pede um novo
+  // aceite (VERSAO_TERMOS, utils/legal.js). Se o limite do banco mudar, este
+  // teste lembra de mudar os Termos também.
+  it("os termos dizem o mesmo limite da Família e prazo do convite do app", () => {
+    const pagina = html(<Termos />).replace(/<!-- -->/g, "");
+    expect(pagina).toContain(`A Família tem até ${LIMITE_DA_FAMILIA} pessoas`);
+    expect(pagina).toContain(`cada convite vale ${DIAS_DO_CONVITE} dias`);
   });
 
   it("a caixa de aceite é obrigatória e abre os textos em outra aba", () => {

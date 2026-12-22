@@ -1,16 +1,16 @@
 import { describe, expect, it } from "vitest";
 import {
   incluirMetasNasSecoes,
-  janelaHistorico,
   medianaPorCategoria,
   mensalDoAnual,
   montarBeneficios,
   montarSecoes,
-  paraNumero,
-  realizadoPorCategoria,
+  totalPorCategoria,
   resumoOrcamento,
-  situacao,
 } from "./orcamento";
+import { situacao } from "./metricas";
+import { janelaHistorico } from "./datas";
+import { paraNumero } from "./numero";
 
 describe("gasto do ano", () => {
   it("divide o valor do ano em 12 meses, em centavos", () => {
@@ -61,14 +61,14 @@ describe("situacao", () => {
 
 describe("janelaHistorico", () => {
   it("devolve os 6 meses antes, com o fim exclusivo", () => {
-    expect(janelaHistorico(2026, 3)).toEqual({ inicio: "2025-09-01", fim: "2026-03-01" });
+    expect(janelaHistorico(2026, 3, 6)).toEqual({ inicio: "2025-09-01", fim: "2026-03-01" });
   });
 });
 
-describe("realizadoPorCategoria", () => {
+describe("totalPorCategoria", () => {
   it("soma por categoria; saída sem categoria vai para 'sem'", () => {
     expect(
-      realizadoPorCategoria([
+      totalPorCategoria([
         { categoria_id: 1, tipo: "saida", valor: "10.10" },
         { categoria_id: 1, tipo: "saida", valor: "5" },
         { categoria_id: null, tipo: "saida", valor: "3" },

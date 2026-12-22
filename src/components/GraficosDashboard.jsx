@@ -13,6 +13,8 @@ import {
   CartesianGrid,
   ResponsiveContainer,
 } from "recharts";
+import { maiuscula } from "../utils/texto";
+import { restaOuPassou } from "../utils/resumoDoMes";
 
 // ---------------------------------------------------------------------
 // Gráficos do Dashboard. Ficam num arquivo baixado à parte (veja
@@ -26,11 +28,12 @@ import {
 const animar = !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
 // Cada grupo de gasto tem um tom da escala de marrons; âmbar e vermelho só
-// quando o grupo está perto ou acima do orçado (theme/tailwind.css)
+// quando o grupo está perto ou acima do orçado (theme/tailwind.css). A
+// chave é a da barra de cascata() (utils/metricas.js)
 const COR_GRUPO = {
-  Fixos: "rgb(var(--cor-grafico-fixo))",
-  Essenciais: "rgb(var(--cor-grafico-essencial))",
-  Supérfluos: "rgb(var(--cor-grafico-superfluo))",
+  fixo: "rgb(var(--cor-grafico-fixo))",
+  essencial: "rgb(var(--cor-grafico-essencial))",
+  discricionario: "rgb(var(--cor-grafico-superfluo))",
 };
 const COR_ALERTA = {
   atencao: "rgb(var(--cor-grafico-alerta))",
@@ -41,7 +44,7 @@ function corDaBarra(d) {
   if (d.tipo === "total") return "rgb(var(--cor-grafico-total))";
   return (
     COR_ALERTA[d.situacao] ??
-    COR_GRUPO[d.nome] ??
+    COR_GRUPO[d.chave] ??
     "rgb(var(--cor-grafico-total))"
   );
 }
@@ -105,7 +108,7 @@ export function GraficoCascata({
                     {d.tipo === "saida" ? "Gasto" : "Valor"}:{" "}
                     <strong>{mostrar(d.valor)}</strong>
                   </p>
-                  {d.nome === "Sobra" && (
+                  {d.chave === "sobra" && (
                     <p className="text-muda">antes de investir</p>
                   )}
                   {d.tipo === "aporte" && (
@@ -129,9 +132,7 @@ export function GraficoCascata({
                                 : "text-muda"
                           }
                         >
-                          {d.valor > d.orcado
-                            ? `Passou ${mostrar(d.valor - d.orcado)}`
-                            : `Resta ${mostrar(d.orcado - d.valor)}`}
+                          {maiuscula(restaOuPassou(d.orcado - d.valor, mostrar))}
                         </p>
                       )}
                     </>
@@ -153,7 +154,7 @@ export function GraficoCascata({
             isAnimationActive={animar}
           >
             {dados.map((d) => (
-              <Cell key={d.nome} fill={corDaBarra(d)} />
+              <Cell key={d.chave} fill={corDaBarra(d)} />
             ))}
           </Bar>
           {comOrcado && (

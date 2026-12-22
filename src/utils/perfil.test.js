@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { emailValido, mensagemErroPerfil, validarTrocaSenha } from "./perfil";
-import { avaliarSenha } from "./passwordStrenght";
-import { periodoDoMes } from "./data";
+import { REGRA_DA_SENHA, avaliarSenha } from "./passwordStrenght";
+import { periodoDoMes } from "./datas";
 
 describe("avaliarSenha", () => {
   it("forte = 12+ caracteres, maiúscula, minúscula, número e símbolo", () => {
@@ -10,6 +10,19 @@ describe("avaliarSenha", () => {
     expect(avaliarSenha("abcdefghijk1!").regras.maiuscula).toBe(false);
     expect(avaliarSenha("Abcdefghijkl!").regras.numero).toBe(false);
     expect(avaliarSenha("Abcdefghijk12").regras.simbolo).toBe(false);
+  });
+
+  // Como o servidor: ç e acento não contam como símbolo e a regra os proíbe;
+  // espaço pode, mas não é símbolo
+  it("sem ç nem acento, e o espaço não conta como símbolo", () => {
+    expect(REGRA_DA_SENHA).toContain("sem ç nem acento");
+    expect(avaliarSenha("Abcdefghijç1").regras.simbolo).toBe(false);
+    expect(avaliarSenha("Abcdefghijç1!").forte).toBe(false);
+    expect(avaliarSenha("Ação-segura-2026").forte).toBe(false);
+    expect(avaliarSenha("Abcdefghij 12").regras.simbolo).toBe(false);
+    expect(avaliarSenha("Abcd efgh 1!").forte).toBe(true);
+    for (const s of "!@#$%&*?-_.,;:/\\|[]{}()<>+=~^`'\"")
+      expect(avaliarSenha(`Abcdefghij1${s}`).forte).toBe(true);
   });
 });
 
@@ -29,7 +42,8 @@ describe("validarTrocaSenha", () => {
 });
 
 describe("mensagemErroPerfil", () => {
-  // A função registra o erro no console; aqui isso só polui a saída
+  // O texto do 2FA (utils/doisFatores.js) registra o erro no console; aqui
+  // isso só polui a saída
   vi.spyOn(console, "error").mockImplementation(() => {});
 
   it("senha atual errada, conferida no navegador ou no servidor", () => {

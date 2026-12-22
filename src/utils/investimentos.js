@@ -1,4 +1,3 @@
-import { mensagemDoErro } from "./erros";
 // ---------------------------------------------------------------------
 // Cálculos da página Economia e Investimentos (sem acesso ao banco)
 //
@@ -10,13 +9,15 @@ import { mensagemDoErro } from "./erros";
 // Datas sempre "AAAA-MM-DD" (comparar texto = comparar datas).
 // criado_em = quando foi registrado no app (desempata o mesmo dia).
 // ---------------------------------------------------------------------
-// Valores em reais (utils/moeda.js). Nas telas, use o hook useMoeda, que
-// respeita o "ocultar valores"
-export { brl, preco } from "./moeda";
+import { mesAno, mesesEntre, somarDias, somarMeses } from "./datas";
+import { arredondarCentavos, valor as num } from "./numero";
 
 // ---------- Classes ----------
 // cor: variável do tema (src/theme/tailwind.css), muda no modo escuro
 // modo "saldo": você aporta e informa quanto vale | "cotas": quantidade × preço
+// No cartão de renda variável (pages/investments.jsx): quantidade é o nome
+// da coluna ("Cotas" se faltar) e semProvento, o texto de quem não tem
+// provento ("—" se faltar)
 export const CLASSES = {
   renda_fixa: {
     rotulo: "Renda fixa",
@@ -37,8 +38,20 @@ export const CLASSES = {
     provento: "Dividendos/JCP",
     cor: "rgb(var(--cor-salvia))",
   },
-  etf: { rotulo: "ETF", modo: "cotas", provento: null, cor: "rgb(var(--cor-classe-etf))" },
-  cripto: { rotulo: "Cripto", modo: "cotas", provento: null, cor: "rgb(var(--cor-secundaria))" },
+  etf: {
+    rotulo: "ETF",
+    modo: "cotas",
+    provento: null,
+    semProvento: "não paga",
+    cor: "rgb(var(--cor-classe-etf))",
+  },
+  cripto: {
+    rotulo: "Cripto",
+    modo: "cotas",
+    provento: null,
+    quantidade: "Quantidade",
+    cor: "rgb(var(--cor-secundaria))",
+  },
 };
 export const ORDEM_CLASSES = Object.keys(CLASSES);
 
@@ -76,7 +89,6 @@ export function abasDaClasse(classe) {
 }
 
 // ---------- Números e datas ----------
-const num = (v) => Number(v) || 0;
 const arred = (v, casas = 8) => Math.round(v * 10 ** casas) / 10 ** casas;
 
 export const pct = (v) =>
@@ -87,57 +99,25 @@ export const pct = (v) =>
 export const qtd = (v) =>
   num(v).toLocaleString("pt-BR", { maximumFractionDigits: 8 });
 
-// "1.234,56" e "12.50" -> número | "" -> null | "abc" -> NaN (ver numero.js)
-export { paraNumero } from "./numero";
-
-const p2 = (n) => String(n).padStart(2, "0");
-const MESES = [
-  "jan",
-  "fev",
-  "mar",
-  "abr",
-  "mai",
-  "jun",
-  "jul",
-  "ago",
-  "set",
-  "out",
-  "nov",
-  "dez",
-];
-
-export const hojeISO = (d = new Date()) =>
-  `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
-
-// "2026-11-05" -> "05/11/2026"
-export const dataBR = (iso) =>
-  iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : "—";
-// "2026-11-05" -> "05/11"
-export const diaMes = (iso) =>
-  iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}` : "—";
-// "2026-11" ou "2026-11-01" -> "nov/2026"
-export const mesAno = (iso) =>
-  iso ? `${MESES[Number(iso.slice(5, 7)) - 1]}/${iso.slice(0, 4)}` : "—";
-// "2026-11" -> "nov"
-export const nomeMes = (iso) => MESES[Number(iso.slice(5, 7)) - 1];
-
-const indiceMes = (iso) =>
-  Number(iso.slice(0, 4)) * 12 + Number(iso.slice(5, 7)) - 1;
-const mesDoIndice = (i) => `${Math.floor(i / 12)}-${p2((i % 12) + 1)}`;
-
-// Dia anterior: "2026-11-01" -> "2026-10-31"
-function diaAntes(iso) {
-  const d = new Date(`${iso}T12:00:00`);
-  d.setDate(d.getDate() - 1);
-  return hojeISO(d);
-}
-
 // Período dos n meses FECHADOS antes do mês de "hoje": { inicio, fim } (fim exclusivo)
 export function janelaMesesFechados(hoje, n) {
-  const atual = indiceMes(hoje);
+  const atual = hoje.slice(0, 7);
   return {
-    inicio: `${mesDoIndice(atual - n)}-01`,
-    fim: `${mesDoIndice(atual)}-01`,
+    inicio: `${somarMeses(atual, -n)}-01`,
+    fim: `${atual}-01`,
+  };
+}
+
+// Prazo da meta ("AAAA-MM-01" ou null) visto de hoje. Quanto guardar por
+// mês para chegar no prazo (o mês atual conta) e se o prazo já passou.
+function contaDoPrazo(prazo, falta, hoje) {
+  if (!prazo) return { sugerido: null, mesesRestantes: null, prazoPassou: false };
+  const meses = mesesEntre(hoje, prazo);
+  const mesesRestantes = falta != null ? Math.max(meses + 1, 1) : null;
+  return {
+    sugerido: falta != null ? falta / mesesRestantes : null,
+    mesesRestantes,
+    prazoPassou: meses < 0,
   };
 }
 
@@ -269,7 +249,7 @@ export function rendimentoNoPeriodo(
   inicio,
   fim,
 ) {
-  const antes = posicao(aplicacao, movimentos, atualizacoes, diaAntes(inicio));
+  const antes = posicao(aplicacao, movimentos, atualizacoes, somarDias(inicio, -1));
   const depois = posicao(aplicacao, movimentos, atualizacoes, fim);
   let fluxo = 0;
   let proventos = 0;
@@ -354,13 +334,18 @@ export function montarCarteiraInvestimentos(
 }
 
 // ---------- Reserva de emergência ----------
+// Meses fechados que entram na média de gastos da reserva. A leitura do
+// banco (services/investimentos.js) busca um mês a mais, para a média
+// anterior; o texto do tutorial (utils/tutoriais.js) cita o mesmo número.
+export const MESES_DA_RESERVA = 6;
+
 // Gasto mensal = média dos últimos "meses" meses FECHADOS (o mês atual fica
 // fora). Conta toda saída (débito, crédito pela data da compra e o que foi
 // pago com VA/VR/VT). Aporte, resgate e pagamento de fatura não são saída.
 // Mês sem nenhum gasto (antes do histórico começar) não puxa a média.
 // gastos: [{ data, valor, categorias: { grupo } }] das últimas meses+1 janelas
-export function gastoMedioMensal(gastos, hoje, meses = 6) {
-  const atual = indiceMes(hoje);
+export function gastoMedioMensal(gastos, hoje, meses = MESES_DA_RESERVA) {
+  const atual = hoje.slice(0, 7);
   const totais = {};
   for (const g of gastos) {
     if (g.categorias?.grupo === "investimento") continue; // lançamento antigo
@@ -369,7 +354,7 @@ export function gastoMedioMensal(gastos, hoje, meses = 6) {
   }
   const janela = (desloc) =>
     Array.from({ length: meses }, (_, i) =>
-      mesDoIndice(atual - meses - desloc + i),
+      somarMeses(atual, i - meses - desloc),
     )
       .map((mes) => ({ mes, total: totais[mes] ?? 0 }))
       .filter((m) => m.total > 0);
@@ -400,7 +385,6 @@ export function montarMetas(metas, investimentos, movimentos, gasto, hoje) {
     if (m.meta_id != null) l[m.meta_id] = (l[m.meta_id] ?? 0) + v;
   }
 
-  const atual = indiceMes(hoje);
   return metas
     .filter((m) => m.ativa)
     .map((meta) => {
@@ -432,14 +416,6 @@ export function montarMetas(metas, investimentos, movimentos, gasto, hoje) {
           : null;
       const falta = alvo != null ? Math.max(alvo - valor, 0) : null;
 
-      // Quanto por mês para chegar no prazo (mês atual conta)
-      let sugerido = null;
-      let mesesRestantes = null;
-      if (meta.prazo && falta != null) {
-        mesesRestantes = Math.max(indiceMes(meta.prazo) - atual + 1, 1);
-        sugerido = falta / mesesRestantes;
-      }
-
       return {
         ...meta,
         valor,
@@ -451,9 +427,7 @@ export function montarMetas(metas, investimentos, movimentos, gasto, hoje) {
         pct: alvo ? valor / alvo : null,
         concluida: alvo != null && valor >= alvo,
         mesesCobertos: reserva && gasto?.media ? valor / gasto.media : null,
-        sugerido,
-        mesesRestantes,
-        prazoPassou: meta.prazo ? indiceMes(meta.prazo) < atual : false,
+        ...contaDoPrazo(meta.prazo, falta, hoje),
         ondeEsta,
       };
     })
@@ -475,8 +449,6 @@ export function montarMetas(metas, investimentos, movimentos, gasto, hoje) {
 // sugerido, mesesRestantes, prazoPassou, porPessoa [{ dono, valor }] e
 // movimentos (os aportes e resgates da meta, do mais novo ao mais antigo).
 export function montarMetasDaCasa(metas, aportes, hoje) {
-  const atual = indiceMes(hoje);
-  const centavos = (v) => Math.round(v * 100) / 100;
   return metas
     .filter((m) => m.ativa)
     .map((meta) => {
@@ -490,15 +462,9 @@ export function montarMetasDaCasa(metas, aportes, hoje) {
         porDono.set(a.dono, (porDono.get(a.dono) ?? 0) + v);
         movimentos.push(a);
       }
-      valor = centavos(valor);
+      valor = arredondarCentavos(valor);
       const alvo = meta.tipo === "reserva" ? null : num(meta.valor_alvo);
       const falta = alvo != null ? Math.max(alvo - valor, 0) : null;
-      let sugerido = null;
-      let mesesRestantes = null;
-      if (meta.prazo && falta != null) {
-        mesesRestantes = Math.max(indiceMes(meta.prazo) - atual + 1, 1);
-        sugerido = falta / mesesRestantes;
-      }
       return {
         ...meta,
         valor,
@@ -507,11 +473,9 @@ export function montarMetasDaCasa(metas, aportes, hoje) {
         falta,
         pct: alvo ? valor / alvo : null,
         concluida: alvo != null && valor >= alvo,
-        sugerido,
-        mesesRestantes,
-        prazoPassou: meta.prazo ? indiceMes(meta.prazo) < atual : false,
+        ...contaDoPrazo(meta.prazo, falta, hoje),
         porPessoa: [...porDono]
-          .map(([dono, v]) => ({ dono, valor: centavos(v) }))
+          .map(([dono, v]) => ({ dono, valor: arredondarCentavos(v) }))
           .sort((a, b) => b.valor - a.valor),
         movimentos: movimentos.sort(
           (a, b) => b.data.localeCompare(a.data) || b.id - a.id,
@@ -521,9 +485,13 @@ export function montarMetasDaCasa(metas, aportes, hoje) {
     .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
 }
 
+// Prefixo da escolha de uma meta da Família no "Novo aporte" e no resgate
+// (components/ModalMovimento.jsx monta "f:12"; a meta pessoal é só "12")
+export const PREFIXO_META_DA_FAMILIA = "f:";
+
 // Quanto de uma meta está numa aplicação: o máximo que um resgate ligado a
 // ela pode tirar dali. escolha: "12" (meta pessoal) ou "f:12" (meta da
-// Família, components/ModalMovimento.jsx).
+// Família, PREFIXO_META_DA_FAMILIA).
 //  * meta pessoal: o valor de hoje da meta nessa aplicação, com o
 //    rendimento (ondeEsta de montarMetas);
 //  * meta da Família: os seus aportes menos os seus resgates para ela nessa
@@ -531,8 +499,8 @@ export function montarMetasDaCasa(metas, aportes, hoje) {
 // apl: aplicação de montarCarteiraInvestimentos (com o histórico)
 export function quantoDaMetaNaAplicacao(apl, escolha, metas = []) {
   if (!apl || !escolha) return 0;
-  if (escolha.startsWith("f:")) {
-    const id = Number(escolha.slice(2));
+  if (escolha.startsWith(PREFIXO_META_DA_FAMILIA)) {
+    const id = Number(escolha.slice(PREFIXO_META_DA_FAMILIA.length));
     const total = (apl.historico ?? [])
       .filter((h) => h.origem === "movimento" && h.meta_familia_id === id)
       .reduce(
@@ -541,11 +509,11 @@ export function quantoDaMetaNaAplicacao(apl, escolha, metas = []) {
           (h.tipo === "aporte" ? num(h.valor) : h.tipo === "resgate" ? -num(h.valor) : 0),
         0,
       );
-    return Math.max(Math.round(total * 100) / 100, 0);
+    return Math.max(arredondarCentavos(total), 0);
   }
   const meta = metas.find((m) => String(m.id) === escolha);
   const v = meta?.ondeEsta?.find((o) => o.id === apl.id)?.valor ?? 0;
-  return Math.max(Math.round(v * 100) / 100, 0);
+  return Math.max(arredondarCentavos(v), 0);
 }
 
 // Tudo o que a página precisa, a partir do que o service trouxe
@@ -598,7 +566,7 @@ export function linhasInvestimentoOrcamento(metas, lancamentosMes) {
       m.sugerido != null
         ? `para chegar em ${mesAno(m.prazo)}`
         : "sem prazo: sem orçado por mês",
-    orcado: m.sugerido != null ? Math.round(m.sugerido * 100) / 100 : null,
+    orcado: m.sugerido != null ? arredondarCentavos(m.sugerido) : null,
     realizado: somaDa(m.id),
   }));
 
@@ -651,11 +619,4 @@ export function fraseDaMeta(m, brl) {
 export const orcadoDasMetas = (metas) =>
   metas.reduce((s, m) => s + (m.sugerido ?? 0), 0);
 
-// Mensagem amigável para erros do Supabase (as regras do banco já vêm em português)
-// padrao: texto quando o erro não é uma regra conhecida (ex.: ao carregar)
-// acao: o que a pessoa tentou ("salvar", "excluir"...). Veja utils/erros.js.
-export function mensagemDeErro(err, acao = "salvar", especificas = {}) {
-  console.error(err);
-  return mensagemDoErro(err, acao, especificas);
-}
 

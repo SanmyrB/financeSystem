@@ -1,14 +1,14 @@
 import { useState } from "react";
-import { useLocation } from "react-router-dom";
 import FormLogin from "../components/FormLogin";
 import FormCadastro from "../components/FormCadastro";
 import TelaDeEntrada from "../components/TelaDeEntrada";
+import { useAvisoDaEntrada } from "../hooks/useEntrada";
 
 // Login e cadastro no mesmo lugar: o link de baixo troca o formulário
-export default function AuthPage({ inicioCadastro = false }) {
-  const [modoCadastro, setModoCadastro] = useState(inicioCadastro);
+export default function AuthPage() {
+  const [modoCadastro, setModoCadastro] = useState(false);
   // Aviso deixado por outra tela (ex.: "Sua conta foi apagada.")
-  const aviso = useLocation().state?.aviso;
+  const aviso = useAvisoDaEntrada();
 
   return (
     <TelaDeEntrada aviso={aviso}>

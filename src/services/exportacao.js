@@ -1,5 +1,6 @@
 import { supabase } from "./connectionLogin";
 import { TABELAS_DA_COPIA } from "../utils/exportacao";
+import { lerEmPaginas } from "../utils/paginacao";
 
 // ---------------------------------------------------------------------
 // Leituras do botão "Exportar" (página Transações). Diferente das outras
@@ -9,23 +10,15 @@ import { TABELAS_DA_COPIA } from "../utils/exportacao";
 // outros). A montagem dos arquivos fica em utils/exportacao.js.
 // ---------------------------------------------------------------------
 
-// Lê a tabela inteira. O Supabase devolve no máximo 1000 linhas por
-// consulta (ou menos, conforme a configuração do projeto), então lê em
-// páginas, a partir de onde parou, até vir uma página vazia.
-async function lerTudo(tabela, campos, ordem) {
-  const linhas = [];
-  for (;;) {
-    let consulta = supabase.from(tabela).select(campos);
-    for (const coluna of ordem) consulta = consulta.order(coluna);
-    const { data, error } = await consulta.range(
-      linhas.length,
-      linhas.length + 999,
-    );
-    if (error) throw error;
-    if (!data?.length) return linhas;
-    linhas.push(...data);
-  }
-}
+// Lê a tabela inteira, em páginas (utils/paginacao.js). ordem: as colunas,
+// terminando numa única (o id)
+const lerTudo = (tabela, campos, ordem) =>
+  lerEmPaginas((opcoes) =>
+    ordem.reduce(
+      (consulta, coluna) => consulta.order(coluna),
+      supabase.from(tabela).select(campos, opcoes),
+    ),
+  );
 
 // Tudo para a cópia completa: { usuario, perfil, tabelas }
 export async function buscarTodosOsDados() {

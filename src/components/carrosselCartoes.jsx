@@ -93,24 +93,20 @@ function CartaoVisual({ cartao, cor, onEditar }) {
         ) : (
           <p className="text-xs opacity-80">Datas da fatura não informadas</p>
         )}
-        {onEditar ? (
-          <button
-            type="button"
-            onClick={() => onEditar(cartao)}
-            aria-label={`Editar ${cartao.nome}`}
-            className="flex size-9 shrink-0 items-center justify-center rounded-full border border-[#FDF2CC]/40 transition hover:bg-[#FDF2CC]/15"
-          >
-            <Pencil size={16} />
-          </button>
-        ) : (
-          <span className="text-xs opacity-80">crédito</span>
-        )}
+        <button
+          type="button"
+          onClick={() => onEditar(cartao)}
+          aria-label={`Editar ${cartao.nome}`}
+          className="flex size-9 shrink-0 items-center justify-center rounded-full border border-[#FDF2CC]/40 transition hover:bg-[#FDF2CC]/15"
+        >
+          <Pencil size={16} />
+        </button>
       </div>
     </div>
   );
 }
 
-// onEditar (opcional): mostra o lápis no cartão e recebe o cartão clicado
+// onEditar: o lápis do cartão; recebe o cartão clicado
 export default function CarrosselCartoes({
   cartoes,
   selecionado,

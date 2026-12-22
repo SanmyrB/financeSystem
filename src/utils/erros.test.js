@@ -60,6 +60,11 @@ describe("mensagemDoErro", () => {
     const estranho = { code: "XX000", message: "algo estranho" };
     mensagemDoErro(estranho, "excluir");
     expect(ouvir).toHaveBeenCalledWith(estranho, "excluir");
+
+    // A tela monta a mensagem a cada desenho: o mesmo erro avisa uma vez só
+    mensagemDoErro(estranho, "excluir");
+    mensagemDoErro({ ...estranho }, "excluir");
+    expect(ouvir).toHaveBeenCalledTimes(2);
   });
 
   it("se o registro falhar, a mensagem sai igual", () => {

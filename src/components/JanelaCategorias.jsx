@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Lock, LockOpen, Pencil, Plus, X } from "lucide-react";
+import { Lock, LockOpen, Pencil, Plus } from "lucide-react";
 import Janela from "./Janela";
+import Aviso from "./Aviso";
 import Esqueleto from "./Esqueleto";
 import Button from "./button";
 import ModalCategoria from "./ModalCategoria";
@@ -8,36 +9,14 @@ import {
   atualizarCategoria,
   buscarCategorias,
 } from "../services/searchCategory";
-import {
-  CLASSIFICACOES,
-  classificacaoDe,
-  mensagemDeErro,
-} from "../utils/orcamento";
-
-// Aviso verde (ok) ou vermelho (erro) com botão de fechar
-function Aviso({ aviso, onFechar }) {
-  if (!aviso) return null;
-  return (
-    <div
-      role={aviso.tipo === "erro" ? "alert" : "status"}
-      className={`flex items-start justify-between gap-3 rounded-xl px-4 py-3 text-sm ${
-        aviso.tipo === "erro"
-          ? "bg-erro-fundo text-erro"
-          : "bg-salvia/60 text-grafite"
-      }`}
-    >
-      <span>{aviso.texto}</span>
-      <button type="button" onClick={onFechar} aria-label="Fechar aviso">
-        <X size={16} />
-      </button>
-    </div>
-  );
-}
+import { CLASSIFICACOES, classificacaoDe } from "../utils/categorias";
+import { mensagemDaCategoria } from "../utils/orcamento";
 
 // Lista de categorias numa janela (aberta pelo botão "Categorias" do
 // Orçamento): criar, editar, desativar/reativar e marcar como privada.
 // onMudou: avisa a página para recarregar o orçamento.
-function Conteudo({ onMudou, onModal }) {
+// A janelinha de editar abre por cima desta; o Esc fecha só ela (Janela.jsx).
+function Conteudo({ onMudou }) {
   const [categorias, setCategorias] = useState(null);
   const [mostrarInativas, setMostrarInativas] = useState(false);
   const [modal, setModal] = useState(null); // { categoria? } aberto
@@ -49,15 +28,13 @@ function Conteudo({ onMudou, onModal }) {
   }, [onMudou]);
   const fecharModal = useCallback(() => setModal(null), []);
 
-  // Enquanto a janelinha de editar está aberta, o Esc fecha só ela
-  useEffect(() => onModal(!!modal), [modal, onModal]);
-
   useEffect(() => {
     buscarCategorias()
       .then(setCategorias)
-      .catch((err) =>
-        setAvisoCat({ tipo: "erro", texto: mensagemDeErro(err) }),
-      );
+      .catch((err) => {
+        console.error(err);
+        setAvisoCat({ tipo: "erro", texto: mensagemDaCategoria(err) });
+      });
   }, [versao]);
 
   // Categorias por classificação, na ordem da página Orçamento
@@ -84,8 +61,9 @@ function Conteudo({ onMudou, onModal }) {
       await atualizarCategoria(id, campos);
       onMudou?.();
     } catch (err) {
+      console.error(err);
       setCategorias(anterior);
-      setAvisoCat({ tipo: "erro", texto: mensagemDeErro(err) });
+      setAvisoCat({ tipo: "erro", texto: mensagemDaCategoria(err) });
     }
   }
 
@@ -139,7 +117,7 @@ function Conteudo({ onMudou, onModal }) {
           {grupos.map((g) => (
             <div key={g.valor}>
               <h3 className="mb-1 text-sm font-semibold text-grafite">
-                {g.rotulo === "Supérfluo" ? "Supérfluos" : g.rotulo}{" "}
+                {g.titulo}{" "}
                 <span className="font-normal">({g.itens.length})</span>
               </h3>
               <ul className="divide-y divide-borda/40">
@@ -227,16 +205,14 @@ function Conteudo({ onMudou, onModal }) {
 }
 
 export default function JanelaCategorias({ aberto, onFechar, onMudou }) {
-  const [editando, setEditando] = useState(false);
-  const nada = useCallback(() => {}, []);
   return (
     <Janela
       aberto={aberto}
       titulo="Categorias"
       largura="max-w-3xl"
-      onFechar={editando ? nada : onFechar}
+      onFechar={onFechar}
     >
-      <Conteudo onMudou={onMudou} onModal={setEditando} />
+      <Conteudo onMudou={onMudou} />
     </Janela>
   );
 }

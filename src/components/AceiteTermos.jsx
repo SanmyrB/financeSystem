@@ -1,6 +1,5 @@
 import { useState } from "react";
-import { supabase } from "../services/connectionLogin";
-import { dadosDoAceite } from "../utils/legal";
+import { aceitarTermos, sair } from "../services/perfil";
 import Button from "./button";
 import CaixaAceite from "./CaixaAceite";
 import { mensagemDoErro } from "../utils/erros";
@@ -17,11 +16,13 @@ export default function AceiteTermos() {
     e.preventDefault();
     setEnviando(true);
     setErro("");
-    const { error } = await supabase.auth.updateUser({ data: dadosDoAceite() });
-    setEnviando(false);
-    if (error) {
+    try {
+      await aceitarTermos();
+    } catch (error) {
       console.error(error);
       setErro(mensagemDoErro(error));
+    } finally {
+      setEnviando(false);
     }
   }
 
@@ -45,7 +46,7 @@ export default function AceiteTermos() {
         </Button>
         <button
           type="button"
-          onClick={() => supabase.auth.signOut()}
+          onClick={() => sair()}
           className="text-sm text-muda hover:text-ardosia"
         >
           Agora não (sair)

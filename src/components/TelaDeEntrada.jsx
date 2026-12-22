@@ -1,5 +1,6 @@
-import { Link } from "react-router-dom";
 import { PranchaDaEntrada } from "./Gravuras";
+import LinksLegais from "./LinksLegais";
+import Marca from "./Marca";
 
 // ---------------------------------------------------------------------
 // Moldura das telas de quem ainda não entrou (login, cadastro, pedir o
@@ -13,14 +14,7 @@ import { PranchaDaEntrada } from "./Gravuras";
 export default function TelaDeEntrada({ aviso, children }) {
   return (
     <div className="flex min-h-screen flex-col px-4 py-6 sm:px-8 lg:px-16">
-      <p className="flex items-center gap-2">
-        <span className="flex size-8 items-center justify-center rounded-full bg-ardosia font-bold text-nevoa">
-          A
-        </span>
-        <span className="font-titulo text-[1.2rem] font-medium text-ardosia">
-          A Par
-        </span>
-      </p>
+      <Marca />
 
       <div className="mx-auto grid w-full max-w-6xl flex-1 items-center gap-10 py-10 lg:grid-cols-[1.15fr_1fr] lg:gap-20">
         <div className="flex flex-col gap-8">
@@ -45,14 +39,10 @@ export default function TelaDeEntrada({ aviso, children }) {
         </div>
       </div>
 
-      <nav className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-muda">
-        <Link to="/termos" className="hover:text-ardosia hover:underline">
-          Termos de Uso
-        </Link>
-        <Link to="/privacidade" className="hover:text-ardosia hover:underline">
-          Política de Privacidade
-        </Link>
-      </nav>
+      <LinksLegais
+        className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-muda"
+        classeDoLink="hover:text-ardosia hover:underline"
+      />
     </div>
   );
 }

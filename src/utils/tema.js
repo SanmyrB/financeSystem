@@ -5,14 +5,16 @@
 // O tema escuro liga a classe "dark" no <html>; as cores mudam pelas
 // variáveis de src/theme/tailwind.css.
 // O public/tema.js (chamado no index.html) aplica o tema antes de a página
-// aparecer (sem piscar branco); a mesma regra está lá, em versão curta.
+// aparecer (sem piscar branco); a mesma regra e a mesma chave estão lá, em
+// versão curta. É uma cópia de propósito: a CSP só roda arquivo do site, e
+// ele roda antes do app, sem os imports. Mudou a regra aqui, mude lá.
 // ---------------------------------------------------------------------
+import { CHAVES, gravarLocal, lerLocal } from "./armazenamento";
 
-const CHAVE = "tema";
 export const TEMAS = [
-  { valor: "sistema", rotulo: "Igual ao navegador" },
-  { valor: "claro", rotulo: "Claro" },
-  { valor: "escuro", rotulo: "Escuro" },
+  { valor: "sistema", rotulo: "Navegador", dica: "Igual ao navegador" },
+  { valor: "claro", rotulo: "Claro", dica: "Claro" },
+  { valor: "escuro", rotulo: "Escuro", dica: "Escuro" },
 ];
 
 const consulta = () =>
@@ -21,12 +23,8 @@ const consulta = () =>
     : null;
 
 export function lerTema() {
-  try {
-    const salvo = localStorage.getItem(CHAVE);
-    return TEMAS.some((t) => t.valor === salvo) ? salvo : "sistema";
-  } catch {
-    return "sistema";
-  }
+  const salvo = lerLocal(CHAVES.tema);
+  return TEMAS.some((t) => t.valor === salvo) ? salvo : "sistema";
 }
 
 // O tema escolhido resulta em escuro agora?
@@ -38,11 +36,7 @@ export function aplicarTema(tema = lerTema()) {
 }
 
 export function salvarTema(tema) {
-  try {
-    localStorage.setItem(CHAVE, tema);
-  } catch {
-    // navegador sem armazenamento: vale só até recarregar
-  }
+  gravarLocal(CHAVES.tema, tema);
   aplicarTema(tema);
 }
 

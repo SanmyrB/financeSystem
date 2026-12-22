@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import {
   ArrowUpRight,
   CalendarCheck,
@@ -6,7 +6,6 @@ import {
   Pencil,
   Settings2,
   Tags,
-  X,
 } from "lucide-react";
 import { Link, useOutletContext } from "react-router-dom";
 import Cabecalho from "../components/Cabecalho";
@@ -16,13 +15,17 @@ import SeletorMes from "../components/selectMonth";
 import ModalCategoria from "../components/ModalCategoria";
 import JanelaCategorias from "../components/JanelaCategorias";
 import Button from "../components/button";
+import Aviso from "../components/Aviso";
+import FaixaDeErro from "../components/FaixaDeErro";
+import { COR_DA_BARRA } from "../components/corDaSituacao";
 import useMoeda from "../hooks/useMoeda";
+import useLeitura from "../hooks/useLeitura";
+import { juntas, leituraFixa } from "../services/cache";
+import { fontesDoEspaco } from "../services/fontesDoMes";
 import {
   atualizarCategoria,
   buscarCategorias,
   criarCategoria,
-  buscarHistorico,
-  buscarRealizado,
   buscarBeneficios,
   buscarLigacoesBeneficios,
   desligarCategoria,
@@ -30,46 +33,46 @@ import {
   salvarCreditoMensal,
   salvarOrcado,
 } from "../services/searchCategory";
-import { periodoDoMes } from "../utils/data";
+import { buscarMetasCalculadas } from "../services/investimentos";
+import {
+  buscarAportesDaFamilia,
+  buscarMetasDaFamilia,
+} from "../services/familia";
 import {
   CLASSIFICACOES,
   camposDaClassificacao,
   classificacaoDe,
-  mensagemDeErro,
-  janelaHistorico,
-  LIMITE_ATENCAO,
+} from "../utils/categorias";
+import { paraNumero, paraTexto } from "../utils/numero";
+import { hojeISO, janelaHistorico, periodoDoMes } from "../utils/datas";
+import { juntarNomes, maiuscula, plural } from "../utils/texto";
+import { mensagemDoErro } from "../utils/erros";
+import { ROTAS } from "../utils/rotas";
+import { situacao } from "../utils/metricas";
+import {
+  mensagemDaCategoria,
   medianaPorCategoria,
   montarBeneficios,
   montarSecoes,
   orcadosComBeneficios,
   podeSerPagoPorBeneficio,
-  paraNumero,
-  paraTexto,
   mensalDoAnual,
   pendentes,
-  realizadoPorCategoria,
+  totalPorCategoria,
   resumoOrcamento,
   incluirMetasNasSecoes,
 } from "../utils/orcamento";
-import { buscarMetasCalculadas } from "../services/investimentos";
 import {
-  buscarAportesDaFamilia,
-  buscarJanelaDoMes,
-  buscarJanelaEntre,
-  buscarMetasDaFamilia,
-} from "../services/familia";
-import {
-  naCategoriaDaCasa,
-  semCategoriaDaCasa,
-} from "../utils/compartilhamentos";
-import {
-  hojeISO,
   linhasInvestimentoOrcamento,
   montarMetasDaCasa,
 } from "../utils/investimentos";
-
-const CAMPO =
-  "h-10 w-full rounded-lg border border-borda bg-superficie px-3 text-sm text-grafite focus:outline-none focus:ring-4 focus:ring-celeste/60 disabled:opacity-50";
+import { MESES_DO_HISTORICO, restaOuPassou } from "../utils/resumoDoMes";
+import {
+  SEM_BENEFICIOS,
+  gruposDaCasa,
+  mesDaCasa,
+  soODivididoComVoce,
+} from "../utils/orcamentoDaCasa";
 
 // Nas linhas das categorias o campo parece texto até receber o clique
 // (gravura, dez/2026: "clique no valor orçado para mudar")
@@ -83,10 +86,14 @@ const GRADE =
 const GRADE_ANDAMENTO =
   "grid grid-cols-[6.5rem_minmax(3rem,1fr)_8.5rem] items-center gap-x-4";
 
-const juntar = (itens) =>
-  new Intl.ListFormat("pt-BR", { style: "long", type: "conjunction" }).format(
-    itens,
-  );
+const VALOR_INVALIDO = "Valor inválido. Use, por exemplo, 1.250,00.";
+
+// O verbo do resumo de cada grupo: "R$ X orçados · R$ Y gastos"
+const VERBO_DO_GRUPO = {
+  entrada: "recebidos",
+  fixo: "pagos",
+  investimento: "aportados",
+};
 
 // "VR", "VA"; com mais de uma palavra, as iniciais ("Vale Cultura" = "VC")
 function siglaDe(nome) {
@@ -95,19 +102,52 @@ function siglaDe(nome) {
   return base.slice(0, 3).toUpperCase();
 }
 
-const MESES_HISTORICO = 6;
-
-const COR_BARRA = {
-  ok: "bg-ardosia",
-  meta_ok: "bg-entrada",
-  atencao: "bg-alerta",
-  estourou: "bg-erro",
-  sem_orcamento: "bg-erro",
+// A cor do "resta/passou" do benefício, a que era da barra: vermelho
+// passou (ou gastou sem crédito), amarelo perto do fim
+const COR_DO_QUE_RESTA = {
+  estourou: "font-semibold not-italic text-erro",
+  sem_orcamento: "font-semibold not-italic text-erro",
+  atencao: "font-semibold not-italic text-alerta",
 };
 
+// Vazios das leituras (constantes, para não mudarem a cada desenho)
+const NENHUM = [];
+const BASE_VAZIA = { categorias: NENHUM, beneficios: NENHUM, ligacoes: NENHUM };
+
+// O que a página não precisa ler agora (as metas antes de saber o espaço,
+// os aportes da casa no espaço pessoal)
+const NADA = leituraFixa(undefined);
+
+// A base da página, que não muda com o mês
+const lerBase = juntas(
+  [buscarCategorias, buscarBeneficios, buscarLigacoesBeneficios],
+  ([categorias, beneficios, ligacoes]) => ({ categorias, beneficios, ligacoes }),
+);
+
+// Cópia dos dados lidos que a página muda na hora, antes de o banco
+// responder (e desfaz, se ele recusar). Recomeça a cada leitura nova.
+function useCopiaNaTela(lidos) {
+  const [copia, setCopia] = useState(lidos);
+  const [lidosAntes, setLidosAntes] = useState(lidos);
+  if (lidos !== lidosAntes) {
+    setLidosAntes(lidos);
+    setCopia(lidos);
+  }
+  return [copia, setCopia];
+}
+
+// onSalvar(valor): o valor novo (null = sem orçado). onInvalido: o que foi
+// digitado não é um valor válido.
 // doAno: enquanto a pessoa digita, aparece "É do ano? Dividir por 12",
 // para gasto que vence uma vez por ano (só nas categorias)
-function ValorOrcado({ valor, disabled, onSalvar, doAno = false, leve = false }) {
+function ValorOrcado({
+  valor,
+  disabled,
+  onSalvar,
+  onInvalido,
+  doAno = false,
+  leve = false,
+}) {
   const [texto, setTexto] = useState(paraTexto(valor));
   const [valorAntes, setValorAntes] = useState(valor);
   const [digitando, setDigitando] = useState(false);
@@ -122,7 +162,7 @@ function ValorOrcado({ valor, disabled, onSalvar, doAno = false, leve = false })
     const n = paraNumero(texto);
     if (Number.isNaN(n) || n < 0) {
       setTexto(paraTexto(valor));
-      return onSalvar(undefined);
+      return onInvalido();
     }
     if (n !== (valor ?? null)) onSalvar(n);
     else setTexto(paraTexto(valor));
@@ -159,7 +199,7 @@ function ValorOrcado({ valor, disabled, onSalvar, doAno = false, leve = false })
         onFocus={() => setDigitando(true)}
         onBlur={(e) => saiuDe(e, botao)}
         onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
-        className={`${leve ? CAMPO_LEVE : CAMPO} pl-9 text-right tabular-nums`}
+        className={`${leve ? CAMPO_LEVE : "campo campo-pequeno"} pl-9 text-right tabular-nums`}
       />
       {doAno && digitando && !disabled && (
         <button
@@ -206,11 +246,7 @@ function Andamento({ item, modo }) {
     direita = restante > 0 ? `Falta ${brl(restante)}` : "Meta batida";
   else
     direita =
-      restante > 0
-        ? `Resta ${brl(restante)}`
-        : restante === 0
-          ? "No limite"
-          : `Passou ${brl(-restante)}`;
+      restante === 0 ? "No limite" : maiuscula(restaOuPassou(restante, brl));
 
   return (
     <div className={GRADE_ANDAMENTO}>
@@ -224,7 +260,7 @@ function Andamento({ item, modo }) {
       </span>
       <div className="relative h-1 rounded-full bg-borda/30">
         <div
-          className={`absolute inset-y-0 left-0 rounded-full transition-all ${COR_BARRA[situacao]}`}
+          className={`absolute inset-y-0 left-0 rounded-full transition-all ${COR_DA_BARRA[situacao]}`}
           style={{ width: largura }}
         />
         {marca && (
@@ -251,16 +287,12 @@ function Andamento({ item, modo }) {
   );
 }
 
-// Um número da faixa do topo: o realizado grande e o orçado embaixo, em
-// itálico (gravura, dez/2026)
-function Indicador({
+// Um número da faixa do topo: o realizado grande e, embaixo, as linhas em
+// itálico (gravura, dez/2026). children: as linhas (<dd>)
+function NumeroDoTopo({
   titulo,
-  orcado,
   realizado,
   corRealizado = "text-grafite",
-  antesDoOrcado = "de",
-  depoisDoOrcado = "orçados",
-  nota,
   esperando = false,
   children,
 }) {
@@ -280,14 +312,6 @@ function Indicador({
           >
             {brl(realizado)}
           </dd>
-          <dd className="mt-0.5 truncate text-sm italic text-muda">
-            {antesDoOrcado}{" "}
-            <span className="font-semibold not-italic tabular-nums text-grafite">
-              {brl(orcado)}
-            </span>
-            {depoisDoOrcado && ` ${depoisDoOrcado}`}
-          </dd>
-          {nota && <dd className="text-sm italic text-muda">{nota}</dd>}
           {children}
         </>
       )}
@@ -295,21 +319,96 @@ function Indicador({
   );
 }
 
-function CardBeneficio({ b, categorias, onCredito, onLigar, onTrocarEntrada }) {
+// A linha do orçado embaixo do número, com o valor em destaque
+function LinhaDoOrcado({ antes, orcado, depois = "" }) {
+  const { brl } = useMoeda();
+  return (
+    <dd className="mt-0.5 truncate text-sm italic text-muda">
+      {antes}{" "}
+      <span className="font-semibold not-italic tabular-nums text-grafite">
+        {brl(orcado)}
+      </span>
+      {depois && ` ${depois}`}
+    </dd>
+  );
+}
+
+// Entradas, Saídas e Investimentos: "de R$ X orçados" e uma nota opcional
+function Indicador({ titulo, orcado, realizado, corRealizado, nota, esperando }) {
+  return (
+    <NumeroDoTopo
+      titulo={titulo}
+      realizado={realizado}
+      corRealizado={corRealizado}
+      esperando={esperando}
+    >
+      <LinhaDoOrcado antes="de" orcado={orcado} depois="orçados" />
+      {nota && <dd className="text-sm italic text-muda">{nota}</dd>}
+    </NumeroDoTopo>
+  );
+}
+
+// Sobra do mês: mesma conta do Início e de Transações (sobraDoMes). O
+// número principal é antes de investir; abaixo, depois dos aportes e, com
+// benefícios, quanto dela está na conta e quanto nos benefícios
+function IndicadorDaSobra({ resumo, esperando }) {
+  const { brl } = useMoeda();
+  const { sobra } = resumo;
+  return (
+    <NumeroDoTopo
+      titulo="Sobra do mês"
+      realizado={sobra.realizado}
+      corRealizado={sobra.realizado < 0 ? "text-erro" : "text-entrada"}
+      esperando={esperando}
+    >
+      <LinhaDoOrcado antes="prevista no orçado:" orcado={sobra.orcado} />
+      <dd className="mt-1.5 border-t border-borda/40 pt-1.5 text-xs text-muda">
+        Depois dos aportes:{" "}
+        <span
+          className={`font-semibold tabular-nums ${
+            sobra.depoisRealizado < 0 ? "text-erro" : "text-grafite"
+          }`}
+        >
+          {brl(sobra.depoisRealizado)}
+        </span>{" "}
+        <span className="whitespace-nowrap">
+          (orçado {brl(sobra.depoisOrcado)})
+        </span>
+      </dd>
+      {resumo.temBeneficios && (
+        <dd
+          className="mt-0.5 text-xs text-muda"
+          title="Na conta dá para usar em qualquer coisa. Nos benefícios só vale nas categorias ligadas a eles."
+        >
+          Na conta{" "}
+          <span className="font-semibold tabular-nums text-grafite">
+            {brl(resumo.sobraLivre.realizado)}
+          </span>{" "}
+          · nos benefícios{" "}
+          <span className="font-semibold tabular-nums text-grafite">
+            {brl(resumo.sobraBeneficios.realizado)}
+          </span>
+        </dd>
+      )}
+    </NumeroDoTopo>
+  );
+}
+
+function CardBeneficio({
+  b,
+  categorias,
+  onCredito,
+  onValorInvalido,
+  onLigar,
+  onTrocarEntrada,
+}) {
   const { brl } = useMoeda();
   const [ajustando, setAjustando] = useState(false);
 
+  // O que conta é o recebido; sem ele, o crédito previsto
   const base = b.recebido > 0 ? b.recebido : b.credito;
-  const pct = base ? b.usado / base : null;
   const resta = base - b.usado;
-  const situacao =
-    !base && b.usado > 0
-      ? "estourou"
-      : pct > 1
-        ? "estourou"
-        : pct >= LIMITE_ATENCAO
-          ? "atencao"
-          : "ok";
+  const situacaoDoUso = situacao(base, b.usado, "limite");
 
   const entradas = categorias.filter((c) => c.tipo === "entrada" && c.ativa);
   const pagaveis = categorias
@@ -362,7 +461,7 @@ function CardBeneficio({ b, categorias, onCredito, onLigar, onTrocarEntrada }) {
             ) : (
               <>
                 O {b.nome} paga{" "}
-                <b className="font-semibold">{juntar(pagas)}</b>: {credito} e{" "}
+                <b className="font-semibold">{juntarNomes(pagas)}</b>: {credito} e{" "}
                 {brl(b.orcadoCategorias)}{" "}
                 {b.compartilhadas.length > 0 ? "da parte orçada" : "orçados"}.
               </>
@@ -372,17 +471,8 @@ function CardBeneficio({ b, categorias, onCredito, onLigar, onTrocarEntrada }) {
             {planoTexto && <span className={planoCor}>{planoTexto} </span>}
             Usado {brl(b.usado)} de {brl(base)}
             {b.recebido > 0 ? "" : " previsto"}:{" "}
-            {/* A cor que era da barra: vermelho passou, amarelo perto do fim */}
-            <span
-              className={
-                situacao === "estourou"
-                  ? "font-semibold not-italic text-erro"
-                  : situacao === "atencao"
-                    ? "font-semibold not-italic text-alerta"
-                    : undefined
-              }
-            >
-              {resta >= 0 ? `resta ${brl(resta)}` : `passou ${brl(-resta)}`}
+            <span className={COR_DO_QUE_RESTA[situacaoDoUso]}>
+              {restaOuPassou(resta, brl)}
             </span>
             .
           </p>
@@ -417,6 +507,7 @@ function CardBeneficio({ b, categorias, onCredito, onLigar, onTrocarEntrada }) {
                   b.credito_mensal == null ? null : Number(b.credito_mensal)
                 }
                 onSalvar={onCredito}
+                onInvalido={onValorInvalido}
               />
             </label>
             <label className="flex flex-col gap-1">
@@ -429,7 +520,7 @@ function CardBeneficio({ b, categorias, onCredito, onLigar, onTrocarEntrada }) {
                     e.target.value ? Number(e.target.value) : null,
                   )
                 }
-                className={CAMPO}
+                className="campo campo-pequeno"
               >
                 <option value="">Nenhuma</option>
                 {entradas.map((c) => (
@@ -465,190 +556,135 @@ function CardBeneficio({ b, categorias, onCredito, onLigar, onTrocarEntrada }) {
   );
 }
 
-// Leituras da página já no cache (services/cache.js), ou null se falta algo.
-// base: categorias, benefícios e ligações; mes: realizado e histórico
-function baseDoCache() {
-  const lidas = [
-    buscarCategorias.agora(),
-    buscarBeneficios.agora(),
-    buscarLigacoesBeneficios.agora(),
-  ];
-  return lidas.every((l) => l !== undefined) ? lidas : null;
-}
-
-// De onde vem o realizado. No espaço pessoal, dos lançamentos; na Família,
-// da janela: os gastos que cada pessoa divide (services/familia.js)
-const PESSOAL = { realizado: buscarRealizado, historico: buscarHistorico };
-const realizadoDaJanela = Object.assign(
-  async (inicio, fim) => (await buscarJanelaDoMes(inicio, fim)).lista,
-  { agora: (inicio, fim) => buscarJanelaDoMes.agora(inicio, fim)?.lista },
-);
-const DA_FAMILIA = {
-  realizado: realizadoDaJanela,
-  historico: buscarJanelaEntre,
-};
-
-function mesDoCache({ ano, mes }, fontes) {
-  const { inicio, fim } = periodoDoMes(ano, mes);
-  const antes = janelaHistorico(ano, mes, MESES_HISTORICO);
-  const lidas = [
-    fontes.realizado.agora(inicio, fim),
-    fontes.historico.agora(antes.inicio, antes.fim),
-  ];
-  return lidas.every((l) => l !== undefined) ? lidas : null;
-}
-
 const Budget = ({ session }) => {
   // A Família cuida só dos gastos da casa: sem as entradas, a sobra e os
   // benefícios; o realizado vem da janela (pages/home.jsx passa os espaços
-  // pelo Outlet)
+  // pelo Outlet; as regras estão em utils/orcamentoDaCasa.js)
   const espacos = useOutletContext();
   const naFamilia = !!espacos?.naFamilia;
-  // Enquanto os espaços carregam, ainda não se sabe de onde ler
+  // Enquanto os espaços carregam, as leituras do espaço esperam
+  // (services/fontesDoMes.js)
   const espacosProntos = !espacos?.carregando;
-  const fontes = naFamilia ? DA_FAMILIA : PESSOAL;
-  // Com 3 pessoas ou mais, cada um só vê os gastos divididos com ele
-  const tresOuMais = (espacos?.familia?.membros?.length ?? 0) >= 3;
+  const fontes = fontesDoEspaco(espacos);
   const familiaId = espacos?.familia?.id ?? null;
   // Valores em reais, ou escondidos pelo olho do cabeçalho
   const { brl } = useMoeda();
   const hoje = new Date();
-  const [periodo, setPeriodo] = useState({
+  const [periodo, setPeriodo] = useState(() => ({
     ano: hoje.getFullYear(),
     mes: hoje.getMonth() + 1,
-  });
-  // Voltando à página, o que já está no cache aparece na hora, sem
-  // esqueleto; as buscas abaixo atualizam se estiver velho (services/cache.js)
-  const [doCache] = useState(() => ({
-    base: baseDoCache(),
-    mes: espacosProntos ? mesDoCache(periodo, fontes) : null,
   }));
-  const [categorias, setCategorias] = useState(doCache.base?.[0] ?? []);
-  const [lancamentos, setLancamentos] = useState(doCache.mes?.[0] ?? []);
-  const [historico, setHistorico] = useState(doCache.mes?.[1] ?? []);
-  const [carteirasBeneficio, setCarteirasBeneficio] = useState(
-    doCache.base?.[1] ?? [],
-  );
-  const [ligacoes, setLigacoes] = useState(doCache.base?.[2] ?? []);
-  const [metas, setMetas] = useState(() =>
-    espacosProntos && !naFamilia ? (buscarMetasCalculadas.agora() ?? []) : [],
-  );
-  // Família: os aportes de cada pessoa para as metas da casa
-  const [aportesDaCasa, setAportesDaCasa] = useState([]);
   const [mostrarInativas, setMostrarInativas] = useState(false);
   const [editando, setEditando] = useState(null);
   const [aviso, setAviso] = useState(null); // { tipo: "ok" | "erro", texto }
 
   // versao muda a cada salvar no modal e força a busca de novo
   const [versao, setVersao] = useState(0);
-  const chave = `${periodo.ano}-${periodo.mes}-${versao}-${naFamilia}`;
-  const [carregado, setCarregado] = useState(doCache.mes ? chave : null);
-  const [categoriasOk, setCategoriasOk] = useState(!!doCache.base);
-  // Sem o mês escolhido (ou sem as categorias) ainda: esqueleto, não R$ 0,00
-  const esperando =
-    !espacosProntos ||
-    !categoriasOk ||
-    !(carregado ?? "").startsWith(`${periodo.ano}-${periodo.mes}-`);
   const recarregar = useCallback(() => setVersao((v) => v + 1), []);
   const fecharEdicao = useCallback(() => setEditando(null), []);
   const [verCategorias, setVerCategorias] = useState(false);
   const fecharCategorias = useCallback(() => setVerCategorias(false), []);
-  const avisarErro = (err) =>
-    setAviso({ tipo: "erro", texto: mensagemDeErro(err) });
+  const avisarErro = (err) => {
+    console.error(err);
+    setAviso({ tipo: "erro", texto: mensagemDaCategoria(err) });
+  };
+  const avisarValorInvalido = () =>
+    setAviso({ tipo: "erro", texto: VALOR_INVALIDO });
 
-  useEffect(() => {
-    Promise.all([
-      buscarCategorias(),
-      buscarBeneficios(),
-      buscarLigacoesBeneficios(),
-    ])
-      .then(([cats, bens, ligs]) => {
-        setCategorias(cats);
-        setCarteirasBeneficio(bens);
-        setLigacoes(ligs);
-        setCategoriasOk(true);
-      })
-      .catch((err) => setAviso({ tipo: "erro", texto: mensagemDeErro(err) }));
-  }, [versao]);
+  // Categorias, benefícios e ligações. Voltando à página, o que já está no
+  // cache aparece na hora, sem esqueleto (hooks/useLeitura.js)
+  const { dados: baseLida, erro: erroDaBase } = useLeitura(lerBase, [], {
+    versao,
+  });
+  const categoriasOk = baseLida !== undefined;
+  const [base, setBase] = useCopiaNaTela(baseLida ?? BASE_VAZIA);
+  const { categorias, beneficios: carteirasBeneficio, ligacoes } = base;
+  // Muda uma das listas da cópia na tela: mudarNaTela("categorias", (cs) => ...)
+  const mudarNaTela = (lista, mudar) =>
+    setBase((b) => ({ ...b, [lista]: mudar(b[lista]) }));
+  // A leitura da base que falha aparece no aviso, como os erros de salvar
+  // (useLeitura já registrou o erro no console)
+  const [erroAvisado, setErroAvisado] = useState(null);
+  if (erroDaBase !== erroAvisado) {
+    setErroAvisado(erroDaBase);
+    if (erroDaBase)
+      setAviso({
+        tipo: "erro",
+        texto: mensagemDaCategoria(erroDaBase, "carregar as categorias"),
+      });
+  }
+
+  // O mês escolhido e os meses antes dele (para a mediana)
+  const { inicio, fim } = periodoDoMes(periodo.ano, periodo.mes);
+  const antes = janelaHistorico(periodo.ano, periodo.mes, MESES_DO_HISTORICO);
+  const doMesLido = useLeitura(fontes.realizado, [inicio, fim], {
+    versao,
+    vazio: NENHUM,
+  });
+  const historicoLido = useLeitura(
+    fontes.historico,
+    [antes.inicio, antes.fim],
+    { versao, vazio: NENHUM },
+  );
+  const lancamentos = doMesLido.dados;
+  const historico = historicoLido.dados;
+  const erroDoMes = doMesLido.erro ?? historicoLido.erro;
+  // Sem o mês escolhido (ou sem as categorias) ainda: esqueleto, não R$ 0,00
+  const esperando =
+    !categoriasOk || doMesLido.esperando || historicoLido.esperando;
 
   // Metas (para o orçado e o realizado de Investimentos). Na Família, as
-  // metas da casa somam só os aportes (utils/investimentos.js). Se falhar,
-  // a página segue só com as categorias.
-  useEffect(() => {
-    if (!espacosProntos) return;
-    let ativo = true;
-    const ler = naFamilia
-      ? Promise.all([
-          buscarMetasDaFamilia(familiaId),
-          buscarAportesDaFamilia(),
-        ]).then(([ms, aps]) => [montarMetasDaCasa(ms, aps, hojeISO()), aps])
-      : buscarMetasCalculadas().then((ms) => [ms, []]);
-    ler
-      .then(([ms, aps]) => {
-        if (!ativo) return;
-        setMetas(ms);
-        setAportesDaCasa(aps);
-      })
-      .catch(console.error);
-    return () => {
-      ativo = false;
-    };
-  }, [versao, espacosProntos, naFamilia, familiaId]);
-
-  useEffect(() => {
-    if (!espacosProntos) return;
-    let ativo = true;
-    const { inicio, fim } = periodoDoMes(periodo.ano, periodo.mes);
-    const antes = janelaHistorico(periodo.ano, periodo.mes, MESES_HISTORICO);
-    Promise.all([
-      fontes.realizado(inicio, fim),
-      fontes.historico(antes.inicio, antes.fim),
-    ])
-      .then(([lanc, hist]) => {
-        if (!ativo) return;
-        setLancamentos(lanc);
-        setHistorico(hist);
-      })
-      .catch(console.error)
-      .finally(() => ativo && setCarregado(chave));
-    return () => {
-      ativo = false;
-    };
-  }, [periodo, chave, espacosProntos, fontes]);
+  // metas da casa somam só os aportes de cada pessoa (utils/investimentos.js).
+  // Se falhar, a página segue só com as categorias.
+  const { dados: metasLidas } = useLeitura(
+    !espacosProntos
+      ? NADA
+      : naFamilia
+        ? buscarMetasDaFamilia
+        : buscarMetasCalculadas,
+    naFamilia ? [familiaId] : [hojeISO(hoje)],
+    { versao },
+  );
+  const { dados: aportesLidos } = useLeitura(
+    espacosProntos && naFamilia ? buscarAportesDaFamilia : NADA,
+    [],
+    { versao },
+  );
+  // Aportes e metas da casa entram juntos: sem as metas, os aportes viravam
+  // "Aportes sem meta"
+  const aportesDaCasa = metasLidas && aportesLidos ? aportesLidos : NENHUM;
+  const metas = useMemo(() => {
+    if (!naFamilia) return metasLidas ?? NENHUM;
+    return metasLidas && aportesLidos
+      ? montarMetasDaCasa(metasLidas, aportesLidos, hojeISO())
+      : NENHUM;
+  }, [naFamilia, metasLidas, aportesLidos]);
 
   // Na Família, cada gasto entra na categoria da casa de mesmo nome; os de
-  // nome que a casa não tem ficam fora dos grupos (foraDaCasa)
-  // e os aportes do mês para as metas da casa entram em Investimentos
-  const doMes = useMemo(() => {
-    if (!naFamilia) return lancamentos;
-    const { inicio, fim } = periodoDoMes(periodo.ano, periodo.mes);
-    const aportes = aportesDaCasa
-      .filter((a) => a.data >= inicio && a.data < fim)
-      .map((a) => ({
-        id: `aporte-${a.id}`,
-        tipo: a.tipo,
-        valor: Number(a.valor),
-        meta_id: a.meta_id,
-        data: a.data,
-      }));
-    return [...naCategoriaDaCasa(lancamentos, categorias), ...aportes];
-  }, [naFamilia, lancamentos, categorias, aportesDaCasa, periodo]);
-  const anteriores = useMemo(
-    () => (naFamilia ? naCategoriaDaCasa(historico, categorias) : historico),
-    [naFamilia, historico, categorias],
-  );
-  const foraDaCasa = useMemo(
-    () => (naFamilia ? semCategoriaDaCasa(doMes) : []),
-    [naFamilia, doMes],
+  // nome que a casa não tem ficam fora dos grupos (foraDaCasa) e os aportes
+  // do mês para as metas da casa entram em Investimentos
+  const { doMes, anteriores, foraDaCasa } = useMemo(
+    () =>
+      naFamilia
+        ? mesDaCasa({
+            gastos: lancamentos,
+            historico,
+            categorias,
+            aportes: aportesDaCasa,
+            inicio,
+            fim,
+          })
+        : { doMes: lancamentos, anteriores: historico, foraDaCasa: NENHUM },
+    [naFamilia, lancamentos, historico, categorias, aportesDaCasa, inicio, fim],
   );
   const [criando, setCriando] = useState(null);
 
-  const realizado = useMemo(() => realizadoPorCategoria(doMes), [doMes]);
+  const realizado = useMemo(() => totalPorCategoria(doMes), [doMes]);
 
   const beneficios = useMemo(
     () =>
       montarBeneficios(
-        naFamilia ? [] : carteirasBeneficio,
+        naFamilia ? SEM_BENEFICIOS : carteirasBeneficio,
         ligacoes,
         categorias,
         doMes,
@@ -704,44 +740,33 @@ const Budget = ({ session }) => {
   async function mudarClassificacao(id, valor) {
     const anterior = categorias;
     const campos = camposDaClassificacao(valor);
-    setCategorias((cs) =>
+    mudarNaTela("categorias", (cs) =>
       cs.map((c) => (c.id === id ? { ...c, ...campos } : c)),
     );
     try {
       await atualizarCategoria(id, campos);
     } catch (err) {
-      setCategorias(anterior);
+      mudarNaTela("categorias", () => anterior);
       avisarErro(err);
     }
   }
 
-  // Valor orçado (undefined = o que foi digitado não é um valor válido)
   async function mudarValor(categoriaId, valor) {
-    if (valor === undefined)
-      return setAviso({
-        tipo: "erro",
-        texto: "Valor inválido. Use, por exemplo, 1.250,00.",
-      });
     const anterior = categorias;
-    setCategorias((cs) =>
+    mudarNaTela("categorias", (cs) =>
       cs.map((c) => (c.id === categoriaId ? { ...c, valor_orcado: valor } : c)),
     );
     try {
       await salvarOrcado(categoriaId, valor);
     } catch (err) {
-      setCategorias(anterior);
+      mudarNaTela("categorias", () => anterior);
       avisarErro(err);
     }
   }
 
   async function mudarCredito(carteiraId, valor) {
-    if (valor === undefined)
-      return setAviso({
-        tipo: "erro",
-        texto: "Valor inválido. Use, por exemplo, 1.250,00.",
-      });
     const anterior = carteirasBeneficio;
-    setCarteirasBeneficio((bs) =>
+    mudarNaTela("beneficios", (bs) =>
       bs.map((b) =>
         b.id === carteiraId ? { ...b, credito_mensal: valor } : b,
       ),
@@ -749,7 +774,7 @@ const Budget = ({ session }) => {
     try {
       await salvarCreditoMensal(carteiraId, valor);
     } catch (err) {
-      setCarteirasBeneficio(anterior);
+      mudarNaTela("beneficios", () => anterior);
       avisarErro(err);
     }
   }
@@ -757,7 +782,7 @@ const Budget = ({ session }) => {
   // Liga (ou desliga) categorias de um benefício: muda na tela na hora
   async function mudarLigacoes(carteiraId, ligar = [], desligar = []) {
     const anterior = ligacoes;
-    setLigacoes((ls) => [
+    mudarNaTela("ligacoes", (ls) => [
       ...ls.filter(
         (l) =>
           !(l.carteira_id === carteiraId && desligar.includes(l.categoria_id)),
@@ -771,7 +796,7 @@ const Budget = ({ session }) => {
       for (const id of desligar) await desligarCategoria(carteiraId, id);
       for (const id of ligar) await ligarCategoria(carteiraId, id);
     } catch (err) {
-      setLigacoes(anterior);
+      mudarNaTela("ligacoes", () => anterior);
       avisarErro(err);
     }
   }
@@ -798,7 +823,7 @@ const Budget = ({ session }) => {
         </div>
         <Andamento item={item} modo={modo} />
         <Link
-          to="/home/investimentos"
+          to={ROTAS.investimentos}
           aria-label={`Abrir ${item.nome} em Metas e investimentos`}
           className="hidden size-9 items-center justify-center rounded-full text-ardosia transition hover:bg-celeste/25 lg:flex"
         >
@@ -824,9 +849,9 @@ const Budget = ({ session }) => {
             {medianas[item.id] && (
               <span
                 className="truncate text-xs text-muda"
-                title={`Mediana do total mensal nos ${medianas[item.id].meses} mês(es) com lançamento, entre os ${MESES_HISTORICO} anteriores`}
+                title={`Mediana do total mensal nos ${medianas[item.id].meses} mês(es) com lançamento, entre os ${MESES_DO_HISTORICO} anteriores`}
               >
-                mediana {MESES_HISTORICO}m: {brl(medianas[item.id].mediana)}
+                mediana {MESES_DO_HISTORICO}m: {brl(medianas[item.id].mediana)}
               </span>
             )}
           </div>
@@ -875,6 +900,7 @@ const Budget = ({ session }) => {
               valor={item.orcado}
               disabled={inativa}
               onSalvar={(v) => mudarValor(item.id, v)}
+              onInvalido={avisarValorInvalido}
               doAno
               leve
             />
@@ -895,16 +921,8 @@ const Budget = ({ session }) => {
     );
   }
 
-  // O verbo do resumo de cada grupo: "R$ X orçados · R$ Y gastos"
-  const VERBO_DO_GRUPO = {
-    entrada: "recebidos",
-    fixo: "pagos",
-    investimento: "aportados",
-  };
-
   function secao(s, i) {
     const aClassificar = s.chave === "a_classificar";
-    const n = s.itens.length;
     return (
       <section
         key={s.chave}
@@ -921,7 +939,7 @@ const Budget = ({ session }) => {
               `${brl(s.orcado)} orçados · ${brl(s.realizado)} ${
                 VERBO_DO_GRUPO[s.chave] ?? "gastos"
               } · `}
-            {n} {n === 1 ? "categoria" : "categorias"}
+            {plural(s.itens.length, "categoria", "categorias")}
           </span>
         </div>
         {aClassificar && (
@@ -964,32 +982,17 @@ const Budget = ({ session }) => {
           Quanto a casa quer gastar em cada categoria. O realizado soma os
           gastos que cada pessoa divide com a casa, juntando pelo nome da
           categoria: "Mercado" no espaço pessoal entra em "Mercado" aqui.
-          {tresOuMais &&
+          {soODivididoComVoce(espacos?.familia) &&
             " Com três pessoas ou mais, entram só os gastos divididos com você."}
         </p>
       )}
 
-      {aviso && (
-        <div
-          className={`flex items-start justify-between gap-3 rounded-xl px-4 py-3 text-sm ${
-            aviso.tipo === "erro"
-              ? "bg-erro-fundo text-erro"
-              : "bg-salvia/60 text-grafite"
-          }`}
-        >
-          <span>{aviso.texto}</span>
-          <button
-            type="button"
-            onClick={() => setAviso(null)}
-            aria-label="Fechar aviso"
-          >
-            <X size={16} />
-          </button>
-        </div>
-      )}
+      <FaixaDeErro>
+        {erroDoMes && mensagemDoErro(erroDoMes, "carregar os dados do mês")}
+      </FaixaDeErro>
 
-      {/* Sobra: mesma conta do Dashboard e de Transações (sobraDoMes).
-          Número principal = antes de investir; abaixo, depois dos aportes. */}
+      <Aviso aviso={aviso} onFechar={() => setAviso(null)} />
+
       <dl
         data-tour="indicadores"
         className={`grid grid-cols-2 gap-x-6 gap-y-6 rounded-xl border border-borda/60 bg-cartao px-6 py-5 md:px-7 lg:gap-x-0 lg:[&>div+div]:border-l lg:[&>div+div]:border-borda/45 lg:[&>div+div]:pl-6 lg:[&>div]:pr-6 ${
@@ -1035,46 +1038,7 @@ const Budget = ({ session }) => {
           nota="não é gasto"
         />
         {!naFamilia && (
-          <Indicador
-            titulo="Sobra do mês"
-            orcado={resumo.sobra.orcado}
-            realizado={resumo.sobra.realizado}
-            antesDoOrcado="prevista no orçado:"
-            depoisDoOrcado=""
-            esperando={esperando}
-            corRealizado={
-              resumo.sobra.realizado < 0 ? "text-erro" : "text-entrada"
-            }
-          >
-            <dd className="mt-1.5 border-t border-borda/40 pt-1.5 text-xs text-muda">
-              Depois dos aportes:{" "}
-              <span
-                className={`font-semibold tabular-nums ${
-                  resumo.sobra.depoisRealizado < 0 ? "text-erro" : "text-grafite"
-                }`}
-              >
-                {brl(resumo.sobra.depoisRealizado)}
-              </span>{" "}
-              <span className="whitespace-nowrap">
-                (orçado {brl(resumo.sobra.depoisOrcado)})
-              </span>
-            </dd>
-            {resumo.temBeneficios && (
-              <dd
-                className="mt-0.5 text-xs text-muda"
-                title="Na conta dá para usar em qualquer coisa. Nos benefícios só vale nas categorias ligadas a eles."
-              >
-                Na conta{" "}
-                <span className="font-semibold tabular-nums text-grafite">
-                  {brl(resumo.sobraLivre.realizado)}
-                </span>{" "}
-                · nos benefícios{" "}
-                <span className="font-semibold tabular-nums text-grafite">
-                  {brl(resumo.sobraBeneficios.realizado)}
-                </span>
-              </dd>
-            )}
-          </Indicador>
+          <IndicadorDaSobra resumo={resumo} esperando={esperando} />
         )}
       </dl>
 
@@ -1130,6 +1094,7 @@ const Budget = ({ session }) => {
                 b={b}
                 categorias={categorias}
                 onCredito={(v) => mudarCredito(b.id, v)}
+                onValorInvalido={avisarValorInvalido}
                 onLigar={(categoriaId, ligar) =>
                   ligar
                     ? mudarLigacoes(b.id, [categoriaId])
@@ -1152,10 +1117,11 @@ const Budget = ({ session }) => {
         <div className="flex flex-wrap items-center gap-4 text-sm">
           {qtdPendentes > 0 && (
             <span className="rounded-full bg-latte px-3 py-1 font-medium text-grafite">
-              {qtdPendentes}{" "}
-              {qtdPendentes === 1
-                ? "categoria a classificar"
-                : "categorias a classificar"}
+              {plural(
+                qtdPendentes,
+                "categoria a classificar",
+                "categorias a classificar",
+              )}
             </span>
           )}
           {temInativas && (
@@ -1207,10 +1173,7 @@ const Budget = ({ session }) => {
             </span>
             <span />
           </div>
-          {(naFamilia
-            ? secoes.filter((s) => s.chave !== "entrada")
-            : secoes
-          ).map(secao)}
+          {(naFamilia ? gruposDaCasa(secoes) : secoes).map(secao)}
         </div>
       )}
 
@@ -1227,6 +1190,7 @@ const Budget = ({ session }) => {
         onSalvo={recarregar}
       />
 
+      {/* condicoes: as chaves "se" dos passos do tutorial (utils/tutoriais.js) */}
       <TutorialDaPagina
         nome="orcamento"
         session={session}

@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { ChevronDown, X } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import Janela from "./Janela";
+import { useIrParaEntrada } from "../hooks/useEntrada";
+import Aviso from "./Aviso";
 import Input from "./input";
 import Button from "./button";
 import Esqueleto from "./Esqueleto";
@@ -22,25 +23,6 @@ import {
 
 const SENHA_VAZIA = { atual: "", nova: "", confirmar: "", codigo: "" };
 
-function Aviso({ aviso, onFechar }) {
-  if (!aviso) return null;
-  return (
-    <div
-      role={aviso.tipo === "erro" ? "alert" : "status"}
-      className={`flex items-start justify-between gap-3 rounded-xl px-4 py-3 text-sm ${
-        aviso.tipo === "erro"
-          ? "bg-erro-fundo text-erro"
-          : "bg-salvia/60 text-grafite"
-      }`}
-    >
-      <span>{aviso.texto}</span>
-      <button type="button" onClick={onFechar} aria-label="Fechar aviso">
-        <X size={16} />
-      </button>
-    </div>
-  );
-}
-
 // Conteúdo da janela: só existe enquanto ela está aberta, então cada
 // abertura começa limpa e busca o perfil de novo
 // secaoInicial: "doisFatores" abre já na verificação em duas etapas
@@ -57,7 +39,7 @@ function Formulario({ secaoInicial }) {
   const [senhaApagar, setSenhaApagar] = useState("");
   const [codigoApagar, setCodigoApagar] = useState("");
   const [confirmarApagar, setConfirmarApagar] = useState(false);
-  const navigate = useNavigate();
+  const irParaEntrada = useIrParaEntrada();
 
   useEffect(() => {
     buscarPerfil()
@@ -66,15 +48,16 @@ function Formulario({ secaoInicial }) {
         setNome(p.nome);
         setEmail(p.email);
       })
-      .catch((err) =>
+      .catch((err) => {
+        console.error(err);
         setAviso({
           tipo: "erro",
           texto: mensagemErroPerfil(
             err,
             "Não foi possível carregar o seu perfil. Feche e abra de novo.",
           ),
-        }),
-      );
+        });
+      });
   }, []);
 
   async function executar(qual, acao, ok) {
@@ -85,6 +68,7 @@ function Formulario({ secaoInicial }) {
       setAviso({ tipo: "ok", texto: ok });
       return true;
     } catch (err) {
+      console.error(err);
       setAviso({ tipo: "erro", texto: mensagemErroPerfil(err) });
       return false;
     } finally {
@@ -141,11 +125,11 @@ function Formulario({ secaoInicial }) {
         senhaApagar,
         perfil.doisFatores ? codigoApagar : undefined,
       );
-      navigate("/", {
+      irParaEntrada("Sua conta e os seus dados foram apagados.", {
         replace: true,
-        state: { aviso: "Sua conta e os seus dados foram apagados." },
       });
     } catch (err) {
+      console.error(err);
       setAviso({ tipo: "erro", texto: mensagemErroPerfil(err) });
       setConfirmarApagar(false);
       setSalvando(null);
@@ -367,7 +351,7 @@ function Formulario({ secaoInicial }) {
                 type="submit"
                 disabled={!senhaApagar || (perfil.doisFatores && !codigoApagar.trim())}
                 carregando={salvando === "apagar"}
-                className="!bg-erro !text-cartao hover:!bg-erro/90"
+                variante="perigoCheio"
               >
                 {confirmarApagar ? "Apagar para sempre" : "Apagar minha conta"}
               </Button>

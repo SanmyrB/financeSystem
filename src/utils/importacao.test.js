@@ -5,9 +5,9 @@ import {
   classificar,
   ehOTitular,
   montarImportacao,
-  normalizar,
   temFatura,
 } from "./importacao";
+import { normalizar } from "./texto";
 
 const TITULAR = "Maria Silva Souza";
 const m = (tipo, contraparte, valor, data = "2026-12-01") => ({ data, tipo, contraparte, valor });

@@ -1,7 +1,10 @@
 import { supabase } from "./connectionLogin";
+import { usuarioAtual } from "./sessao";
+import { CHAVES, gravarLocal, lerLocal } from "../utils/armazenamento";
+import { EVENTOS, avisarEvento } from "../utils/eventos";
 
 // ---------------------------------------------------------------------
-// Espaço em uso: o individual (padrão) ou, no futuro, o da Família.
+// Espaço em uso: o individual ("Eu", o padrão) ou o da Família.
 //
 // A segurança do banco deixa cada pessoa ver TODOS os espaços de que é
 // membro. Por isso toda leitura e toda gravação dos serviços passa por
@@ -10,27 +13,47 @@ import { supabase } from "./connectionLogin";
 //
 // A escolha fica guardada neste navegador, separada por usuário. Se o
 // espaço guardado não existir mais (ou a pessoa saiu dele), volta para o
-// individual.
+// individual: ao abrir (descobrir) e quando a Família muda
+// (conferirEspacoAtivo).
 // ---------------------------------------------------------------------
 
-const PREFIXO = "espaco_ativo:";
-let cache = null; // { usuario, promessa, resolvido? }
-
-async function usuarioAtual() {
-  const { data } = await supabase.auth.getSession();
-  return data.session?.user?.id ?? null;
+// Promessa guardada por usuário. Se der erro (ex.: sem internet) ou não
+// vier nada, tenta de novo na próxima chamada.
+function guardadoPorUsuario(buscar) {
+  let guardado = null; // { usuario, promessa, resolvido? }
+  const obter = (usuario) => {
+    if (guardado?.usuario === usuario) return guardado.promessa;
+    const atual = { usuario, promessa: buscar(usuario) };
+    guardado = atual;
+    atual.promessa.then(
+      (valor) => {
+        if (valor) atual.resolvido = valor;
+        else if (guardado === atual) guardado = null;
+      },
+      () => {
+        if (guardado === atual) guardado = null;
+      },
+    );
+    return atual.promessa;
+  };
+  obter.agora = () => guardado;
+  obter.trocar = (usuario, valor) => {
+    guardado = { usuario, promessa: Promise.resolve(valor), resolvido: valor };
+  };
+  return obter;
 }
 
-function lerGuardado(usuario) {
-  try {
-    return localStorage.getItem(PREFIXO + usuario);
-  } catch {
-    return null;
-  }
-}
+// O espaço individual: a única chamada a meu_espaco_individual do app
+const individualDe = guardadoPorUsuario(async () => {
+  const { data, error } = await supabase.rpc("meu_espaco_individual");
+  if (error) throw error;
+  return data;
+});
 
-async function descobrir(usuario) {
-  const guardado = usuario ? lerGuardado(usuario) : null;
+// O guardado no navegador, se ainda existe e a pessoa é membro (a
+// segurança do banco só mostra esses); senão, o individual
+const ativoDe = guardadoPorUsuario(async (usuario) => {
+  const guardado = usuario ? lerLocal(CHAVES.espacoAtivo(usuario)) : null;
   if (guardado) {
     const { data } = await supabase
       .from("espacos")
@@ -39,76 +62,57 @@ async function descobrir(usuario) {
       .maybeSingle();
     if (data) return data.id;
   }
-  const { data, error } = await supabase.rpc("meu_espaco_individual");
-  if (error) throw error;
-  if (!data)
+  const individual = await individualDe(usuario);
+  if (!individual)
     throw new Error("Não encontramos o seu espaço. Saia e entre de novo.");
-  return data;
-}
-
-function espacoDe(usuario) {
-  if (cache?.usuario === usuario) return cache.promessa;
-  const promessa = descobrir(usuario);
-  const atual = { usuario, promessa };
-  cache = atual;
-  promessa.then(
-    (id) => {
-      atual.resolvido = id;
-    },
-    // Se der erro (ex.: sem internet), tenta de novo na próxima chamada
-    () => {
-      if (cache === atual) cache = null;
-    },
-  );
-  return promessa;
-}
+  return individual;
+});
 
 // id (uuid) do espaço em uso. Pergunta ao banco uma vez por usuário.
 export async function espacoAtivo() {
-  return espacoDe(await usuarioAtual());
+  return ativoDe(await usuarioAtual());
 }
 
 // Usuário e espaço em uso, juntos: são a chave do cache das leituras
 // (services/cache.js), para nada de um aparecer no outro
 export async function escopoAtivo() {
   const usuario = await usuarioAtual();
-  return { usuario, espaco: await espacoDe(usuario) };
+  return { usuario, espaco: await ativoDe(usuario) };
 }
 
 // O mesmo, sem esperar: só se o espaço já é conhecido (senão, null). Serve
 // para a página mostrar na hora o que já está no cache.
 export function escopoAgora() {
-  return cache?.resolvido
-    ? { usuario: cache.usuario, espaco: cache.resolvido }
+  const guardado = ativoDe.agora();
+  return guardado?.resolvido
+    ? { usuario: guardado.usuario, espaco: guardado.resolvido }
     : null;
 }
 
 // id do espaço individual (o "Eu"), guardado por usuário
-let cacheIndividual = null; // { usuario, promessa }
 export async function espacoIndividual() {
-  const usuario = await usuarioAtual();
-  if (cacheIndividual?.usuario === usuario) return cacheIndividual.promessa;
-  const promessa = supabase.rpc("meu_espaco_individual").then(({ data, error }) => {
-    if (error) throw error;
-    return data;
-  });
-  cacheIndividual = { usuario, promessa };
-  promessa.catch(() => {
-    if (cacheIndividual?.promessa === promessa) cacheIndividual = null;
-  });
-  return promessa;
+  return individualDe(await usuarioAtual());
 }
 
-// Troca o espaço em uso (seletor "Eu / Família", que vem na fase 1).
-// Quem mostra dados escuta o evento "espaco-ativo" para recarregar.
+// Troca o espaço em uso (seletor "Eu / Família" do cabeçalho).
+// Quem mostra dados escuta EVENTOS.espacoAtivo para recarregar.
 export async function escolherEspaco(id) {
   const usuario = await usuarioAtual();
   if (!usuario) return;
-  try {
-    localStorage.setItem(PREFIXO + usuario, id);
-  } catch {
-    // navegador sem localStorage: vale só até recarregar
-  }
-  cache = { usuario, promessa: Promise.resolve(id), resolvido: id };
-  window.dispatchEvent(new CustomEvent("espaco-ativo", { detail: id }));
+  gravarLocal(CHAVES.espacoAtivo(usuario), id);
+  ativoDe.trocar(usuario, id);
+  avisarEvento(EVENTOS.espacoAtivo, id);
+}
+
+// O espaço em uso deixou de valer (a pessoa saiu da Família, neste ou em
+// outro aparelho): volta para o individual. validos: os ids que valem
+// agora. Devolve true se trocou.
+export async function conferirEspacoAtivo(validos) {
+  const [ativo, individual] = await Promise.all([
+    espacoAtivo(),
+    espacoIndividual(),
+  ]);
+  if (ativo === individual || validos.includes(ativo)) return false;
+  await escolherEspaco(individual);
+  return true;
 }

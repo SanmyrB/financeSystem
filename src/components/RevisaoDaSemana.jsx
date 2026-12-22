@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import Esqueleto from "./Esqueleto";
 import useMoeda from "../hooks/useMoeda";
-import { buscarLancamentos } from "../services/searchData";
+import useLeitura from "../hooks/useLeitura";
+import { PESSOAL } from "../services/fontesDoMes";
 import {
   revisaoDaSemana,
   rotuloDaSemana,
@@ -10,43 +11,33 @@ import {
 
 // Revisão da semana, no Início: a semana de domingo a sábado que fechou no
 // domingo às 15h (regras em utils/revisao.js). Lê as 5 semanas (a revisada
-// e as 4 da comparação) numa leitura só, pelo cache (services/cache.js).
-// desde: data do primeiro lançamento do espaço; versao: muda quando um
-// lançamento novo é salvo no Início. largo: ocupa a largura toda (ninho
-// desligado); no computador, valores e categoria ficam lado a lado.
-// ler: de onde vêm os lançamentos (na Família, a janela dos gastos
-// divididos, services/familia.js); soGastos: sem "Entrou" (Família).
+// e as 4 da comparação) numa leitura só, pelo cache (hooks/useLeitura.js).
+// fontes: de onde ler (services/fontesDoMes.js); na Família, a janela dos
+// gastos divididos, sem "Entrou". desde: data do primeiro lançamento do
+// espaço; versao: muda quando um lançamento novo é salvo no Início. largo:
+// ocupa a largura toda (ninho desligado); no computador, valores e
+// categoria ficam lado a lado.
 export default function RevisaoDaSemana({
+  fontes = PESSOAL,
   desde,
   versao,
   largo = false,
-  className = "",
-  ler = buscarLancamentos,
-  soGastos = false,
 }) {
   const { brl } = useMoeda();
+  const soGastos = fontes.daCasa;
   // A semana é a da abertura da página (vira no domingo às 15h)
   const [periodo] = useState(() => semanaDaRevisao());
-  const [lancamentos, setLancamentos] = useState(
-    () => ler.agora(periodo.antes, periodo.fim) ?? null,
+  const { dados: lancamentos, esperando } = useLeitura(
+    fontes.daSemana,
+    [periodo.antes, periodo.fim],
+    { versao },
   );
 
-  useEffect(() => {
-    let ativo = true;
-    ler(periodo.antes, periodo.fim)
-      .then((lista) => ativo && setLancamentos(lista ?? []))
-      .catch((err) => {
-        console.error(err);
-        if (ativo) setLancamentos((atual) => atual ?? []);
-      });
-    return () => {
-      ativo = false;
-    };
-  }, [periodo, versao, ler]);
-
+  // Sem a leitura (erro), a semana aparece vazia
   const r = useMemo(
-    () => lancamentos && revisaoDaSemana(lancamentos, periodo, desde),
-    [lancamentos, periodo, desde],
+    () =>
+      esperando ? null : revisaoDaSemana(lancamentos ?? [], periodo, desde),
+    [esperando, lancamentos, periodo, desde],
   );
   const semanas =
     r?.semanas === 1
@@ -66,9 +57,8 @@ export default function RevisaoDaSemana({
 
   return (
     <section
-      data-tour="revisao"
       aria-labelledby="titulo-revisao"
-      className={`flex min-w-0 flex-col ${className}`}
+      className={`flex min-w-0 flex-col ${largo ? "lg:col-span-2" : ""}`}
     >
       <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
         <h2 id="titulo-revisao" className="text-xl font-medium">

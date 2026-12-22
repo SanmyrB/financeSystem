@@ -1,5 +1,6 @@
 import DocumentoLegal, { Lista, Secao } from "../components/DocumentoLegal";
 import { CONTROLADOR } from "../utils/legal";
+import { DIAS_NA_LIXEIRA } from "../utils/lixeira";
 
 // Política de Privacidade (LGPD, Lei 13.709/2018). Ao mudar algo importante,
 // troque VERSAO_TERMOS em utils/legal.js para pedir um novo aceite.
@@ -159,7 +160,7 @@ export default function Privacidade() {
           quando você sai da Família.
         </p>
         <p>
-          Um lançamento que você exclui fica 30 dias na Lixeira, onde pode ser
+          Um lançamento que você exclui fica {DIAS_NA_LIXEIRA} dias na Lixeira, onde pode ser
           restaurado, e depois é apagado de vez. Só você vê a sua Lixeira.
           Apagar a conta não passa pela Lixeira. Os avisos do sino ficam 30 dias e
           depois são apagados.
@@ -218,7 +219,8 @@ export default function Privacidade() {
       <Secao titulo="9. O que fica no seu navegador">
         <p>
           O A Par guarda no armazenamento local do navegador: a sessão de
-          login, o tema, o espaço aberto, os tutoriais já vistos, um convite
+          login, o tema, o espaço aberto, a aba aberta em Metas e
+          investimentos, os tutoriais já vistos, um convite
           pendente e, até você concluir, as respostas do primeiro acesso. Nada
           disso é usado para rastrear você. Ao sair da conta, a sessão e as
           respostas do primeiro acesso são apagadas.

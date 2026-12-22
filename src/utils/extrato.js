@@ -13,6 +13,7 @@
 // bater com o resumo, e o saldo de cada linha tem de ser o saldo da linha
 // anterior mais o valor dela. Se algo não bater, nada é importado.
 // ---------------------------------------------------------------------
+import { brl } from "./moeda";
 
 // Itens de uma página do pdf.js -> [{ texto, x, y }], com y crescendo
 // para baixo (o PDF mede de baixo para cima) e no meio da altura do texto
@@ -143,11 +144,8 @@ function movimentosDaPagina(itens) {
     });
 }
 
-const reais = (centavos) =>
-  (centavos / 100).toLocaleString("pt-BR", {
-    style: "currency",
-    currency: "BRL",
-  });
+// O valor de verdade (a configuração inicial não tem o olho)
+const reais = (centavos) => brl(centavos / 100);
 
 // paginas: [[{ texto, x, y }], ...] (uma lista de itens por página)
 // Devolve { modelo, titular, periodo, resumo, movimentos } com os valores

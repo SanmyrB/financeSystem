@@ -6,7 +6,6 @@ import { lerPeloMesQueConta } from "./mesQueConta";
 // Toda categoria e orçamento é de um espaço: o que está em uso.
 // Leituras: comCache(nome, tabelas de que dependem, consulta). Gravações:
 // gravacao(tabelas em que mexem, função). Veja services/cache.js.
-const meuEspaco = espacoAtivo;
 
 // ---------- Categorias ----------
 export const buscarCategorias = comCache(
@@ -27,7 +26,7 @@ export const buscarCategorias = comCache(
 export const criarCategoria = gravacao(["categorias"], async (campos) => {
   const { data, error } = await supabase
     .from("categorias")
-    .insert({ ...campos, espaco_id: await meuEspaco() })
+    .insert({ ...campos, espaco_id: await espacoAtivo() })
     .select("id, nome, tipo, grupo, ativa, privada, valor_orcado")
     .single();
   if (error) throw error;
@@ -106,37 +105,6 @@ export const buscarHistorico = comCache(
           .order("id"),
       )
     ).lista,
-);
-
-// ---------- Regra 50/30/20 ----------
-// Percentuais do espaço: { necessidades, superfluos, investimentos }
-export async function buscarMetasRegra() {
-  const { data, error } = await supabase
-    .from("espacos")
-    .select("meta_necessidades, meta_superfluos, meta_investimentos")
-    .eq("id", await meuEspaco())
-    .single();
-  if (error) throw error;
-  return {
-    necessidades: data.meta_necessidades,
-    superfluos: data.meta_superfluos,
-    investimentos: data.meta_investimentos,
-  };
-}
-
-export const salvarMetasRegra = gravacao(
-  ["espacos"],
-  async ({ necessidades, superfluos, investimentos }) => {
-    const { error } = await supabase
-      .from("espacos")
-      .update({
-        meta_necessidades: necessidades,
-        meta_superfluos: superfluos,
-        meta_investimentos: investimentos,
-      })
-      .eq("id", await meuEspaco());
-    if (error) throw error;
-  },
 );
 
 // ---------- Benefícios (VA, VR, VT) ----------

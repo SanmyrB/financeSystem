@@ -1,11 +1,14 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { LogOut, Megaphone, User, Users } from "lucide-react";
 import EscolhaTema from "./EscolhaTema";
 import ModalPerfil from "./ModalPerfil";
 import JanelaMensagens from "./JanelaMensagens";
+import usePopover from "../hooks/usePopover";
 import { souAdministrador } from "../services/avisos";
-import { supabase } from "../services/connectionLogin";
+import { sair } from "../services/perfil";
+import { ROTAS } from "../utils/rotas";
+import { nomeDaSessao } from "../utils/texto";
 
 function Item({ icone: Icone, children, ...props }) {
   return (
@@ -27,50 +30,36 @@ const Divisor = () => <div className="my-1 border-t border-borda/50" />;
 // menu: perfil, Família, tema e Sair (desde a gravura, dez/2026, o Sair
 // saiu da barra lateral). Para o administrador, também "Mensagens do A Par".
 export default function MenuUsuario({ session }) {
-  const [aberto, setAberto] = useState(false);
+  const { aberto, setAberto, caixa } = usePopover();
   const [perfil, setPerfil] = useState(false);
   const [mensagens, setMensagens] = useState(false);
   const [admin, setAdmin] = useState(() => souAdministrador.agora() === true);
-  const caixa = useRef(null);
   const navigate = useNavigate();
-  const nome = session?.user?.user_metadata?.Complete_Name || "Usuário";
+  const nome = nomeDaSessao(session) || "Usuário";
   const email = session?.user?.email ?? "";
 
   // A permissão de verdade fica no banco; aqui só decide se mostra o item
   useEffect(() => {
     let ativo = true;
+    // Sem resposta, o item só não aparece
     souAdministrador().then(
       (sim) => ativo && setAdmin(sim),
-      () => {},
+      (err) => console.error(err),
     );
     return () => {
       ativo = false;
     };
   }, []);
 
-  // Fecha ao clicar fora ou apertar Esc
-  useEffect(() => {
-    if (!aberto) return;
-    const fora = (e) =>
-      caixa.current && !caixa.current.contains(e.target) && setAberto(false);
-    const esc = (e) => e.key === "Escape" && setAberto(false);
-    document.addEventListener("mousedown", fora);
-    window.addEventListener("keydown", esc);
-    return () => {
-      document.removeEventListener("mousedown", fora);
-      window.removeEventListener("keydown", esc);
-    };
-  }, [aberto]);
-
   const irPara = (rota) => {
     setAberto(false);
     navigate(rota);
   };
 
-  async function sair() {
+  // A guarda das rotas (App.jsx) leva para a entrada quando a sessão acaba
+  function sairDaConta() {
     setAberto(false);
-    await supabase.auth.signOut();
-    navigate("/");
+    sair();
   }
 
   return (
@@ -81,7 +70,6 @@ export default function MenuUsuario({ session }) {
         aria-haspopup="menu"
         aria-expanded={aberto}
         aria-label="Menu da sua conta"
-        data-tour="conta"
         className="flex size-10 shrink-0 items-center justify-center rounded-full bg-ardosia font-semibold uppercase text-cartao transition hover:bg-ardosia-forte focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-celeste"
       >
         {nome[0]}
@@ -103,7 +91,7 @@ export default function MenuUsuario({ session }) {
           }}>
             Meu perfil
           </Item>
-          <Item icone={Users} onClick={() => irPara("/home/configuracoes")}>
+          <Item icone={Users} onClick={() => irPara(ROTAS.configuracoes)}>
             Família
           </Item>
           {admin && (
@@ -117,10 +105,10 @@ export default function MenuUsuario({ session }) {
           <Divisor />
           <div className="px-3 py-2">
             <p className="mb-2 text-xs text-muda">Tema</p>
-            <EscolhaTema compacto />
+            <EscolhaTema />
           </div>
           <Divisor />
-          <Item icone={LogOut} onClick={sair}>
+          <Item icone={LogOut} onClick={sairDaConta}>
             Sair
           </Item>
         </div>

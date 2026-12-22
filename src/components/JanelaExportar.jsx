@@ -1,17 +1,20 @@
-import { useState } from "react";
 import { FileBraces, FileSpreadsheet, Table } from "lucide-react";
+import FaixaDeErro from "./FaixaDeErro";
 import Janela from "./Janela";
+import useAcao from "../hooks/useAcao";
 import {
   buscarTodosOsDados,
   buscarTodosOsLancamentos,
 } from "../services/exportacao";
-import { baixarArquivo } from "../utils/transacoes";
 import {
+  baixarArquivo,
+  gerarCSV,
   gerarJSON,
   montarCopia,
   nomeDoArquivo,
   planilhaDeTodosOsLancamentos,
 } from "../utils/exportacao";
+import { plural } from "../utils/texto";
 
 // Uma opção da janela: ícone, título e explicação, tudo clicável
 function Opcao({ Icone, titulo, texto, preparando, ...props }) {
@@ -32,59 +35,54 @@ function Opcao({ Icone, titulo, texto, preparando, ...props }) {
   );
 }
 
+function semArquivo() {
+  return "Não foi possível preparar o arquivo. Confira a internet e tente de novo.";
+}
+
+// Os arquivos que leem o banco de novo: todos os lançamentos (CSV) ou a
+// cópia da conta inteira (JSON)
+async function baixarDoBanco(qual) {
+  if (qual === "lancamentos") {
+    const dados = await buscarTodosOsLancamentos();
+    baixarArquivo(
+      planilhaDeTodosOsLancamentos(dados),
+      nomeDoArquivo("lancamentos", "csv"),
+    );
+  } else {
+    const copia = montarCopia(await buscarTodosOsDados());
+    baixarArquivo(
+      gerarJSON(copia),
+      nomeDoArquivo("meus-dados", "json"),
+      "application/json;charset=utf-8",
+    );
+  }
+}
+
 // Conteúdo da janela: só existe enquanto ela está aberta, então cada
 // abertura começa sem erro e sem nada em andamento
-function Opcoes({ onFechar, onTabela, linhasNaTabela }) {
-  const [baixando, setBaixando] = useState(null); // "lancamentos" | "dados"
-  const [erro, setErro] = useState("");
+function Opcoes({ onFechar, linhas, contas, mes }) {
+  // ocupado: "lancamentos" | "dados" enquanto prepara o arquivo
+  const { ocupado, erro, executar } = useAcao(semArquivo);
 
   async function baixar(qual) {
-    setBaixando(qual);
-    setErro("");
-    try {
-      if (qual === "lancamentos") {
-        const dados = await buscarTodosOsLancamentos();
-        baixarArquivo(
-          planilhaDeTodosOsLancamentos(dados),
-          nomeDoArquivo("lancamentos", "csv"),
-        );
-      } else {
-        const copia = montarCopia(await buscarTodosOsDados());
-        baixarArquivo(
-          gerarJSON(copia),
-          nomeDoArquivo("meus-dados", "json"),
-          "application/json;charset=utf-8",
-        );
-      }
-      onFechar();
-    } catch (err) {
-      console.error(err);
-      setErro("Não foi possível preparar o arquivo. Confira a internet e tente de novo.");
-      setBaixando(null);
-    }
+    if (await executar(qual, () => baixarDoBanco(qual))) onFechar();
   }
-
-  const ocupado = baixando !== null;
 
   return (
     <div className="flex flex-col gap-3">
-      {erro && (
-        <p role="alert" className="rounded-xl bg-erro-fundo px-4 py-3 text-sm text-erro">
-          {erro}
-        </p>
-      )}
+      <FaixaDeErro>{erro}</FaixaDeErro>
 
       <Opcao
         Icone={Table}
         titulo="Esta tabela (CSV)"
         texto={
-          linhasNaTabela
-            ? `O mês e os filtros de agora: ${linhasNaTabela} ${linhasNaTabela === 1 ? "lançamento" : "lançamentos"}.`
+          linhas.length
+            ? `O mês e os filtros de agora: ${plural(linhas.length, "lançamento", "lançamentos")}.`
             : "Não há lançamentos na tabela com o mês e os filtros de agora."
         }
-        disabled={ocupado || !linhasNaTabela}
+        disabled={!!ocupado || !linhas.length}
         onClick={() => {
-          onTabela();
+          baixarArquivo(gerarCSV(linhas, contas), `transacoes-${mes}.csv`);
           onFechar();
         }}
       />
@@ -92,16 +90,16 @@ function Opcoes({ onFechar, onTabela, linhasNaTabela }) {
         Icone={FileSpreadsheet}
         titulo="Todos os lançamentos (CSV)"
         texto="Todos os meses, do seu espaço e da Família, numa planilha que abre no Excel."
-        preparando={baixando === "lancamentos"}
-        disabled={ocupado}
+        preparando={ocupado === "lancamentos"}
+        disabled={!!ocupado}
         onClick={() => baixar("lancamentos")}
       />
       <Opcao
         Icone={FileBraces}
         titulo="Todos os meus dados (JSON)"
         texto="Uma cópia completa da sua conta: lançamentos, categorias, carteiras, cartões, orçamentos, metas e investimentos. É o formato para levar os dados a outro sistema."
-        preparando={baixando === "dados"}
-        disabled={ocupado}
+        preparando={ocupado === "dados"}
+        disabled={!!ocupado}
         onClick={() => baixar("dados")}
       />
 
@@ -113,14 +111,12 @@ function Opcoes({ onFechar, onTabela, linhasNaTabela }) {
   );
 }
 
-export default function JanelaExportar({ aberto, onFechar, onTabela, linhasNaTabela }) {
+// Exportar, aberto em Transações. linhas e contas: a tabela como está na
+// tela (o mês "AAAA-MM" e os filtros de agora), para o CSV "Esta tabela".
+export default function JanelaExportar({ aberto, onFechar, linhas, contas, mes }) {
   return (
     <Janela aberto={aberto} titulo="Exportar" onFechar={onFechar}>
-      <Opcoes
-        onFechar={onFechar}
-        onTabela={onTabela}
-        linhasNaTabela={linhasNaTabela}
-      />
+      <Opcoes onFechar={onFechar} linhas={linhas} contas={contas} mes={mes} />
     </Janela>
   );
 }

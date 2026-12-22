@@ -1,13 +1,14 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { supabase } from "../services/connectionLogin";
+import { pedirLinkDeSenha } from "../services/perfil";
 import Input from "../components/input";
 import Button from "../components/button";
 import TelaDeEntrada from "../components/TelaDeEntrada";
+import { useIrParaEntrada } from "../hooks/useEntrada";
 import { mensagemErroPerfil } from "../utils/perfil";
+import { ROTAS } from "../utils/rotas";
 
 const ResetPassword = () => {
-  let navigate = useNavigate();
+  const irParaEntrada = useIrParaEntrada();
 
   const [formData, setFormData] = useState({
     email: "",
@@ -23,14 +24,11 @@ const ResetPassword = () => {
     e.preventDefault();
     setEnviando(true);
     setErro("");
-    const { error } = await supabase.auth.resetPasswordForEmail(
-      formData.email,
-      {
-        redirectTo: window.location.origin + "/new-password",
-      },
-    );
-    setEnviando(false);
-    if (error) {
+    try {
+      await pedirLinkDeSenha(formData.email);
+    } catch (error) {
+      console.error(error);
+      setEnviando(false);
       setErro(
         mensagemErroPerfil(
           error,
@@ -39,13 +37,10 @@ const ResetPassword = () => {
       );
       return;
     }
-    // A tela de login mostra o aviso (authPage.jsx)
-    navigate("/", {
-      state: {
-        aviso:
-          "Se esse e-mail tiver conta no A Par, enviamos um link para criar uma senha nova. Confira também a caixa de spam.",
-      },
-    });
+    setEnviando(false);
+    irParaEntrada(
+      "Se esse e-mail tiver conta no A Par, enviamos um link para criar uma senha nova. Confira também a caixa de spam.",
+    );
   }
 
   return (
@@ -69,7 +64,7 @@ const ResetPassword = () => {
           Enviar link
         </Button>
         <a
-          href="/"
+          href={ROTAS.entrada}
           className="mt-2 w-fit rounded text-sm font-semibold text-ardosia underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-celeste"
         >
           Voltar para o login

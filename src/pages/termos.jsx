@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import DocumentoLegal, { Lista, Secao } from "../components/DocumentoLegal";
 import { CONTROLADOR } from "../utils/legal";
+import { ROTAS } from "../utils/rotas";
 
 // Termos de Uso. Ao mudar algo importante, troque VERSAO_TERMOS em
 // utils/legal.js para pedir um novo aceite.
@@ -21,7 +22,7 @@ export default function Termos() {
         <p>
           Ao criar uma conta ou usar o A Par, você concorda com estes Termos e
           com a{" "}
-          <Link to="/privacidade" className="text-ardosia hover:underline">
+          <Link to={ROTAS.privacidade} className="text-ardosia hover:underline">
             Política de Privacidade
           </Link>
           . O A Par é para maiores de 18 anos.

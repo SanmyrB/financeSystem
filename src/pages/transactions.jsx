@@ -1,5 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
-import { useOutletContext } from "react-router-dom";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Search,
   ChevronDown,
@@ -16,6 +15,7 @@ import {
 import Cabecalho from "../components/Cabecalho";
 import TutorialDaPagina from "../components/TutorialDaPagina";
 import Esqueleto from "../components/Esqueleto";
+import FaixaDeErro from "../components/FaixaDeErro";
 import SeletorMes from "../components/selectMonth";
 import ModalTransacao from "../components/ModalTransacao";
 import JanelaExportar from "../components/JanelaExportar";
@@ -23,9 +23,11 @@ import JanelaLixeira from "../components/JanelaLixeira";
 import { Capim } from "../components/Gravuras";
 import Button from "../components/button";
 import TransacoesDaFamilia from "../components/TransacoesDaFamilia";
-import { buscarCompartilhamentos } from "../services/familia";
-import { divididoNaFamilia, juntarNomes } from "../utils/compartilhamentos";
+import { porEspaco } from "../components/porEspaco";
+import useLeitura from "../hooks/useLeitura";
 import useMoeda from "../hooks/useMoeda";
+import { leituraFixa } from "../services/cache";
+import { buscarCompartilhamentos } from "../services/categoriasDivididas";
 import {
   buscarTransacoes,
   buscarContas,
@@ -39,21 +41,24 @@ import {
   restaurarDaLixeira,
   restaurarCompra,
 } from "../services/searchData";
-import { periodoDoMes } from "../utils/data";
-import { nomeDoMes, paraFaturasSeguintes } from "../utils/competencia";
+import { divididoNaFamilia } from "../utils/compartilhamentos";
+import { dataBR, diaMes, nomeDoMes, periodoDoMes } from "../utils/datas";
+import { sobraDoMes } from "../utils/metricas";
+import { paraFaturasSeguintes } from "../utils/competencia";
 import {
   FORMAS,
-  diaMes,
-  ehEditavel,
-  motivoBloqueio,
-  textoParcela,
+  TIPOS,
   nomeDaConta,
   sinal,
+  textoParcela,
+} from "../utils/lancamentos";
+import {
+  ehEditavel,
+  motivoBloqueio,
   rotuloDoDia,
   totaisPorDia,
   categoriasDoMes,
   filtrar,
-  totais,
   formasDoTipo,
   paraRascunho,
   ajustarRascunho,
@@ -65,19 +70,24 @@ import {
   proximaOrdem,
   selecionaveis,
   tipoDaSelecao,
-  gerarCSV,
-  baixarArquivo,
-  nomesDosMembros,
 } from "../utils/transacoes";
+import {
+  SEM_DADOS,
+  deOutroMes,
+  porQueContaNesteMes,
+} from "../utils/transacoesDoMes";
+import { DIAS_NA_LIXEIRA } from "../utils/lixeira";
+import { nomesDosMembros } from "../utils/membros";
+import { juntarNomes, plural } from "../utils/texto";
 import { mensagemDoErro } from "../utils/erros";
 import { avisar } from "../utils/avisos";
+import { avisarComDesfazer } from "../utils/desfazer";
 
-const CAMPO =
-  "h-11 rounded-lg border border-borda bg-superficie px-3.5 text-sm text-grafite focus:outline-none focus:ring-4 focus:ring-celeste/60";
+// Filtros: o campo padrão, em texto menor e sem largura fixa
+const CAMPO = "campo w-auto text-sm";
 
 // Campos do lançamento aberto
-const CAMPO_EDICAO =
-  "h-10 w-full rounded-lg border border-borda bg-cartao px-3 text-sm text-grafite focus:outline-none focus:ring-4 focus:ring-celeste/60 disabled:cursor-not-allowed disabled:bg-superficie disabled:text-muda";
+const CAMPO_EDICAO = "campo campo-pequeno bg-cartao";
 
 // Colunas: seleção | data | descrição | categoria (xl) | conta (lg) | valor | seta
 const GRADE =
@@ -107,20 +117,18 @@ const corDoValor = (l) =>
 const valorComSinal = (l, brl) =>
   `${sinal(l) > 0 ? "+ " : sinal(l) < 0 ? "− " : ""}${brl(l.valor)}`;
 
-// Nome da categoria, ou o que o lançamento é quando não tem categoria
+// Lançamentos que não têm categoria: no lugar dela, o que eles são
+const TIPOS_SEM_CATEGORIA = ["pagamento_fatura", "transferencia"];
+
 const nomeCategoria = (l) =>
   l.categorias?.nome ??
-  (l.tipo === "pagamento_fatura"
-    ? "Pagamento de fatura"
-    : l.tipo === "transferencia"
-      ? "Transferência"
-      : "—");
+  (TIPOS_SEM_CATEGORIA.includes(l.tipo) ? TIPOS[l.tipo] : "—");
 
-// Compra no crédito de um mês anterior que conta neste, porque a fatura
-// vence neste mês (utils/competencia.js)
-const deOutroMes = (l) => l.mes && l.mes !== l.data.slice(0, 7);
-
-const SEM_DADOS = { lista: [], porData: [] };
+const SEM_LIMITES = {};
+const SEM_CONTAS = { carteiras: [], cartoes: [] };
+const NENHUMA = [];
+// Sem Família, no lugar da leitura das categorias divididas
+const SEM_LEITURA = leituraFixa(null);
 
 // Subtítulo de cada dia na lista: "Quinta, 3 de dezembro · saiu R$ 182,40"
 function SubtituloDoDia({ dia, totais, brl }) {
@@ -138,7 +146,9 @@ function SubtituloDoDia({ dia, totais, brl }) {
   );
 }
 
-function Campo({ label, children, className = "" }) {
+// Rótulo e valor no lançamento aberto: menor que o Campo dos formulários
+// (components/Campo.jsx), para caber na linha da tabela
+function CampoDaLinha({ label, children, className = "" }) {
   return (
     <div className={`flex min-w-0 flex-col gap-1 ${className}`}>
       <span className="text-xs font-medium text-muda">{label}</span>
@@ -147,17 +157,18 @@ function Campo({ label, children, className = "" }) {
   );
 }
 
-const Transactions = ({ session }) => {
+const Transactions = ({ session, familia }) => {
   // Valores em reais, ou escondidos pelo olho do cabeçalho
   const { brl } = useMoeda();
-  // Os espaços vêm de pages/home.jsx. Esta é a página do espaço pessoal (a
-  // da Família é components/TransacoesDaFamilia.jsx). Com Família: o que
-  // você divide com ela; os lançamentos dessas categorias ganham a marca
-  // "dividido".
-  const espacos = useOutletContext();
-  const familiaId = espacos?.familia?.id ?? null;
-  const [compartilhamentos, setCompartilhamentos] = useState(
-    () => (familiaId && buscarCompartilhamentos.agora(familiaId)) || null,
+  const [versao, setVersao] = useState(0);
+  // Esta é a página do espaço pessoal (a da Família é
+  // components/TransacoesDaFamilia.jsx). Com Família: o que você divide com
+  // ela; os lançamentos dessas categorias ganham a marca "dividido".
+  const familiaId = familia?.id ?? null;
+  const { dados: compartilhamentos } = useLeitura(
+    familiaId ? buscarCompartilhamentos : SEM_LEITURA,
+    [familiaId ?? ""],
+    { versao },
   );
   const divididos = useMemo(
     () =>
@@ -166,7 +177,7 @@ const Transactions = ({ session }) => {
         : null,
     [compartilhamentos],
   );
-  const membrosDaFamilia = espacos?.familia?.membros ?? null;
+  const membrosDaFamilia = familia?.membros ?? null;
   const nomesDaFamilia = useMemo(
     () => (membrosDaFamilia ? nomesDosMembros(membrosDaFamilia) : null),
     [membrosDaFamilia],
@@ -183,25 +194,37 @@ const Transactions = ({ session }) => {
     ano: hoje.getFullYear(),
     mes: hoje.getMonth() + 1,
   });
+  const { inicio, fim } = periodoDoMes(periodo.ano, periodo.mes);
+  const mesAberto = inicio.slice(0, 7);
   // Voltando à página, o que já está no cache aparece na hora, sem
-  // esqueleto; as buscas abaixo atualizam se estiver velho (services/cache.js)
-  const [doCache] = useState(() => {
-    const { inicio, fim } = periodoDoMes(periodo.ano, periodo.mes);
-    return buscarTransacoes.agora(inicio, fim);
-  });
-  const [limites, setLimites] = useState(
-    () => buscarLimitesDeData.agora() ?? {},
-  );
+  // esqueleto; as leituras atualizam se estiver velho (services/cache.js).
   // lista: o que conta no mês (a compra no crédito pelo mês em que a fatura
-  // vence); porData: o que tem data no mês (services/searchData.js)
-  const [dados, setDados] = useState(doCache ?? SEM_DADOS);
+  // vence); porData: o que tem data no mês (utils/transacoesDoMes.js)
+  const doMes = useLeitura(buscarTransacoes, [inicio, fim], {
+    versao,
+    vazio: SEM_DADOS,
+  });
+  const { dados, esperando } = doMes;
   const lista = dados.lista;
-  const [contas, setContas] = useState(
-    () => buscarContas.agora() ?? { carteiras: [], cartoes: [] },
-  );
-  const [categoriasAtivas, setCategoriasAtivas] = useState(
-    () => buscarCategoriasAtivas.agora() ?? [],
-  );
+  const { dados: limites } = useLeitura(buscarLimitesDeData, [], {
+    versao,
+    vazio: SEM_LIMITES,
+  });
+  const { dados: contas } = useLeitura(buscarContas, [], {
+    versao,
+    vazio: SEM_CONTAS,
+  });
+  const { dados: categoriasAtivas } = useLeitura(buscarCategoriasAtivas, [], {
+    versao,
+    vazio: NENHUMA,
+  });
+  // Depois de salvar, a lista fica apagada até a releitura do mês chegar.
+  // Toda releitura vem de uma gravação que tirou o mês do cache, então
+  // chega outro objeto (ou um erro).
+  const [relendo, setRelendo] = useState(null); // o mês na tela ao pedir
+  if (relendo && (relendo.dados !== dados || relendo.erro !== doMes.erro))
+    setRelendo(null);
+  const carregando = relendo !== null;
   const [filtros, setFiltros] = useState(FILTROS_VAZIOS);
   const [ordem, setOrdem] = useState(ORDEM_INICIAL);
 
@@ -220,40 +243,6 @@ const Transactions = ({ session }) => {
   const [exportando, setExportando] = useState(false);
   const [vendoLixeira, setVendoLixeira] = useState(false);
 
-  const [versao, setVersao] = useState(0);
-  const chave = `${periodo.ano}-${periodo.mes}-${versao}`;
-  const [carregado, setCarregado] = useState(doCache ? chave : null);
-  const carregando = carregado !== chave;
-
-  const esperando = !(carregado ?? "").startsWith(
-    `${periodo.ano}-${periodo.mes}-`,
-  );
-
-  useEffect(() => {
-    buscarLimitesDeData().then(setLimites).catch(console.error);
-    buscarContas().then(setContas).catch(console.error);
-    buscarCategoriasAtivas().then(setCategoriasAtivas).catch(console.error);
-  }, [versao]);
-
-  useEffect(() => {
-    if (!familiaId) return;
-    buscarCompartilhamentos(familiaId)
-      .then(setCompartilhamentos)
-      .catch(console.error);
-  }, [familiaId, versao]);
-
-  useEffect(() => {
-    let ativo = true;
-    const { inicio, fim } = periodoDoMes(periodo.ano, periodo.mes);
-    buscarTransacoes(inicio, fim)
-      .then((lidos) => ativo && setDados(lidos ?? SEM_DADOS))
-      .catch(console.error)
-      .finally(() => ativo && setCarregado(chave));
-    return () => {
-      ativo = false;
-    };
-  }, [periodo, chave]);
-
   const categorias = useMemo(() => categoriasDoMes(lista), [lista]);
   const contasMes = useMemo(() => contasDoMes(lista, contas), [lista, contas]);
   const formasMes = useMemo(() => formasDoMes(lista), [lista]);
@@ -268,7 +257,7 @@ const Transactions = ({ session }) => {
     [ordem.campo, visiveis],
   );
 
-  const t = useMemo(() => totais(visiveis), [visiveis]);
+  const t = useMemo(() => sobraDoMes(visiveis), [visiveis]);
   // Compras no crédito deste mês que contam num mês seguinte
   const seguintes = useMemo(
     () =>
@@ -278,8 +267,7 @@ const Transactions = ({ session }) => {
       ),
     [dados.porData, periodo],
   );
-  const mes = useMemo(() => totais(lista), [lista]);
-  const mesAberto = `${periodo.ano}-${String(periodo.mes).padStart(2, "0")}`;
+  const mes = useMemo(() => sobraDoMes(lista), [lista]);
   const temFiltro =
     filtros.busca ||
     filtros.tipo !== "todos" ||
@@ -294,7 +282,16 @@ const Transactions = ({ session }) => {
   const tipoLote = tipoDaSelecao(selecionados);
   const categoriasLote = categoriasAtivas.filter((c) => c.tipo === tipoLote);
 
-  const recarregar = () => setVersao((v) => v + 1);
+  // O mês na tela agora: o "Desfazer" do aviso chama um recarregar de um
+  // desenho antigo, que não pode guardar os dados daquele desenho
+  const naTela = useRef(null);
+  useEffect(() => {
+    naTela.current = { dados, erro: doMes.erro };
+  });
+  const recarregar = () => {
+    setRelendo(naTela.current ?? { dados, erro: doMes.erro });
+    setVersao((v) => v + 1);
+  };
   const mudarFiltro = (campos) => setFiltros((f) => ({ ...f, ...campos }));
 
   function irParaMes(ano, mes) {
@@ -339,11 +336,13 @@ const Transactions = ({ session }) => {
         });
       const n = ids.length;
       if (acao === "excluir")
-        avisar(`${n} ${n === 1 ? "transação excluída" : "transações excluídas"}`, {
-          acao: desfazer(() => restaurarDaLixeira(ids)),
-        });
+        avisarComDesfazer(
+          plural(n, "transação excluída", "transações excluídas"),
+          () => restaurarDaLixeira(ids),
+          recarregar,
+        );
       else
-        avisar(`Categoria trocada em ${n} ${n === 1 ? "transação" : "transações"}`);
+        avisar(`Categoria trocada em ${plural(n, "transação", "transações")}`);
       limparSelecao();
       fechar();
       recarregar();
@@ -353,14 +352,6 @@ const Transactions = ({ session }) => {
     } finally {
       setSalvando(false);
     }
-  }
-
-  function exportar() {
-    const mes = `${periodo.ano}-${String(periodo.mes).padStart(2, "0")}`;
-    baixarArquivo(
-      gerarCSV(visiveis, contas),
-      `transacoes-${mes}.csv`,
-    );
   }
 
   function cabecalhoOrdenavel(campo, rotulo, className = "") {
@@ -422,31 +413,20 @@ const Transactions = ({ session }) => {
     }
   }
 
-  // Botão "Desfazer" do aviso: tira da lixeira o que acabou de ir para lá
-  function desfazer(restaurar) {
-    return {
-      rotulo: "Desfazer",
-      executar: async () => {
-        await restaurar();
-        avisar("Exclusão desfeita");
-        recarregar();
-      },
-    };
-  }
-
   async function excluir(l, inteira) {
     setSalvando(true);
     setErro("");
     try {
       if (inteira) await excluirCompraParcelada(l.compra_parcelada_id);
       else await excluirLancamento(l.id);
-      avisar(inteira ? "Compra excluída" : "Transação excluída", {
-        acao: desfazer(() =>
+      avisarComDesfazer(
+        inteira ? "Compra excluída" : "Transação excluída",
+        () =>
           inteira
             ? restaurarCompra(l.compra_parcelada_id)
             : restaurarDaLixeira([l.id]),
-        ),
-      });
+        recarregar,
+      );
       fechar();
       recarregar();
     } catch (err) {
@@ -529,7 +509,7 @@ const Transactions = ({ session }) => {
             )}
             {deOutroMes(l) && (
               <span
-                title={`Compra de ${diaMes(l.data)} que conta em ${nomeDoMes(l.mes)}, o mês em que a fatura vence`}
+                title={porQueContaNesteMes(l)}
                 className="shrink-0 rounded-full border border-borda/75 px-2 py-px text-xs text-muda"
               >
                 fatura de {nomeDoMes(l.mes, true)}
@@ -585,10 +565,10 @@ const Transactions = ({ session }) => {
     return (
       <div className="flex flex-col gap-3">
         <div className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
-          <Campo label="Data">{l.data.split("-").reverse().join("/")}</Campo>
-          <Campo label="Conta">{nomeDaConta(l, contas)}</Campo>
-          <Campo label="Forma">{FORMAS[l.forma_pagamento]}</Campo>
-          <Campo label="Valor">{brl(l.valor)}</Campo>
+          <CampoDaLinha label="Data">{dataBR(l.data)}</CampoDaLinha>
+          <CampoDaLinha label="Conta">{nomeDaConta(l, contas)}</CampoDaLinha>
+          <CampoDaLinha label="Forma">{FORMAS[l.forma_pagamento]}</CampoDaLinha>
+          <CampoDaLinha label="Valor">{brl(l.valor)}</CampoDaLinha>
         </div>
         <p className="flex items-center gap-2 text-sm text-muda">
           <Lock size={14} /> {motivoBloqueio(l)}
@@ -621,32 +601,32 @@ const Transactions = ({ session }) => {
         className="flex flex-col gap-4"
       >
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <Campo label="Descrição" className="sm:col-span-2">
+          <CampoDaLinha label="Descrição" className="sm:col-span-2">
             <input
               autoFocus
               value={r.descricao}
               onChange={(e) => mudar({ descricao: e.target.value })}
               className={CAMPO_EDICAO}
             />
-          </Campo>
-          <Campo label="Data">
+          </CampoDaLinha>
+          <CampoDaLinha label="Data">
             <input
               type="date"
               value={r.data}
               onChange={(e) => mudar({ data: e.target.value })}
               className={CAMPO_EDICAO}
             />
-          </Campo>
-          <Campo label={parcela ? "Valor da parcela (R$)" : "Valor (R$)"}>
+          </CampoDaLinha>
+          <CampoDaLinha label={parcela ? "Valor da parcela (R$)" : "Valor (R$)"}>
             <input
               inputMode="decimal"
               value={r.valor}
               onChange={(e) => mudar({ valor: e.target.value })}
               className={`${CAMPO_EDICAO} text-right`}
             />
-          </Campo>
+          </CampoDaLinha>
 
-          <Campo label="Tipo">
+          <CampoDaLinha label="Tipo">
             {parcela ? (
               fixo(`Saída · parcela ${textoParcela(l)}`)
             ) : (
@@ -667,8 +647,8 @@ const Transactions = ({ session }) => {
                 </button>
               </div>
             )}
-          </Campo>
-          <Campo label="Categoria">
+          </CampoDaLinha>
+          <CampoDaLinha label="Categoria">
             <select
               value={r.categoria_id}
               onChange={(e) => mudar({ categoria_id: e.target.value })}
@@ -688,8 +668,8 @@ const Transactions = ({ session }) => {
                 </option>
               ))}
             </select>
-          </Campo>
-          <Campo label="Forma de pagamento">
+          </CampoDaLinha>
+          <CampoDaLinha label="Forma de pagamento">
             {parcela ? (
               fixo(FORMAS[r.forma_pagamento])
             ) : (
@@ -705,8 +685,8 @@ const Transactions = ({ session }) => {
                 ))}
               </select>
             )}
-          </Campo>
-          <Campo label={credito ? "Cartão" : "Carteira"}>
+          </CampoDaLinha>
+          <CampoDaLinha label={credito ? "Cartão" : "Carteira"}>
             <select
               value={credito ? r.cartao_id : r.carteira_id}
               onChange={(e) =>
@@ -729,7 +709,7 @@ const Transactions = ({ session }) => {
                 </option>
               ))}
             </select>
-          </Campo>
+          </CampoDaLinha>
         </div>
 
         {erro && <p className="text-sm text-erro">{erro}</p>}
@@ -739,7 +719,7 @@ const Transactions = ({ session }) => {
             <span className="mr-2 font-medium text-erro">
               {parcela
                 ? "Excluir só esta parcela ou a compra inteira?"
-                : "Excluir este lançamento? Ele fica 30 dias na Lixeira."}
+                : `Excluir este lançamento? Ele fica ${DIAS_NA_LIXEIRA} dias na Lixeira.`}
             </span>
             <button
               type="button"
@@ -814,6 +794,10 @@ const Transactions = ({ session }) => {
         />
       </Cabecalho>
 
+      <FaixaDeErro>
+        {doMes.erro && mensagemDoErro(doMes.erro, "carregar os dados do mês")}
+      </FaixaDeErro>
+
       {/* data-tour: elementos que o tutorial destaca (utils/tutoriais.js) */}
       {/* Totais sem caixa, separados por um traço fino (gravura, dez/2026) */}
       <dl
@@ -849,7 +833,7 @@ const Transactions = ({ session }) => {
           <dt className="text-sm text-muda">Sobra do mês</dt>
           <dd
             className={`mt-0.5 font-titulo text-2xl font-medium tabular-nums ${
-              mes.antes < 0 ? "text-saida" : "text-entrada"
+              mes.antes < 0 ? "text-erro" : "text-entrada"
             }`}
           >
             {esperando ? <Esqueleto className="h-7 w-28" /> : brl(mes.antes)}
@@ -859,7 +843,7 @@ const Transactions = ({ session }) => {
               Depois dos aportes:{" "}
               <span
                 className={`font-semibold not-italic tabular-nums ${
-                  mes.depois < 0 ? "text-saida" : "text-grafite"
+                  mes.depois < 0 ? "text-erro" : "text-grafite"
                 }`}
               >
                 {brl(mes.depois)}
@@ -880,7 +864,7 @@ const Transactions = ({ session }) => {
               value={filtros.busca}
               onChange={(e) => mudarFiltro({ busca: e.target.value })}
               placeholder="Buscar por descrição, categoria ou conta"
-              className={`${CAMPO} w-full pl-10`}
+              className="campo pl-10 text-sm"
             />
           </label>
           <Button
@@ -899,7 +883,7 @@ const Transactions = ({ session }) => {
             variante="fantasma"
             onClick={() => setVendoLixeira(true)}
             icon={<Trash2 size={16} />}
-            title="O que foi excluído fica 30 dias na Lixeira e pode voltar"
+            title={`O que foi excluído fica ${DIAS_NA_LIXEIRA} dias na Lixeira e pode voltar`}
             aria-label="Lixeira"
             className="!w-auto shrink-0 ring-1 ring-borda"
           />
@@ -968,17 +952,16 @@ const Transactions = ({ session }) => {
         {selecionados.length > 0 && (
           <div className="mb-3 flex flex-wrap items-center gap-3 rounded-xl bg-ardosia px-4 py-3 text-sm text-cartao">
             <span className="font-semibold">
-              {selecionados.length}{" "}
-              {selecionados.length === 1 ? "selecionado" : "selecionados"}
+              {plural(selecionados.length, "selecionado", "selecionados")}
             </span>
 
             {confirmarLote ? (
               <>
                 <span>
-                  Excluir {selecionados.length}{" "}
-                  {selecionados.length === 1 ? "lançamento" : "lançamentos"}?
-                  {selecionados.length === 1 ? " Ele fica" : " Eles ficam"} 30
-                  dias na Lixeira.
+                  Excluir{" "}
+                  {plural(selecionados.length, "lançamento", "lançamentos")}?
+                  {selecionados.length === 1 ? " Ele fica" : " Eles ficam"}{" "}
+                  {DIAS_NA_LIXEIRA} dias na Lixeira.
                 </span>
                 <button
                   type="button"
@@ -1141,8 +1124,7 @@ const Transactions = ({ session }) => {
               </div>
 
               <p className="mt-3 text-sm text-muda">
-                {visiveis.length}{" "}
-                {visiveis.length === 1 ? "lançamento" : "lançamentos"}
+                {plural(visiveis.length, "lançamento", "lançamentos")}
                 {temFiltro && ` de ${lista.length}`}
               </p>
             </>
@@ -1151,9 +1133,8 @@ const Transactions = ({ session }) => {
             <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-superficie px-4 py-3 text-sm text-grafite">
               <CalendarClock size={16} className="shrink-0 text-muda" />
               <p className="min-w-0 flex-1">
-                {seguintes.quantidade === 1
-                  ? "1 compra no crédito deste mês"
-                  : `${seguintes.quantidade} compras no crédito deste mês`}{" "}
+                {plural(seguintes.quantidade, "compra", "compras")} no crédito
+                deste mês{" "}
                 ({brl(seguintes.total)}){" "}
                 {seguintes.variosMeses
                   ? "contam nos meses em que as faturas vencem."
@@ -1177,8 +1158,9 @@ const Transactions = ({ session }) => {
       <JanelaExportar
         aberto={exportando}
         onFechar={() => setExportando(false)}
-        onTabela={exportar}
-        linhasNaTabela={visiveis.length}
+        linhas={visiveis}
+        contas={contas}
+        mes={mesAberto}
       />
 
       <JanelaLixeira
@@ -1198,11 +1180,5 @@ const Transactions = ({ session }) => {
 
 // Com a Família em uso, a página é a janela dos gastos que cada pessoa
 // divide (components/TransacoesDaFamilia.jsx)
-export default function TransactionsPage(props) {
-  const espacos = useOutletContext();
-  return espacos?.naFamilia ? (
-    <TransacoesDaFamilia {...props} familia={espacos.familia} />
-  ) : (
-    <Transactions {...props} />
-  );
-}
+const TransactionsPage = porEspaco(Transactions, TransacoesDaFamilia);
+export default TransactionsPage;

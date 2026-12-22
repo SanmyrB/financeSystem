@@ -1,4 +1,6 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { mesParaData, mesPorExtenso } from "../utils/datas";
+import { maiuscula } from "../utils/texto";
 
 const chave = (a, m) => a * 12 + (m - 1);
 
@@ -15,10 +17,7 @@ export default function SeletorMes({ ano, mes, onChange, min, max }) {
   }
 
   // "Novembro de 2026" (o "capitalize" do CSS deixava "Novembro De 2026")
-  const nomeMes = new Date(ano, mes - 1).toLocaleDateString("pt-BR", {
-    month: "long",
-  });
-  const nome = `${nomeMes.charAt(0).toUpperCase()}${nomeMes.slice(1)} de ${ano}`;
+  const nome = maiuscula(mesPorExtenso(mesParaData(ano, mes)));
   const seta =
     "rounded-full p-1.5 text-ardosia transition hover:bg-superficie disabled:opacity-30 disabled:hover:bg-transparent";
 

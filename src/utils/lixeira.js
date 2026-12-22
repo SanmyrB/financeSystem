@@ -2,17 +2,17 @@
 // Lixeira (supabase/lixeira.sql): o que foi excluído fica 30 dias e pode
 // voltar. Aqui ficam as contas da tela; quem lê e restaura é o banco.
 // ---------------------------------------------------------------------
+import { DIA_MS } from "./datas";
+import { TIPOS } from "./lancamentos";
+import { plural } from "./texto";
 
+// O mesmo prazo da faxina do banco (supabase/lixeira.sql)
 export const DIAS_NA_LIXEIRA = 30;
-const DIA_MS = 24 * 60 * 60 * 1000;
 
-const ROTULO_DO_TIPO = {
-  transferencia: "Transferência",
-  pagamento_fatura: "Pagamento de fatura",
-  aporte: "Aporte",
-  resgate: "Resgate",
-  provento: "Provento",
-};
+// Entrada e saída são o comum: o item só ganha o selo do tipo nos outros
+const SEM_SELO = ["entrada", "saida"];
+const rotuloDoTipo = (tipo) =>
+  SEM_SELO.includes(tipo) ? null : (TIPOS[tipo] ?? null);
 
 // Itens da tela. As parcelas de uma compra excluídas juntas (a compra
 // inteira) viram um item só; o resto fica um por lançamento. Mantém a
@@ -36,7 +36,7 @@ export function agruparLixeira(lista) {
       descricao: l.descricao?.trim() || "Sem descrição",
       data: l.data,
       tipo: l.tipo,
-      rotuloDoTipo: ROTULO_DO_TIPO[l.tipo] ?? null,
+      rotuloDoTipo: rotuloDoTipo(l.tipo),
       valor: Number(l.valor),
       categoria: l.categoria ?? null,
       conta: l.conta ?? l.cartao ?? l.aplicacao ?? null,
@@ -61,7 +61,7 @@ export function textoDasParcelas(item) {
 }
 
 // Dias até a faxina do banco apagar de vez (ela roda de madrugada e leva o
-// que passou de 30 dias)
+// que passou de DIAS_NA_LIXEIRA)
 export function diasRestantes(excluidoEm, agora = Date.now()) {
   const passados = (agora - new Date(excluidoEm).getTime()) / DIA_MS;
   return Math.max(0, Math.ceil(DIAS_NA_LIXEIRA - passados));
@@ -69,5 +69,5 @@ export function diasRestantes(excluidoEm, agora = Date.now()) {
 
 export function textoDosDias(dias) {
   if (dias <= 0) return "Sai da lixeira na próxima madrugada";
-  return `Fica mais ${dias} ${dias === 1 ? "dia" : "dias"}`;
+  return `Fica mais ${plural(dias, "dia", "dias")}`;
 }

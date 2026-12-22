@@ -1,9 +1,9 @@
 import { useState } from "react";
-import { supabase } from "../services/connectionLogin";
-import { avaliarSenha } from "../utils/passwordStrenght";
-import { dadosDoAceite } from "../utils/legal";
+import { criarConta } from "../services/perfil";
+import { REGRA_DA_SENHA, avaliarSenha } from "../utils/passwordStrenght";
 import { mensagemErroPerfil } from "../utils/perfil";
 import Input from "./input";
+import CampoSenha from "./CampoSenha";
 import Button from "./button";
 import CaixaAceite from "./CaixaAceite";
 
@@ -26,20 +26,24 @@ export default function FormCadastro() {
     e.preventDefault();
     if (!senha.forte || !aceito) return;
     setEnviando(true);
-    // O aceite dos termos vai junto do cadastro (ver utils/legal.js)
-    const { error } = await supabase.auth.signUp({
-      email: formData.email,
-      password: formData.password,
-      options: {
-        data: { Complete_Name: formData.completeName, ...dadosDoAceite() },
-      },
-    });
-    setEnviando(false);
-    setMensagem(
-      error
-        ? mensagemErroPerfil(error, "Não foi possível criar a conta. Tente de novo em alguns instantes.")
-        : "Enviamos um link de confirmação para o seu e-mail.",
-    );
+    try {
+      await criarConta({
+        nome: formData.completeName,
+        email: formData.email,
+        senha: formData.password,
+      });
+      setMensagem("Enviamos um link de confirmação para o seu e-mail.");
+    } catch (error) {
+      console.error(error);
+      setMensagem(
+        mensagemErroPerfil(
+          error,
+          "Não foi possível criar a conta. Tente de novo em alguns instantes.",
+        ),
+      );
+    } finally {
+      setEnviando(false);
+    }
   }
 
   return (
@@ -63,16 +67,15 @@ export default function FormCadastro() {
         value={formData.email}
         onChange={handleChange}
       />
-      <Input
+      <CampoSenha
         label="Senha"
-        type="password"
         name="password"
         required
         value={formData.password}
         onChange={handleChange}
         erro={
           formData.password && !senha.forte
-            ? "Use 12+ caracteres, maiúscula, minúscula, número e símbolo"
+            ? `Use ${REGRA_DA_SENHA}`
             : ""
         }
       />

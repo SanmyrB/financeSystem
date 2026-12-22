@@ -1,24 +1,26 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { Pencil, Plus } from "lucide-react";
 import Button from "./button";
 import Cabecalho from "./Cabecalho";
 import Esqueleto from "./Esqueleto";
 import ModalMeta from "./ModalMeta";
 import MetasEncerradas from "./MetasEncerradas";
+import useAcao from "../hooks/useAcao";
+import useLeitura from "../hooks/useLeitura";
 import useMoeda from "../hooks/useMoeda";
 import {
   buscarAportesDaFamilia,
   buscarMetasDaFamilia,
 } from "../services/familia";
 import { atualizarMeta } from "../services/investimentos";
-import {
-  dataBR,
-  hojeISO,
-  mesAno,
-  montarMetasDaCasa,
-  pct,
-} from "../utils/investimentos";
-import { nomesDosMembros } from "../utils/transacoes";
+import { dataBR, hojeISO, mesAno } from "../utils/datas";
+import { montarMetasDaCasa, pct } from "../utils/investimentos";
+import { nomeDoMembro, nomesDosMembros } from "../utils/membros";
+import { motivoParaNaoReativar } from "../utils/reativarMeta";
+
+function semReativar() {
+  return "Não foi possível reativar a meta. Tente de novo.";
+}
 
 // Metas e investimentos com a Família em uso (modelo 2, MODELO-DO-ACERTO.md):
 // as metas da casa, com o quanto cada pessoa aportou. Cada um aporta do
@@ -30,53 +32,40 @@ export default function MetasDaFamilia({ session, familia }) {
   const hoje = hojeISO();
   const membros = familia.membros;
   const nomes = useMemo(() => nomesDosMembros(membros), [membros]);
-  const [dados, setDados] = useState(() => {
-    const metas = buscarMetasDaFamilia.agora(familia.id);
-    const aportes = buscarAportesDaFamilia.agora();
-    return metas && aportes ? { metas, aportes } : null;
-  });
-  const [erro, setErro] = useState("");
   const [versao, setVersao] = useState(0);
+  const metasLidas = useLeitura(buscarMetasDaFamilia, [familia.id], { versao });
+  const aportesLidos = useLeitura(buscarAportesDaFamilia, [], { versao });
+  const cadastradas = metasLidas.dados;
+  const aportes = aportesLidos.dados;
+  const { erro: erroAoReativar, setErro, executar } = useAcao(semReativar);
   const [editando, setEditando] = useState(null); // null | "nova" | meta
 
-  const recarregar = useCallback(() => setVersao((v) => v + 1), []);
+  // O erro de reativar sai quando a página relê (como o da leitura)
+  const recarregar = useCallback(() => {
+    setErro("");
+    setVersao((v) => v + 1);
+  }, [setErro]);
   const fechar = useCallback(() => setEditando(null), []);
 
-  useEffect(() => {
-    let ativo = true;
-    Promise.all([buscarMetasDaFamilia(familia.id), buscarAportesDaFamilia()])
-      .then(([metas, aportes]) => {
-        if (!ativo) return;
-        setDados({ metas, aportes });
-        setErro("");
-      })
-      .catch((err) => {
-        console.error(err);
-        if (ativo) setErro("Não foi possível carregar as metas da casa.");
-      });
-    return () => {
-      ativo = false;
-    };
-  }, [familia.id, versao]);
+  const erro =
+    erroAoReativar ||
+    (metasLidas.erro || aportesLidos.erro
+      ? "Não foi possível carregar as metas da casa."
+      : "");
 
   const metas = useMemo(
-    () => (dados ? montarMetasDaCasa(dados.metas, dados.aportes, hoje) : null),
-    [dados, hoje],
+    () =>
+      cadastradas && aportes
+        ? montarMetasDaCasa(cadastradas, aportes, hoje)
+        : null,
+    [cadastradas, aportes, hoje],
   );
   async function reativar(m) {
-    try {
-      await atualizarMeta(m.id, { ativa: true });
+    if (await executar("reativar", () => atualizarMeta(m.id, { ativa: true })))
       recarregar();
-    } catch (err) {
-      console.error(err);
-      setErro("Não foi possível reativar a meta. Tente de novo.");
-    }
   }
 
-  const nomeDe = (id) => {
-    const n = nomes.get(id);
-    return n ? (n.eu ? "Você" : n.nome) : "Quem saiu";
-  };
+  const nomeDe = (id) => nomeDoMembro(nomes, id);
 
   function cardMeta(m) {
     const largura = `${Math.min((m.pct ?? 0) * 100, 100)}%`;
@@ -218,14 +207,12 @@ export default function MetasDaFamilia({ session, familia }) {
         </div>
       )}
 
-      {dados && (
+      {metas && (
         <MetasEncerradas
-          metas={dados.metas}
+          metas={cadastradas}
           onReativar={reativar}
           motivoDeBloqueio={(m) =>
-            m.tipo === "reserva"
-              ? "A Família não tem reserva de emergência."
-              : null
+            motivoParaNaoReativar(m, { semReserva: true })
           }
         />
       )}

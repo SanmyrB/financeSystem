@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
   inicioDaLeitura,
-  nomeDoMes,
   paraFaturasSeguintes,
   mesQueConta,
   separarPorMes,
   ultimaData,
 } from "./competencia";
+import { nomeDoMes } from "./datas";
 
 // Fecha dia 5 e vence dia 12 (vence no mesmo mês em que fecha)
 const ROXO = { id: 1, dia_fechamento: 5, dia_vencimento: 12 };

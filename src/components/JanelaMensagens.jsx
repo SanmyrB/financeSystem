@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { Send, Trash2 } from "lucide-react";
 import Janela from "./Janela";
 import Button from "./button";
+import FaixaDeErro from "./FaixaDeErro";
+import useEnvio from "../hooks/useEnvio";
 import {
   apagarMensagem,
   buscarMensagensEnviadas,
@@ -9,15 +11,11 @@ import {
 } from "../services/avisos";
 import { mensagemDoErro } from "../utils/erros";
 import { avisar } from "../utils/avisos";
+import { diaMesDoMomento } from "../utils/datas";
+import { plural } from "../utils/texto";
 
 const TITULO_MAX = 80;
 const TEXTO_MAX = 1000;
-
-const CAMPO =
-  "w-full rounded-lg border border-borda bg-superficie px-3.5 text-sm text-grafite focus:outline-none focus:ring-4 focus:ring-celeste/60";
-
-const diaMes = (iso) =>
-  new Date(iso).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
 
 function Contador({ atual, maximo }) {
   return (
@@ -34,8 +32,7 @@ function Formulario({ onEnviada }) {
   const [titulo, setTitulo] = useState("");
   const [texto, setTexto] = useState("");
   const [confirmando, setConfirmando] = useState(false);
-  const [enviando, setEnviando] = useState(false);
-  const [erro, setErro] = useState("");
+  const { salvando: enviando, erro, setErro, enviar: gravar } = useEnvio();
 
   const t = titulo.trim();
   const x = texto.trim();
@@ -54,27 +51,23 @@ function Formulario({ onEnviada }) {
   }
 
   async function enviar() {
-    setEnviando(true);
-    setErro("");
-    try {
-      const n = await enviarMensagem({
-        titulo: t,
-        texto: x,
-        para: para === "uma" ? e : null,
-      });
-      avisar(`Mensagem enviada para ${n} ${n === 1 ? "pessoa" : "pessoas"}`);
-      setTitulo("");
-      setTexto("");
-      setEmail("");
-      setConfirmando(false);
-      onEnviada();
-    } catch (err) {
-      console.error(err);
-      setErro(mensagemDoErro(err, "enviar a mensagem"));
-      setConfirmando(false);
-    } finally {
-      setEnviando(false);
-    }
+    await gravar(
+      async () => {
+        const n = await enviarMensagem({
+          titulo: t,
+          texto: x,
+          para: para === "uma" ? e : null,
+        });
+        avisar(`Mensagem enviada para ${plural(n, "pessoa", "pessoas")}`);
+        setTitulo("");
+        setTexto("");
+        setEmail("");
+        onEnviada();
+      },
+      (err) => mensagemDoErro(err, "enviar a mensagem"),
+    );
+    // Deu certo ou não, volta ao botão "Enviar mensagem"
+    setConfirmando(false);
   }
 
   return (
@@ -112,7 +105,7 @@ function Formulario({ onEnviada }) {
             }}
             placeholder="E-mail da conta da pessoa"
             aria-label="E-mail da conta da pessoa"
-            className={`${CAMPO} h-11`}
+            className="campo text-sm"
           />
         )}
       </fieldset>
@@ -128,7 +121,7 @@ function Formulario({ onEnviada }) {
             setConfirmando(false);
           }}
           maxLength={TITULO_MAX + 20}
-          className={`${CAMPO} h-11`}
+          className="campo text-sm"
         />
       </label>
 
@@ -143,7 +136,7 @@ function Formulario({ onEnviada }) {
             setConfirmando(false);
           }}
           rows={5}
-          className={`${CAMPO} resize-y py-2.5`}
+          className="campo h-auto resize-y py-2.5 text-sm"
         />
       </label>
 
@@ -153,11 +146,7 @@ function Formulario({ onEnviada }) {
         senha ou código por mensagem.
       </p>
 
-      {erro && (
-        <p role="alert" className="rounded-xl bg-erro-fundo px-4 py-3 text-sm text-erro">
-          {erro}
-        </p>
-      )}
+      <FaixaDeErro>{erro}</FaixaDeErro>
 
       {confirmando ? (
         <div className="flex flex-wrap items-center gap-2 rounded-lg bg-superficie px-3 py-2 text-sm">
@@ -225,11 +214,7 @@ function Enviadas({ versao, onMudou }) {
   return (
     <section className="flex flex-col gap-2">
       <h3 className="font-semibold text-grafite">Enviadas nos últimos 30 dias</h3>
-      {erro && (
-        <p role="alert" className="rounded-xl bg-erro-fundo px-4 py-3 text-sm text-erro">
-          {erro}
-        </p>
-      )}
+      <FaixaDeErro>{erro}</FaixaDeErro>
       {lista === null ? (
         !erro && <p className="text-sm text-muda">Carregando…</p>
       ) : lista.length === 0 ? (
@@ -242,7 +227,7 @@ function Enviadas({ versao, onMudou }) {
                 <p className="truncate font-semibold text-grafite">{m.titulo}</p>
                 <p className="line-clamp-2 whitespace-pre-line text-sm text-muda">{m.texto}</p>
                 <p className="text-xs text-muda">
-                  {diaMes(m.criado_em)}, para {m.para === "Todos" ? "todas as contas" : m.para}.
+                  {diaMesDoMomento(m.criado_em)}, para {m.para === "Todos" ? "todas as contas" : m.para}.
                   Lida por {m.lidas} de {m.enviadas}.
                 </p>
               </div>

@@ -1,32 +1,38 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import Cabecalho from "./Cabecalho";
 import Esqueleto from "./Esqueleto";
+import FaixaDeErro from "./FaixaDeErro";
 import SeletorMes from "./selectMonth";
+import useLeitura from "../hooks/useLeitura";
 import useMoeda from "../hooks/useMoeda";
-import { buscarJanelaDoMes, buscarLimitesDaJanela } from "../services/familia";
-import { periodoDoMes } from "../utils/data";
-import { nomeDoMes } from "../utils/competencia";
-import { diaMes, nomesDosMembros } from "../utils/transacoes";
+import {
+  buscarJanelaDoMes,
+  buscarLimitesDaJanela,
+} from "../services/janelaDaFamilia";
+import { diaMes, nomeDoMes, periodoDoMes } from "../utils/datas";
+import { nomeDoMembro, nomesDosMembros } from "../utils/membros";
 import { quantoCadaUmPagou } from "../utils/compartilhamentos";
-
-const CAMPO =
-  "h-11 rounded-lg border border-borda bg-superficie px-3.5 text-sm text-grafite focus:outline-none focus:ring-4 focus:ring-celeste/60";
+import { mensagemDoErro } from "../utils/erros";
+import { ROTAS } from "../utils/rotas";
+import {
+  SEM_DADOS,
+  deOutroMes,
+  porQueContaNesteMes,
+} from "../utils/transacoesDoMes";
 
 // Colunas: data | categoria | quem pagou (lg) | cartão (lg) | valor
 const GRADE =
   "grid items-center gap-x-3 px-3 grid-cols-[2.75rem_minmax(0,1fr)_auto] lg:grid-cols-[2.75rem_minmax(0,1fr)_9rem_11rem_8rem]";
 
-const SEM_DADOS = { lista: [], porData: [] };
+const SEM_LIMITES = {};
 
-// Compra no crédito de um mês anterior que conta neste, porque a fatura
-// vence neste mês (utils/competencia.js)
-const deOutroMes = (g) => g.mes !== g.data.slice(0, 7);
-
-const textoDoCartao = (g) =>
+// "Nubank, 2/10"; sem cartão, aVista (a linha do celular vem depois de uma
+// vírgula, em minúscula)
+const textoDoCartao = (g, aVista) =>
   g.cartao
     ? `${g.cartao}${g.parcela ? `, ${g.parcela}/${g.total_parcelas ?? "?"}` : ""}`
-    : "À vista";
+    : aVista;
 
 // Transações com a Família em uso: a janela dos gastos que cada pessoa
 // divide (modelo 2, MODELO-DO-ACERTO.md). Só leitura e sem a descrição:
@@ -41,34 +47,19 @@ export default function TransacoesDaFamilia({ session, familia }) {
     mes: hoje.getMonth() + 1,
   });
   const { inicio, fim } = periodoDoMes(periodo.ano, periodo.mes);
-  const [dados, setDados] = useState(() => buscarJanelaDoMes.agora(inicio, fim) ?? null);
-  const [limites, setLimites] = useState(() => buscarLimitesDaJanela.agora() ?? {});
+  const {
+    dados,
+    esperando,
+    erro: erroDoMes,
+  } = useLeitura(buscarJanelaDoMes, [inicio, fim], { vazio: SEM_DADOS });
+  const { dados: limites } = useLeitura(buscarLimitesDaJanela, [], {
+    vazio: SEM_LIMITES,
+  });
   const [categoria, setCategoria] = useState("");
   const [quem, setQuem] = useState("");
 
-  useEffect(() => {
-    buscarLimitesDaJanela().then(setLimites).catch(console.error);
-  }, []);
-
-  useEffect(() => {
-    let ativo = true;
-    buscarJanelaDoMes(inicio, fim)
-      .then((d) => ativo && setDados(d ?? SEM_DADOS))
-      .catch((err) => {
-        console.error(err);
-        if (ativo) setDados((atual) => atual ?? SEM_DADOS);
-      });
-    return () => {
-      ativo = false;
-    };
-  }, [inicio, fim]);
-
-  const esperando = dados === null;
-  const lista = useMemo(() => dados?.lista ?? [], [dados]);
-  const nomeDe = (id) => {
-    const n = nomes.get(id);
-    return n ? (n.eu ? "Você" : n.nome) : "Quem saiu";
-  };
+  const lista = dados.lista;
+  const nomeDe = (id) => nomeDoMembro(nomes, id);
 
   // Opções dos filtros: só o que aparece no mês
   const categorias = useMemo(() => {
@@ -108,13 +99,17 @@ export default function TransacoesDaFamilia({ session, familia }) {
         lançar, mudar ou excluir, use o seu espaço pessoal. O que você divide
         fica em{" "}
         <Link
-          to="/home/configuracoes"
+          to={ROTAS.configuracoes}
           className="font-semibold text-ardosia underline underline-offset-2"
         >
           Configurações › Família
         </Link>
         .
       </p>
+
+      <FaixaDeErro>
+        {erroDoMes && mensagemDoErro(erroDoMes, "carregar os dados do mês")}
+      </FaixaDeErro>
 
       <dl className="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2 lg:max-w-3xl">
         <div className="min-w-0">
@@ -152,7 +147,7 @@ export default function TransacoesDaFamilia({ session, familia }) {
               value={categoria}
               onChange={(e) => setCategoria(e.target.value)}
               aria-label="Categoria"
-              className={`${CAMPO} min-w-0 flex-1 sm:max-w-60`}
+              className="campo w-auto min-w-0 flex-1 text-sm sm:max-w-60"
             >
               <option value="">Todas as categorias</option>
               {categorias.map((c) => (
@@ -166,7 +161,7 @@ export default function TransacoesDaFamilia({ session, familia }) {
                 value={quem}
                 onChange={(e) => setQuem(e.target.value)}
                 aria-label="Quem pagou"
-                className={`${CAMPO} min-w-0 flex-1 sm:max-w-52`}
+                className="campo w-auto min-w-0 flex-1 text-sm sm:max-w-52"
               >
                 <option value="">Todas as pessoas</option>
                 {pessoas.map((p) => (
@@ -231,7 +226,7 @@ export default function TransacoesDaFamilia({ session, familia }) {
                     </span>
                     {deOutroMes(g) && (
                       <span
-                        title={`Compra de ${diaMes(g.data)} que conta em ${nomeDoMes(g.mes)}, o mês em que a fatura vence`}
+                        title={porQueContaNesteMes(g)}
                         className="shrink-0 rounded-md bg-latte px-1.5 py-0.5 text-xs font-semibold text-ardosia"
                       >
                         fatura de {nomeDoMes(g.mes, true)}
@@ -239,14 +234,14 @@ export default function TransacoesDaFamilia({ session, familia }) {
                     )}
                   </span>
                   <span className="block truncate text-xs text-muda lg:hidden">
-                    {nomeDe(g.dono)}, {g.cartao ? textoDoCartao(g) : "à vista"}
+                    {nomeDe(g.dono)}, {textoDoCartao(g, "à vista")}
                   </span>
                 </span>
                 <span className="hidden truncate text-muda lg:block">
                   {nomeDe(g.dono)}
                 </span>
                 <span className="hidden truncate text-muda lg:block">
-                  {textoDoCartao(g)}
+                  {textoDoCartao(g, "À vista")}
                 </span>
                 <span className="whitespace-nowrap text-right font-semibold text-saida">
                   − {brl(g.valor)}

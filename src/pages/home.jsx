@@ -7,33 +7,36 @@ import Avisos from "../components/Avisos";
 import LimiteDeErro from "../components/LimiteDeErro";
 import LembreteDoisFatores from "../components/LembreteDoisFatores";
 import useEspacos from "../hooks/useEspacos";
-import { lerConvitePendente } from "../services/familia";
+import { lerConvitePendente } from "../services/convite";
+import { itemDoEndereco } from "../components/menu";
+import { adiantarPagina } from "./carregadores";
+import { rotaDoConvite } from "../utils/rotas";
 
 const HomePage = ({ session }) => {
   const espacos = useEspacos();
   const navigate = useNavigate();
   const { pathname } = useLocation();
-  // Muda a cada troca de espaço: a página aberta é montada de novo e
-  // busca os dados do espaço escolhido
-  const [versao, setVersao] = useState(0);
+  // Abriu um convite antes de entrar na conta: volta para ele, sem abrir a
+  // página (nem o tutorial dela). lerConvitePendente só devolve código em
+  // formato válido (services/convite.js)
+  const [convite] = useState(lerConvitePendente);
 
   useEffect(() => {
-    const trocou = () => setVersao((v) => v + 1);
-    window.addEventListener("espaco-ativo", trocou);
-    return () => window.removeEventListener("espaco-ativo", trocou);
-  }, []);
+    if (convite) navigate(rotaDoConvite(convite), { replace: true });
+  }, [convite, navigate]);
 
-  // Abriu um convite antes de entrar na conta: volta para ele.
-  // lerConvitePendente só devolve código em formato válido (services/familia.js)
+  // A página só abre depois dos espaços (abaixo): o download do código dela
+  // começa já, junto com a leitura dos espaços, e não depois
   useEffect(() => {
-    const codigo = lerConvitePendente();
-    if (codigo)
-      navigate(`/convite/${encodeURIComponent(codigo)}`, { replace: true });
-  }, [navigate]);
+    const item = itemDoEndereco(pathname);
+    if (item) adiantarPagina(item.pagina);
+  }, [pathname]);
+
+  if (convite) return <Carregando telaCheia />;
 
   return (
     <div className="flex min-h-screen">
-      <Aside session={session} espacos={espacos} />
+      <Aside espacos={espacos} />
       {/* Folga embaixo no celular: a barra de abas (e o "+" da página,
           logo acima dela) não cobrem o fim da página */}
       <main className="flex-1 overflow-y-auto bg-nevoa pb-[calc(9rem+env(safe-area-inset-bottom))] sm:pb-[calc(5rem+env(safe-area-inset-bottom))] lg:pb-0">
@@ -59,14 +62,21 @@ const HomePage = ({ session }) => {
         <LembreteDoisFatores session={session} />
         {/* A barra lateral fica na tela enquanto a página é baixada e
             também se a página quebrar (LimiteDeErro): trocar de aba ou de
-            espaço tenta desenhar de novo */}
-        <LimiteDeErro chave={`${pathname}|${versao}`}>
-          <Suspense key={versao} fallback={<Carregando />}>
-            {/* As páginas leem os espaços daqui (useOutletContext), sem
-                buscar a Família de novo */}
-            <Outlet context={espacos} />
-          </Suspense>
-        </LimiteDeErro>
+            espaço tenta desenhar de novo.
+            A página espera os espaços carregarem e é montada de novo quando
+            o espaço em uso muda (já com a Família certa), para buscar os
+            dados do espaço escolhido */}
+        {espacos.carregando ? (
+          <Carregando />
+        ) : (
+          <LimiteDeErro chave={`${pathname}|${espacos.ativo}`}>
+            <Suspense key={espacos.ativo} fallback={<Carregando />}>
+              {/* As páginas leem os espaços daqui (useOutletContext), sem
+                  buscar a Família de novo */}
+              <Outlet context={espacos} />
+            </Suspense>
+          </LimiteDeErro>
+        )}
       </main>
       {/* Confirmações curtas depois de salvar (components/Avisos.jsx) */}
       <Avisos />

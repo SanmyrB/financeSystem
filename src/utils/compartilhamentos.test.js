@@ -9,15 +9,14 @@ import {
   gastoDaJanela,
   orcadosPorNome,
   quantoCadaUmPagou,
-  separarJanelaPorMes,
   comQuemAoLigar,
   comQuemAoMudar,
   jeitoDeDesligar,
-  juntarNomes,
   linhasDaLista,
   nomesQueFaltam,
-  normalizarNome,
 } from "./compartilhamentos";
+import { juntarNomes, normalizar } from "./texto";
+import { separarPeloMes } from "./competencia";
 
 const membros = [
   { id: "eu", nome: "Sanmyr", eu: true },
@@ -25,13 +24,13 @@ const membros = [
   { id: "bia", nome: "Bia", eu: false },
 ];
 
-describe("normalizarNome", () => {
+describe("normalizar", () => {
   it("ignora acento, maiúsculas e espaços", () => {
-    expect(normalizarNome("  Luz e  Água ")).toBe("luz e agua");
-    expect(normalizarNome("FARMÁCIA")).toBe(normalizarNome("farmacia"));
+    expect(normalizar("  Luz e  Água ")).toBe("luz e agua");
+    expect(normalizar("FARMÁCIA")).toBe(normalizar("farmacia"));
   });
   it("vazio vira texto vazio", () => {
-    expect(normalizarNome(null)).toBe("");
+    expect(normalizar(null)).toBe("");
   });
 });
 
@@ -171,7 +170,7 @@ describe("janela da Família", () => {
   it("separa o que conta no mês do que tem data no mês", () => {
     const a = gastoDaJanela(linha, daCasa); // comprado em novembro, conta em dezembro
     const b = gastoDaJanela({ ...linha, id: 8, data: "2026-12-20", data_que_conta: "2027-01-12" }, daCasa);
-    const { lista, porData } = separarJanelaPorMes([a, b], "2026-12-01", "2027-01-01");
+    const { lista, porData } = separarPeloMes([a, b], "2026-12-01", "2027-01-01");
     expect(lista.map((g) => g.id)).toEqual([7]);
     expect(porData.map((g) => g.id)).toEqual([8]);
   });

@@ -152,4 +152,5 @@ export const espacoAtivoFalso = {
   },
   escopoAtivo: async () => ({ usuario: banco.usuario, espaco: banco.espaco }),
   escopoAgora: () => ({ usuario: banco.usuario, espaco: banco.espaco }),
+  conferirEspacoAtivo: async () => false,
 };

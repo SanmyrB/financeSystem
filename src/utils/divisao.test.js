@@ -1,24 +1,24 @@
 import { describe, expect, it } from "vitest";
 import {
-  dataDeHoje,
+  ZERADO,
+  combinadaPorUltimo,
   divisaoDoMes,
   fraseDoSaldo,
   saldoPorPar,
   temSaldoEmAberto,
-  QUEM_SAIU,
   sugestaoDeAcerto,
   textoDoAcerto,
   validarAcerto,
   lerPartes,
-  mesDeHoje,
   partesIguais,
   partesPelaRenda,
   propostasEmAberto,
   situacaoDaProposta,
-  somarMeses,
   textoDasPartes,
   validarProposta,
 } from "./divisao";
+import { AUTOR_SAIU } from "./membros";
+import { hojeISO, mesDeHoje, somarMeses } from "./datas";
 
 const membros = [
   { id: "eu", nome: "Sanmyr Borges", eu: true },
@@ -140,6 +140,18 @@ describe("divisão que vale no mês", () => {
     expect(divisaoDoMes([], "2026-12")).toBeNull();
   });
 
+  it("a combinada por último vale daqui em diante, qualquer que seja o mês", () => {
+    const lista = [
+      d(1, "2026-12", "2026-12-05T10:00:00Z"),
+      d(2, "2027-03", "2026-12-10T10:00:00Z"),
+      d(4, "2026-12", null),
+    ];
+    expect(combinadaPorUltimo(lista).id).toBe(2);
+    // é a de divisaoDoMes quando o mês dela já começou
+    expect(divisaoDoMes(lista, "2027-03")).toBe(combinadaPorUltimo(lista));
+    expect(combinadaPorUltimo([d(4, "2026-12", null)])).toBeNull();
+  });
+
   it("propostas em aberto, da mais nova para a mais antiga", () => {
     const lista = [
       d(1, "2026-12", "2026-12-05"),
@@ -205,6 +217,11 @@ describe("saldo da casa, por par", () => {
     expect(limpo(fraseDoSaldo(s, brl))).toBe("Para acertar, passe R$ 800,00 para Ana.");
     expect(temSaldoEmAberto(s)).toBe(true);
     expect(sugestaoDeAcerto(s, membros)).toEqual({ de: "eu", para: "ana", valor: 800 });
+  });
+
+  it("abaixo de meio centavo a conta está em dia (sobra de arredondamento)", () => {
+    expect(temSaldoEmAberto({ pares: [{ saldo: ZERADO / 2 }, { saldo: -ZERADO / 2 }] })).toBe(false);
+    expect(temSaldoEmAberto({ pares: [{ saldo: ZERADO }] })).toBe(true);
   });
 
   it("o acerto zera a conta; quem recebe vê o outro lado", () => {
@@ -319,7 +336,7 @@ describe("saldo da casa, por par", () => {
     );
     expect(s.pares.map((p) => p.rotulo)).toEqual(["Ana", "Quem saiu da Família"]);
     // ele deve 50; você deve 150 do registro fixo; você pagou 10 a quem apagou a conta
-    expect(par(s, QUEM_SAIU)).toMatchObject({ membro: false, aReceber: 50, aPagar: 150, acertos: 10, saldo: -90 });
+    expect(par(s, AUTOR_SAIU)).toMatchObject({ membro: false, aReceber: 50, aPagar: 150, acertos: 10, saldo: -90 });
     expect(limpo(fraseDoSaldo(s, brl))).toBe("Para acertar, passe R$ 90,00 para quem saiu da Família.");
     // Quem saiu não é sugerido no acerto
     expect(sugestaoDeAcerto(s, membros)).toEqual({ de: "eu", para: "ana", valor: null });
@@ -359,8 +376,8 @@ describe("registrar acerto", () => {
   });
 
   it("data de hoje no fuso do computador", () => {
-    expect(dataDeHoje(new Date(2026, 11, 31, 23, 59))).toBe("2026-12-31");
-    expect(dataDeHoje(new Date(2027, 0, 5))).toBe("2027-01-05");
+    expect(hojeISO(new Date(2026, 11, 31, 23, 59))).toBe("2026-12-31");
+    expect(hojeISO(new Date(2027, 0, 5))).toBe("2027-01-05");
   });
 
   it("texto do acerto, de quem está vendo", () => {

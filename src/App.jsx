@@ -33,45 +33,58 @@ import {
   assinarConfirmacao,
   estaConfirmando,
 } from "./services/doisFatores";
+import {
+  CHAVES,
+  apagarLocal,
+  gravarLocal,
+  lerLocal,
+} from "./utils/armazenamento";
+import { ROTAS } from "./utils/rotas";
 
 // Quem abre o link de "Esqueceu a senha?" já recebe uma sessão (o link
 // funciona como um login de uso único), mas ela só serve para cadastrar a
-// senha nova. Guarda de quem é essa sessão no localStorage, junto da própria
+// senha nova. Guarda de quem é essa sessão no navegador, junto da própria
 // sessão, para a trava continuar valendo se a página for recarregada.
-const CHAVE_RECUPERACAO = "recuperacao_senha";
-
 function guardarRecuperacao(usuarioId) {
-  if (usuarioId) localStorage.setItem(CHAVE_RECUPERACAO, usuarioId);
-  else localStorage.removeItem(CHAVE_RECUPERACAO);
+  if (usuarioId) gravarLocal(CHAVES.recuperacao, usuarioId);
+  else apagarLocal(CHAVES.recuperacao);
   return usuarioId;
 }
 
-// configurado: null = ainda verificando | false = falta a configuração inicial
-// recuperando: sessão aberta pelo link de redefinição, ainda sem senha nova
-// precisaCodigo: ativou a verificação em duas etapas e entrou só com a senha
-// (utils/doisFatores.js); vem antes dos termos, porque até o código o banco
-// recusa tudo dessa sessão
-// Quem ainda não aceitou a versão atual dos termos vê a tela de aceite
-// antes de qualquer página interna (utils/legal.js)
-function RotaPrivada({ session, recuperando, precisaCodigo, configurado, children }) {
-  if (!session) return <Navigate to="/" replace />;
-  if (recuperando) return <Navigate to="/new-password" replace />;
+// Telas que vêm antes das páginas de quem entrou, na ordem em que valem
+// (null: nenhuma):
+// - recuperando: sessão aberta pelo link de redefinição, ainda sem senha nova
+// - precisaCodigo: ativou a verificação em duas etapas e entrou só com a
+//   senha (utils/doisFatores.js); vem antes dos termos, porque até o código o
+//   banco recusa tudo dessa sessão
+// - quem ainda não aceitou a versão atual dos termos vê a tela de aceite
+//   (utils/legal.js)
+function telaAntes({ session, recuperando, precisaCodigo }) {
+  if (!session) return <Navigate to={ROTAS.entrada} replace />;
+  if (recuperando) return <Navigate to={ROTAS.novaSenha} replace />;
   if (precisaCodigo) return <VerificarCodigo />;
   if (precisaAceitarTermos(session.user)) return <AceiteTermos />;
+  return null;
+}
+
+// As páginas internas, e o convite de quem já entrou, esperam a configuração
+// inicial. configurado: null = ainda verificando | false = falta fazer
+function telaDaConfiguracao(configurado) {
   if (configurado == null) return <Carregando telaCheia />;
-  if (!configurado) return <Navigate to="/primeiro-acesso" replace />;
-  return children;
+  if (!configurado) return <Navigate to={ROTAS.primeiroAcesso} replace />;
+  return null;
+}
+
+function RotaPrivada({ conta, children }) {
+  return telaAntes(conta) ?? telaDaConfiguracao(conta.configurado) ?? children;
 }
 
 // A configuração inicial só abre para quem entrou e ainda não configurou
-function RotaPrimeiroAcesso({ session, recuperando, precisaCodigo, configurado, children }) {
-  if (!session) return <Navigate to="/" replace />;
-  if (recuperando) return <Navigate to="/new-password" replace />;
-  if (precisaCodigo) return <VerificarCodigo />;
-  if (precisaAceitarTermos(session.user)) return <AceiteTermos />;
-  if (configurado == null) return <Carregando telaCheia />;
-  if (configurado) return <Navigate to="/home" replace />;
-  return children;
+function RotaPrimeiroAcesso({ conta, children }) {
+  const antes = telaAntes(conta);
+  if (antes) return antes;
+  if (conta.configurado == null) return <Carregando telaCheia />;
+  return conta.configurado ? <Navigate to={ROTAS.home} replace /> : children;
 }
 
 const App = () => {
@@ -83,13 +96,14 @@ const App = () => {
   const configurado = config.usuario === usuarioId ? config.configurado : null;
   // Id do usuário cuja sessão veio do link de redefinição de senha
   const [recuperacao, setRecuperacao] = useState(() =>
-    localStorage.getItem(CHAVE_RECUPERACAO),
+    lerLocal(CHAVES.recuperacao),
   );
   const recuperando = usuarioId != null && recuperacao === usuarioId;
   // Trocar senha e apagar conta entram de novo com a senha antes do código:
   // nesse meio-tempo, a tela do código não toma o lugar de Meu perfil
   const confirmando = useSyncExternalStore(assinarConfirmacao, estaConfirmando);
   const precisaCodigo = !confirmando && precisaDoCodigo(session);
+  const conta = { session, recuperando, precisaCodigo, configurado };
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
@@ -138,21 +152,24 @@ const App = () => {
     <Suspense fallback={<Carregando telaCheia />}>
       <Routes>
         <Route
-          path="/"
+          path={ROTAS.entrada}
           element={
             session ? (
-              <Navigate to={recuperando ? "/new-password" : "/home"} replace />
+              <Navigate
+                to={recuperando ? ROTAS.novaSenha : ROTAS.home}
+                replace
+              />
             ) : (
               <AuthPage />
             )
           }
         />
-        <Route path="/reset-password" element={<ResetPassword />} />
+        <Route path={ROTAS.redefinirSenha} element={<ResetPassword />} />
         {/* Públicas: abrem com ou sem login */}
-        <Route path="/termos" element={<Termos />} />
-        <Route path="/privacidade" element={<Privacidade />} />
+        <Route path={ROTAS.termos} element={<Termos />} />
+        <Route path={ROTAS.privacidade} element={<Privacidade />} />
         <Route
-          path="/new-password"
+          path={ROTAS.novaSenha}
           element={
             precisaCodigo ? (
               <VerificarCodigo />
@@ -164,29 +181,31 @@ const App = () => {
           }
         />
 
-        {/* Convite para a Família: funciona antes e depois do login */}
+        {/* Convite para a Família: funciona antes e depois do login. Sem
+            login, a página guarda o convite e manda para a entrada. Com
+            login, os termos da versão atual vêm antes, como no resto do app */}
         <Route
-          path="/convite/:codigo"
+          path={ROTAS.convite}
           element={
             recuperando ? (
-              <Navigate to="/new-password" replace />
+              <Navigate to={ROTAS.novaSenha} replace />
             ) : precisaCodigo ? (
               <VerificarCodigo />
+            ) : session && precisaAceitarTermos(session.user) ? (
+              <AceiteTermos />
             ) : (
-              <Convite session={session} configurado={configurado} />
+              <Convite
+                session={session}
+                telaAntes={session && telaDaConfiguracao(configurado)}
+              />
             )
           }
         />
 
         <Route
-          path="/primeiro-acesso"
+          path={ROTAS.primeiroAcesso}
           element={
-            <RotaPrimeiroAcesso
-              session={session}
-              recuperando={recuperando}
-              precisaCodigo={precisaCodigo}
-              configurado={configurado}
-            >
+            <RotaPrimeiroAcesso conta={conta}>
               <PrimeiroAcesso
                 session={session}
                 onConcluido={() =>
@@ -198,42 +217,40 @@ const App = () => {
         />
 
         <Route
-          path="/home"
+          path={ROTAS.home}
           element={
-            <RotaPrivada
-              session={session}
-              recuperando={recuperando}
-              precisaCodigo={precisaCodigo}
-              configurado={configurado}
-            >
+            <RotaPrivada conta={conta}>
               <HomePage session={session} />
             </RotaPrivada>
           }
         >
-          <Route index element={<Navigate to="inicio" replace />} />
-          <Route path="inicio" element={<DashboardPage session={session} />} />
+          <Route index element={<Navigate to={ROTAS.inicio} replace />} />
           <Route
-            path="transações"
+            path={ROTAS.inicio}
+            element={<DashboardPage session={session} />}
+          />
+          <Route
+            path={ROTAS.transacoes}
             element={<Transactions session={session} />}
           />
-          <Route path="orçamento" element={<Budget session={session} />} />
-          <Route path="carteira" element={<Wallet session={session} />} />
+          <Route path={ROTAS.orcamento} element={<Budget session={session} />} />
+          <Route path={ROTAS.carteira} element={<Wallet session={session} />} />
           <Route
-            path="investimentos"
+            path={ROTAS.investimentos}
             element={<Investments session={session} />}
           />
           <Route
-            path="configuracoes"
+            path={ROTAS.configuracoes}
             element={<SettingsPage session={session} />}
           />
           {/* Nome antigo do Início (favoritos): leva ao novo */}
           <Route
-            path="dashboard"
-            element={<Navigate to="/home/inicio" replace />}
+            path={ROTAS.dashboard}
+            element={<Navigate to={ROTAS.inicio} replace />}
           />
         </Route>
 
-        <Route path="*" element={<Navigate to="/" replace />} />
+        <Route path="*" element={<Navigate to={ROTAS.entrada} replace />} />
       </Routes>
     </Suspense>
   );

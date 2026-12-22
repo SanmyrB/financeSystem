@@ -1,56 +1,49 @@
 import { useEffect, useState } from "react";
 import Button from "./button";
 import Esqueleto from "./Esqueleto";
+import FaixaDeErro from "./FaixaDeErro";
+import useAcao from "../hooks/useAcao";
+import useMembros from "../hooks/useMembros";
+import { mensagemFamilia } from "../services/familia";
 import {
   aceitarDivisao,
   apagarProposta,
   buscarDivisoes,
-  mensagemFamilia,
   proporDivisao,
-} from "../services/familia";
+} from "../services/saldoDaCasa";
 import {
+  combinadaPorUltimo,
   divisaoDoMes,
   lerPartes,
-  mesDeHoje,
   mesmasPessoas,
   partesIguais,
   partesPelaRenda,
   propostasEmAberto,
   situacaoDaProposta,
-  somarMeses,
   textoDasPartes,
   validarProposta,
 } from "../utils/divisao";
-import { nomesDosMembros } from "../utils/transacoes";
-import { nomeDoMes } from "../utils/competencia";
-import { avisar } from "../utils/avisos";
+import { mesDeHoje, mesPorExtenso, somarMeses } from "../utils/datas";
+import { juntarNomes } from "../utils/texto";
 import { paraNumero } from "../utils/numero";
-
-const CAMPO =
-  "h-10 w-full rounded-lg border border-borda bg-cartao px-3 text-sm text-grafite focus:outline-none focus:ring-4 focus:ring-celeste/60";
-
-// "2027-01" -> "janeiro de 2027"
-const mesPorExtenso = (mes) => `${nomeDoMes(mes)} de ${mes.slice(0, 4)}`;
-
-// ["você", "Ana", "Bia"] -> "você, Ana e Bia"
-const juntar = (nomes) =>
-  nomes.length < 2
-    ? (nomes[0] ?? "")
-    : `${nomes.slice(0, -1).join(", ")} e ${nomes.at(-1)}`;
 
 // Meses que dá para escolher como início: este e os 11 seguintes
 const MESES_PARA_ESCOLHER = 12;
+
+// A faixa de erro deste quadro é mais compacta que a padrão
+const ERRO_COMPACTO = "!rounded-lg !px-3 !py-2";
 
 // Divisão dos gastos da casa, em Configurações > Família. Qualquer pessoa
 // propõe; vale quando todas aceitam (utils/divisao.js e
 // supabase/acerto-etapa-1.sql). familia: { id, membros } (buscarFamilia).
 export default function DivisaoDaCasa({ familia }) {
   const membros = familia.membros;
-  // undefined: carregando; null: o SQL ainda não foi rodado
+  const { eu, nomeDe, chave } = useMembros(membros, "Alguém que saiu");
+  // Um erro só na tela: o da leitura, o da conferência ou o da última ação
+  const { ocupado, erro, setErro, executar } = useAcao(mensagemFamilia);
+  // undefined: carregando
   const [divisoes, setDivisoes] = useState(undefined);
   const [versao, setVersao] = useState(0);
-  const [erro, setErro] = useState("");
-  const [ocupado, setOcupado] = useState("");
   const [propondo, setPropondo] = useState(false);
   const [digitadas, setDigitadas] = useState({});
   const [mes, setMes] = useState("");
@@ -58,14 +51,14 @@ export default function DivisaoDaCasa({ familia }) {
   // para o banco (só as partes que a pessoa propõe)
   const [rendas, setRendas] = useState({});
   const mesAtual = mesDeHoje();
-  // Alguém entrar ou sair muda o que vale: lê de novo
-  const pessoas = membros.map((m) => m.id).join(",");
 
+  // Alguém entrar ou sair (chave) muda o que vale: lê de novo
   useEffect(() => {
     let ativo = true;
     buscarDivisoes(familia.id)
       .then((d) => ativo && setDivisoes(d))
       .catch((err) => {
+        console.error(err);
         if (!ativo) return;
         setErro(mensagemFamilia(err));
         setDivisoes([]);
@@ -73,27 +66,13 @@ export default function DivisaoDaCasa({ familia }) {
     return () => {
       ativo = false;
     };
-  }, [familia.id, pessoas, versao]);
+  }, [familia.id, chave, versao, setErro]);
 
-  const nomes = nomesDosMembros(membros);
-  const eu = membros.find((m) => m.eu)?.id;
-  const nomeDe = (id) =>
-    id === eu ? "Você" : (nomes.get(id)?.nome ?? "Alguém que saiu");
-
-  async function executar(qual, acao, aviso) {
-    setOcupado(qual);
-    setErro("");
-    try {
-      await acao();
-      avisar(aviso);
-      setVersao((v) => v + 1);
-      return true;
-    } catch (err) {
-      setErro(mensagemFamilia(err));
-      return false;
-    } finally {
-      setOcupado("");
-    }
+  // Deu certo: lê as divisões de novo
+  async function gravar(qual, acao, aviso) {
+    const ok = await executar(qual, acao, aviso);
+    if (ok) setVersao((v) => v + 1);
+    return ok;
   }
 
   if (divisoes === undefined)
@@ -104,14 +83,13 @@ export default function DivisaoDaCasa({ familia }) {
       </div>
     );
 
-  const vigente = divisoes ? divisaoDoMes(divisoes, mesAtual) : null;
-  // A combinada por último, se começa num mês seguinte
-  const ultima = divisoes ? divisaoDoMes(divisoes, "9999-12") : null;
+  const vigente = divisaoDoMes(divisoes, mesAtual);
+  // A combinada por último, se começa num mês seguinte (essa nunca é a
+  // vigente, que começa até este mês)
+  const ultima = combinadaPorUltimo(divisoes);
   const proxima =
-    ultima && ultima !== vigente && ultima.valido_desde.slice(0, 7) > mesAtual
-      ? ultima
-      : null;
-  const abertas = divisoes ? propostasEmAberto(divisoes) : [];
+    ultima && ultima.valido_desde.slice(0, 7) > mesAtual ? ultima : null;
+  const abertas = propostasEmAberto(divisoes);
   const meses = Array.from({ length: MESES_PARA_ESCOLHER }, (_, i) =>
     somarMeses(mesAtual, i),
   );
@@ -150,7 +128,7 @@ export default function DivisaoDaCasa({ familia }) {
     e.preventDefault();
     const problema = validarProposta(digitadas, membros, mes, mesAtual);
     if (problema) return setErro(problema);
-    const ok = await executar(
+    const ok = await gravar(
       "propor",
       () => proporDivisao(familia.id, mes, lerPartes(digitadas)),
       "Divisão proposta",
@@ -170,21 +148,9 @@ export default function DivisaoDaCasa({ familia }) {
         </p>
       </div>
 
-      {erro && (
-        <p
-          role="alert"
-          className="rounded-lg bg-erro-fundo px-3 py-2 text-sm text-erro"
-        >
-          {erro}
-        </p>
-      )}
+      <FaixaDeErro className={ERRO_COMPACTO}>{erro}</FaixaDeErro>
 
-      {divisoes === null ? (
-        <p className="text-sm text-muda">
-          A divisão ainda não está disponível. Falta rodar o SQL
-          supabase/acerto-etapa-1.sql.
-        </p>
-      ) : membros.length < 2 ? (
+      {membros.length < 2 ? (
         <p className="text-sm text-muda">
           Quando outra pessoa entrar na Família, vocês combinam a divisão aqui.
         </p>
@@ -198,7 +164,7 @@ export default function DivisaoDaCasa({ familia }) {
                   {textoDasPartes(vigente.partes, membros)}
                 </span>
                 <span className="text-muda">
-                  , desde {mesPorExtenso(vigente.valido_desde.slice(0, 7))}
+                  , desde {mesPorExtenso(vigente.valido_desde)}
                 </span>
               </p>
               {!mesmasPessoas(vigente.partes, membros) && (
@@ -213,7 +179,7 @@ export default function DivisaoDaCasa({ familia }) {
           )}
           {proxima && (
             <p className="text-sm">
-              A partir de {mesPorExtenso(proxima.valido_desde.slice(0, 7))}:{" "}
+              A partir de {mesPorExtenso(proxima.valido_desde)}:{" "}
               <span className="font-semibold text-grafite">
                 {textoDasPartes(proxima.partes, membros)}
               </span>
@@ -234,11 +200,11 @@ export default function DivisaoDaCasa({ familia }) {
                   <span className="font-semibold text-grafite">
                     {textoDasPartes(d.partes, membros)}
                   </span>
-                  , a partir de {mesPorExtenso(d.valido_desde.slice(0, 7))}.
+                  , a partir de {mesPorExtenso(d.valido_desde)}.
                 </p>
                 <p className="text-muda">
                   {s.valeAinda
-                    ? `Falta aceitar: ${juntar(s.faltam)}.`
+                    ? `Falta aceitar: ${juntarNomes(s.faltam)}.`
                     : `${s.motivo} Esta proposta não pode mais ser aceita.`}
                 </p>
                 <div className="flex flex-wrap gap-2">
@@ -248,7 +214,7 @@ export default function DivisaoDaCasa({ familia }) {
                       className="!w-auto"
                       carregando={ocupado === `aceitar-${d.id}`}
                       onClick={() =>
-                        executar(
+                        gravar(
                           `aceitar-${d.id}`,
                           () => aceitarDivisao(d.id),
                           "Divisão aceita",
@@ -264,7 +230,7 @@ export default function DivisaoDaCasa({ familia }) {
                     className="!w-auto"
                     carregando={ocupado === `apagar-${d.id}`}
                     onClick={() =>
-                      executar(
+                      gravar(
                         `apagar-${d.id}`,
                         () => apagarProposta(d.id),
                         minha ? "Proposta retirada" : "Proposta recusada",
@@ -310,7 +276,7 @@ export default function DivisaoDaCasa({ familia }) {
                           onChange={(e) =>
                             setRendas((r) => ({ ...r, [m.id]: e.target.value }))
                           }
-                          className={`${CAMPO} text-right tabular-nums`}
+                          className="campo campo-pequeno bg-cartao text-right tabular-nums"
                         />
                       </label>
                     ))}
@@ -335,7 +301,7 @@ export default function DivisaoDaCasa({ familia }) {
                       onChange={(e) =>
                         setDigitadas((p) => ({ ...p, [m.id]: e.target.value }))
                       }
-                      className={`${CAMPO} text-right tabular-nums`}
+                      className="campo campo-pequeno bg-cartao text-right tabular-nums"
                     />
                   </label>
                 ))}
@@ -345,7 +311,7 @@ export default function DivisaoDaCasa({ familia }) {
                 <select
                   value={mes}
                   onChange={(e) => setMes(e.target.value)}
-                  className={CAMPO}
+                  className="campo campo-pequeno bg-cartao"
                 >
                   {meses.map((m) => (
                     <option key={m} value={m}>

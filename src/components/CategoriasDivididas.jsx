@@ -1,6 +1,10 @@
 import { useEffect, useState } from "react";
 import { Plus } from "lucide-react";
 import Esqueleto from "./Esqueleto";
+import FaixaDeErro from "./FaixaDeErro";
+import useAcao from "../hooks/useAcao";
+import useMembros from "../hooks/useMembros";
+import { mensagemFamilia } from "../services/familia";
 import {
   buscarCategoriasDaFamilia,
   buscarCategoriasPessoais,
@@ -8,27 +12,20 @@ import {
   criarCategoriaPessoal,
   desfazerDivisao,
   dividirCategoria,
-  mensagemFamilia,
   mudarComQuem,
   pararDeDividir,
   voltarADividir,
-} from "../services/familia";
+} from "../services/categoriasDivididas";
 import {
   comQuemAoLigar,
   comQuemAoMudar,
   jeitoDeDesligar,
-  juntarNomes,
   linhasDaLista,
   nomesQueFaltam,
   outrasPessoas,
 } from "../utils/compartilhamentos";
-import { mesDeHoje } from "../utils/divisao";
-import { nomeDoMes } from "../utils/competencia";
-import { nomesDosMembros } from "../utils/transacoes";
-import { avisar } from "../utils/avisos";
-
-// "2026-11-01" -> "novembro de 2026"
-const mesPorExtenso = (data) => `${nomeDoMes(data.slice(0, 7))} de ${data.slice(0, 4)}`;
+import { mesDeHoje, mesPorExtenso } from "../utils/datas";
+import { juntarNomes } from "../utils/texto";
 
 // Botão de ligar e desligar, igual ao do Ninho do Renato
 function Chave({ ligada, rotulo, desabilitada, onClick }) {
@@ -61,13 +58,13 @@ function Chave({ ligada, rotulo, desabilitada, onClick }) {
 export default function CategoriasDivididas({ familia }) {
   const membros = familia.membros;
   const outras = outrasPessoas(membros);
-  const nomes = nomesDosMembros(membros);
+  // nomeDe só recebe as outras pessoas (nunca "Você")
+  const { nomeDe, chave } = useMembros(membros, "Alguém");
+  // Um erro só na tela: o da leitura ou o da última ação
+  const { ocupado, erro, setErro, executar } = useAcao(mensagemFamilia);
   // undefined: carregando
   const [dados, setDados] = useState(undefined);
   const [versao, setVersao] = useState(0);
-  const [erro, setErro] = useState("");
-  const [ocupado, setOcupado] = useState(null);
-  const pessoas = membros.map((m) => m.id).join(",");
 
   useEffect(() => {
     let ativo = true;
@@ -80,6 +77,7 @@ export default function CategoriasDivididas({ familia }) {
         if (ativo) setDados({ pessoais, compartilhamentos, daFamilia });
       })
       .catch((err) => {
+        console.error(err);
         if (!ativo) return;
         setErro(mensagemFamilia(err));
         setDados({ pessoais: [], compartilhamentos: [], daFamilia: [] });
@@ -87,20 +85,13 @@ export default function CategoriasDivididas({ familia }) {
     return () => {
       ativo = false;
     };
-  }, [familia.id, pessoas, versao]);
+  }, [familia.id, chave, versao, setErro]);
 
-  async function executar(qual, acao, aviso) {
-    setOcupado(qual);
-    setErro("");
-    try {
-      await acao();
-      avisar(aviso);
-    } catch (err) {
-      setErro(mensagemFamilia(err));
-    } finally {
-      setOcupado(null);
-      setVersao((v) => v + 1);
-    }
+  // Lê de novo mesmo quando dá erro: a gravação pode ter feito uma parte
+  // (criarEDividir cria a categoria e depois liga)
+  async function gravar(qual, acao, aviso) {
+    await executar(qual, acao, aviso);
+    setVersao((v) => v + 1);
   }
 
   const titulo = (
@@ -127,16 +118,6 @@ export default function CategoriasDivididas({ familia }) {
       </div>
     );
 
-  if (dados.compartilhamentos === null)
-    return (
-      <div className="flex flex-col gap-1">
-        {titulo}
-        <p className="text-sm text-muda">
-          Ainda não disponível: falta rodar o SQL supabase/familia-janela.sql.
-        </p>
-      </div>
-    );
-
   const linhas = linhasDaLista(
     dados.pessoais,
     dados.compartilhamentos,
@@ -144,30 +125,29 @@ export default function CategoriasDivididas({ familia }) {
   );
   const faltam = nomesQueFaltam(dados.daFamilia, dados.pessoais);
   const ligadas = linhas.filter((l) => l.ligada).length;
-  const nomeDe = (id) => nomes.get(id)?.nome ?? "Alguém";
   const comQuemTexto = juntarNomes(outras.map((m) => nomeDe(m.id)));
 
   function alternar({ categoria, compartilhamento, ligada }) {
     const nome = categoria.nome;
     if (!compartilhamento)
-      return executar(
+      return gravar(
         categoria.id,
         () => dividirCategoria(familia.id, categoria.id, comQuemAoLigar(membros)),
         `${nome} agora aparece na Família.`,
       );
     if (!ligada)
-      return executar(
+      return gravar(
         categoria.id,
         () => voltarADividir(compartilhamento.id),
         `${nome} voltou a aparecer na Família.`,
       );
     if (jeitoDeDesligar(compartilhamento, mesDeHoje()) === "desfazer")
-      return executar(
+      return gravar(
         categoria.id,
         () => desfazerDivisao(compartilhamento.id),
         `${nome} não aparece mais na Família.`,
       );
-    return executar(
+    return gravar(
       categoria.id,
       () => pararDeDividir(compartilhamento.id),
       `${nome} parou de ser dividida. Os gastos até o mês passado continuam na Família.`,
@@ -179,7 +159,7 @@ export default function CategoriasDivididas({ familia }) {
     const escolhidos = atuais.includes(id)
       ? atuais.filter((x) => x !== id)
       : [...atuais, id];
-    executar(
+    gravar(
       compartilhamento.categoria_id,
       () => mudarComQuem(compartilhamento.id, comQuemAoMudar(compartilhamento.com_quem, membros, escolhidos)),
       `${nome}: ${juntarNomes(escolhidos.map(nomeDe))} ${escolhidos.length > 1 ? "veem" : "vê"} os gastos.`,
@@ -187,7 +167,7 @@ export default function CategoriasDivididas({ familia }) {
   }
 
   const criarEDividir = (sugestao) =>
-    executar(
+    gravar(
       `nova:${sugestao.nome}`,
       async () => {
         const nova = await criarCategoriaPessoal(sugestao);
@@ -208,11 +188,7 @@ export default function CategoriasDivididas({ familia }) {
         </p>
       </div>
 
-      {erro && (
-        <p role="alert" className="rounded-xl bg-erro-fundo px-4 py-3 text-sm text-erro">
-          {erro}
-        </p>
-      )}
+      <FaixaDeErro>{erro}</FaixaDeErro>
 
       {linhas.length === 0 ? (
         <p className="text-sm text-muda">
@@ -239,7 +215,7 @@ export default function CategoriasDivididas({ familia }) {
                   <Chave
                     ligada={ligada}
                     rotulo={`Dividir ${categoria.nome} com a Família`}
-                    desabilitada={ocupado !== null}
+                    desabilitada={ocupado !== ""}
                     onClick={() => alternar(linha)}
                   />
                 </div>
@@ -261,7 +237,7 @@ export default function CategoriasDivididas({ familia }) {
                           key={m.id}
                           type="button"
                           aria-pressed={marcado}
-                          disabled={ocupado !== null || unico}
+                          disabled={ocupado !== "" || unico}
                           title={unico ? "Para não dividir com ninguém, desligue a categoria" : undefined}
                           onClick={() => trocarPessoa(compartilhamento, categoria.nome, m.id)}
                           className={`rounded-full px-2.5 py-0.5 text-xs font-medium transition disabled:cursor-default ${
@@ -302,7 +278,7 @@ export default function CategoriasDivididas({ familia }) {
               <button
                 key={s.nome}
                 type="button"
-                disabled={ocupado !== null}
+                disabled={ocupado !== ""}
                 onClick={() => criarEDividir(s)}
                 className="inline-flex items-center gap-1 rounded-full border border-borda bg-cartao px-3 py-1 text-xs font-medium text-grafite transition hover:bg-nevoa disabled:opacity-60"
               >

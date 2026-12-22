@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Check, Copy, Mail } from "lucide-react";
 import Janela from "./Janela";
+import useCopiar from "../hooks/useCopiar";
 import { SUPORTE, detalhesDoRelato, linkDoEmail } from "../utils/suporte";
 import { ultimoErroRegistrado } from "../services/registroDeErros";
 
@@ -23,13 +24,14 @@ export default function RelatarProblema({ onFechar }) {
     });
     return { detalhes, link: linkDoEmail({ pathname, detalhes }) };
   });
-  // "email" | "detalhes" | "falhou"
+  // O que foi copiado por último: "email" | "detalhes" | "falhou". Aqui o
+  // "Copiado" fica até a próxima cópia (diz qual dos dois botões copiou),
+  // por isso o copiado do hook (que some em 2 s) não é usado.
   const [copiado, setCopiado] = useState(null);
+  const { copiar: copiarTexto } = useCopiar();
 
   function copiar(qual, texto) {
-    const promessa = navigator.clipboard?.writeText(texto);
-    if (!promessa) return setCopiado("falhou");
-    promessa.then(
+    copiarTexto(texto).then(
       () => setCopiado(qual),
       () => setCopiado("falhou"),
     );

@@ -1,12 +1,14 @@
 import { Link } from "react-router-dom";
 import { dataDaVersao } from "../utils/legal";
+import { ROTAS } from "../utils/rotas";
+import LinksLegais from "./LinksLegais";
 
 // Moldura das páginas públicas de Termos de Uso e Política de Privacidade
 export default function DocumentoLegal({ titulo, children }) {
   return (
     <div className="flex min-h-screen justify-center p-4 sm:py-10">
       <article className="w-full max-w-3xl rounded-2xl bg-cartao p-6 text-grafite shadow-lg sm:p-10">
-        <Link to="/" className="text-sm text-ardosia hover:underline">
+        <Link to={ROTAS.entrada} className="text-sm text-ardosia hover:underline">
           ← Voltar para o A Par
         </Link>
         <h1 className="mt-4 text-3xl">{titulo}</h1>
@@ -14,14 +16,10 @@ export default function DocumentoLegal({ titulo, children }) {
           Versão de {dataDaVersao()}
         </p>
         <div className="mt-6 flex flex-col gap-6 leading-relaxed">{children}</div>
-        <nav className="mt-10 flex flex-wrap gap-x-4 gap-y-1 border-t border-borda/50 pt-4 text-sm">
-          <Link to="/termos" className="text-ardosia hover:underline">
-            Termos de Uso
-          </Link>
-          <Link to="/privacidade" className="text-ardosia hover:underline">
-            Política de Privacidade
-          </Link>
-        </nav>
+        <LinksLegais
+          className="mt-10 flex flex-wrap gap-x-4 gap-y-1 border-t border-borda/50 pt-4 text-sm"
+          classeDoLink="text-ardosia hover:underline"
+        />
       </article>
     </div>
   );

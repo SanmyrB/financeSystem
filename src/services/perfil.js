@@ -1,6 +1,10 @@
 import { supabase } from "./connectionLogin";
 import { comConfirmacao, verificarCodigo } from "./doisFatores";
 import { temDoisFatores } from "../utils/doisFatores";
+import { dadosDoAceite } from "../utils/legal";
+import { CHAVES, apagarLocalSe } from "../utils/armazenamento";
+import { ROTAS } from "../utils/rotas";
+import { nomeDoPerfil } from "../utils/texto";
 
 // ---------- Perfil (Meu perfil, no menu da conta) ----------
 
@@ -23,9 +27,60 @@ export async function buscarPerfil() {
     id: user.id,
     email: user.email,
     emailNovo: user.new_email ?? null,
-    nome: perfil?.nome ?? user.user_metadata?.Complete_Name ?? "",
+    nome: nomeDoPerfil(perfil, user),
     doisFatores: temDoisFatores(user),
   };
+}
+
+// Sai da conta neste navegador. O resto vem do evento SIGNED_OUT (App.jsx
+// apaga as respostas da configuração inicial; services/cache.js, o cache) e
+// das guardas das rotas, que levam para a entrada.
+export const sair = () => supabase.auth.signOut();
+
+// ---------- Entrada (login, cadastro, termos e senha nova) ----------
+
+// Com a verificação em duas etapas ativada, a sessão nasce sem o código e o
+// App mostra a tela dele (utils/doisFatores.js)
+export async function entrar(email, senha) {
+  const { error } = await supabase.auth.signInWithPassword({
+    email,
+    password: senha,
+  });
+  if (error) throw error;
+}
+
+// O aceite dos termos vai junto do cadastro (utils/legal.js). A conta só
+// abre depois do clique no link de confirmação do e-mail.
+export async function criarConta({ nome, email, senha }) {
+  const { error } = await supabase.auth.signUp({
+    email,
+    password: senha,
+    options: { data: { Complete_Name: nome, ...dadosDoAceite() } },
+  });
+  if (error) throw error;
+}
+
+// Quem já tinha conta aceita a versão nova dos termos. O Supabase devolve a
+// sessão atualizada (USER_UPDATED) e o App sai da tela de aceite sozinho.
+export async function aceitarTermos() {
+  const { error } = await supabase.auth.updateUser({ data: dadosDoAceite() });
+  if (error) throw error;
+}
+
+// "Esqueceu a senha?": o link do e-mail abre a tela de senha nova. Para não
+// revelar quem tem conta, a tela diz o mesmo com ou sem conta.
+export async function pedirLinkDeSenha(email) {
+  const { error } = await supabase.auth.resetPasswordForEmail(email, {
+    redirectTo: window.location.origin + ROTAS.novaSenha,
+  });
+  if (error) throw error;
+}
+
+// Senha nova de quem abriu o link de "Esqueceu a senha?" (a sessão do link
+// não tem a senha atual para conferir, ao contrário de trocarSenha)
+export async function salvarSenhaNova(senha) {
+  const { error } = await supabase.auth.updateUser({ password: senha });
+  if (error) throw error;
 }
 
 // O nome fica em dois lugares: na tabela perfis (banco) e no cadastro do
@@ -45,7 +100,7 @@ export async function salvarNome(id, nome) {
 export async function trocarEmail(email) {
   const { error } = await supabase.auth.updateUser(
     { email },
-    { emailRedirectTo: `${window.location.origin}/home/configuracoes` },
+    { emailRedirectTo: `${window.location.origin}${ROTAS.configuracoes}` },
   );
   if (error) throw error;
 }
@@ -105,18 +160,13 @@ export async function apagarConta(email, senha, codigo) {
   return codigo !== undefined ? comConfirmacao(apagar) : apagar();
 }
 
-// Chaves do app no navegador ligadas à pessoa (espaço ativo, tutoriais,
-// convite pendente). O tema fica: é do aparelho, não da conta.
+// Chaves do app no navegador ligadas à pessoa (as que levam o id: espaço
+// ativo, tutoriais...) e o convite pendente. As do aparelho (tema, olho)
+// ficam: não são da conta (utils/armazenamento.js).
 function apagarDadosLocais(usuarioId) {
-  try {
-    Object.keys(localStorage)
-      .filter(
-        (chave) =>
-          chave === "convite_pendente" ||
-          (usuarioId && chave.includes(usuarioId)),
-      )
-      .forEach((chave) => localStorage.removeItem(chave));
-  } catch {
-    // sem localStorage: nada foi guardado
-  }
+  apagarLocalSe(
+    (chave) =>
+      chave === CHAVES.convitePendente ||
+      (!!usuarioId && chave.includes(usuarioId)),
+  );
 }

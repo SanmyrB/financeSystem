@@ -8,12 +8,25 @@ vi.mock("./espacoAtivo", async () =>
   (await import("./testes/supabaseFalso")).espacoAtivoFalso,
 );
 
-const { FRESCO_MS, TUDO, limparCache, tamanhoDoCache } = await import("./cache");
+const {
+  FRESCO_MS,
+  TUDO,
+  derivada,
+  juntas,
+  leituraFixa,
+  leituraQueEspera,
+  limparCache,
+  tamanhoDoCache,
+} = await import("./cache");
 const searchData = await import("./searchData");
 const searchCards = await import("./searchCards");
 const searchCategory = await import("./searchCategory");
 const investimentos = await import("./investimentos");
 const familia = await import("./familia");
+const convite = await import("./convite");
+const categoriasDivididas = await import("./categoriasDivididas");
+const janelaDaFamilia = await import("./janelaDaFamilia");
+const saldoDaCasa = await import("./saldoDaCasa");
 const primeiroAcesso = await import("./primeiroAcesso");
 const avisos = await import("./avisos");
 
@@ -23,15 +36,24 @@ const MODULOS = {
   searchCategory,
   investimentos,
   familia,
+  convite,
+  categoriasDivididas,
+  janelaDaFamilia,
+  saldoDaCasa,
   primeiroAcesso,
   avisos,
 };
 
-// Funções exportadas dos serviços, com o módulo de onde vêm
+// Funções exportadas dos serviços, com o módulo de onde vêm. Uma função
+// reexportada por outro módulo (calço) conta uma vez só.
+const vistas = new Set();
 const exportadas = Object.entries(MODULOS).flatMap(([modulo, m]) =>
   Object.entries(m)
-    .filter(([, f]) => typeof f === "function")
-    .map(([nome, f]) => ({ modulo, nome, f })),
+    .filter(([, f]) => typeof f === "function" && !vistas.has(f))
+    .map(([nome, f]) => {
+      vistas.add(f);
+      return { modulo, nome, f };
+    }),
 );
 const leiturasComCache = exportadas.filter((e) => e.f.agora);
 const gravacoes = exportadas.filter((e) => e.f.invalida);
@@ -40,7 +62,6 @@ const gravacoes = exportadas.filter((e) => e.f.invalida);
 // dia (convite, Família, configuração inicial) ou não são do espaço
 const LEITURAS_SEM_CACHE = [
   "cartoesPagosPelaCarteira",
-  "buscarMetasRegra",
   "buscarFamilia",
   "buscarConviteAtivo",
   "verConvite",
@@ -66,6 +87,7 @@ const ARGUMENTOS = {
   buscarAportesDaFamilia: [],
   buscarSaidasDaFamilia: ["f1"],
   buscarAcertos: ["f1"],
+  buscarDadosDoSaldo: ["f1"],
   buscarCompartilhamentos: ["f1"],
   buscarCategoriasPessoais: [],
   buscarCategoriasDaFamilia: ["f1"],
@@ -86,6 +108,7 @@ const ARGUMENTOS = {
   buscarCarteirasDeConta: [],
   buscarDadosInvestimentos: ["2026-12-13"],
   buscarMetasCalculadas: ["2026-12-13"],
+  buscarPaginaDeInvestimentos: ["2026-12-13"],
   buscarLixeira: [],
   buscarAvisos: [],
   souAdministrador: [],
@@ -99,7 +122,6 @@ const ARGUMENTOS_GRAVACAO = {
   pagarFatura: [{ cartaoId: 1, vencimento: "2026-12-10", valor: 10, data: "2026-12-10" }],
   registrarAtualizacao: [{ aplicacao_id: 1, data: "2026-12-13", saldo: 10 }],
   enviarMensagem: [{ titulo: "Oi", texto: "Texto" }],
-  salvarMetasRegra: [{ necessidades: 50, superfluos: 30, investimentos: 20 }],
 };
 
 // O que cada gravação tira do cache (tabelas do banco em que ela mexe)
@@ -128,7 +150,6 @@ const INVALIDA = {
   criarCategoria: ["categorias"],
   atualizarCategoria: ["categorias", "lancamentos"], // privada marca os lançamentos
   salvarOrcado: ["categorias"],
-  salvarMetasRegra: ["espacos"],
   ligarCategoria: ["carteira_categorias"],
   desligarCategoria: ["carteira_categorias"],
   salvarCreditoMensal: ["carteiras"],
@@ -442,5 +463,58 @@ describe("proteções contra gravação ou leitura nova esquecida", () => {
     }
     const { f } = leiturasComCache.find((e) => e.nome === nome);
     expect([...lidas].filter((t) => !f.tabelas.includes(t))).toEqual([]);
+  });
+});
+
+// Leituras montadas de outras (sem consulta própria): usam o cache delas
+describe("derivada, juntas e leituras fixas", () => {
+  // Leitura de mentira: conta as consultas e tem cache só depois da primeira
+  function leituraDe(valor, tabelas) {
+    let guardado;
+    const f = async (...args) => {
+      f.consultas++;
+      guardado = valor(...args);
+      return guardado;
+    };
+    f.consultas = 0;
+    f.agora = () => guardado;
+    f.tabelas = tabelas;
+    return f;
+  }
+
+  it("derivada transforma o resultado e o que já está no cache", async () => {
+    const base = leituraDe((mes) => ({ mes, lista: [1, 2] }), ["lancamentos"]);
+    const contar = derivada(base, (d, mes) => `${mes}: ${d.lista.length}`);
+    expect(contar.agora("2026-12")).toBeUndefined();
+    expect(await contar("2026-12")).toBe("2026-12: 2");
+    expect(contar.agora("2026-12")).toBe("2026-12: 2");
+    expect(contar.tabelas).toEqual(["lancamentos"]);
+    expect(base.consultas).toBe(1);
+  });
+
+  it("juntas só tem cache quando todas têm, e junta as tabelas", async () => {
+    const a = leituraDe(() => "a", ["cartoes"]);
+    const b = leituraDe(() => "b", ["faturas_pagas", "cartoes"]);
+    const ambas = juntas([a, b], ([x, y]) => x + y);
+    expect(ambas.tabelas.sort()).toEqual(["cartoes", "faturas_pagas"]);
+    await a();
+    expect(ambas.agora()).toBeUndefined();
+    expect(await ambas()).toBe("ab");
+    expect(ambas.agora()).toBe("ab");
+  });
+
+  it("leituraFixa não consulta nada, e a que espera nunca termina", async () => {
+    const nula = leituraFixa(null);
+    expect(nula.agora()).toBeNull();
+    expect(await nula()).toBeNull();
+    expect(nula.tabelas).toEqual([]);
+    // "ainda sem dados": a tela fica como carregando
+    expect(leituraFixa(undefined).agora()).toBeUndefined();
+    expect(leituraQueEspera.agora()).toBeUndefined();
+    const corrida = await Promise.race([
+      leituraQueEspera().then(() => "terminou"),
+      new Promise((r) => setTimeout(() => r("ainda esperando"), 20)),
+    ]);
+    expect(corrida).toBe("ainda esperando");
   });
 });

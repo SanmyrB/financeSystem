@@ -10,6 +10,8 @@ import {
   paginaSemDados,
   VERSAO_DO_APP,
 } from "./registroDeErros";
+import { FUSO } from "./datas";
+import { ROTAS, rotaDoConvite } from "./rotas";
 
 // Para trocar o e-mail ou o prazo, é só aqui. É o Gmail do A Par, o mesmo
 // que envia os e-mails do login (SMTP próprio no Supabase). O contato da
@@ -19,33 +21,34 @@ export const SUPORTE = {
   prazo: "2 dias úteis",
 };
 
+// As páginas do app (o que vem depois da aba também conta como a aba)
 const PAGINAS = {
-  inicio: "Início",
-  transações: "Transações",
-  carteira: "Carteira",
-  orçamento: "Orçamento",
-  investimentos: "Metas e investimentos",
-  configuracoes: "Configurações",
+  [ROTAS.inicio]: "Início",
+  [ROTAS.transacoes]: "Transações",
+  [ROTAS.carteira]: "Carteira",
+  [ROTAS.orcamento]: "Orçamento",
+  [ROTAS.investimentos]: "Metas e investimentos",
+  [ROTAS.configuracoes]: "Configurações",
 };
+// As de fora do app, só pelo endereço exato
 const OUTRAS = {
-  "/": "Entrada",
-  "/primeiro-acesso": "Configuração inicial",
-  "/reset-password": "Esqueci a senha",
-  "/new-password": "Nova senha",
-  "/privacidade": "Política de Privacidade",
-  "/termos": "Termos de Uso",
+  [ROTAS.entrada]: "Entrada",
+  [ROTAS.primeiroAcesso]: "Configuração inicial",
+  [ROTAS.redefinirSenha]: "Esqueci a senha",
+  [ROTAS.novaSenha]: "Nova senha",
+  [ROTAS.privacidade]: "Política de Privacidade",
+  [ROTAS.termos]: "Termos de Uso",
 };
 
 // "/home/transa%C3%A7%C3%B5es" -> "Transações"
 export function nomeDaPagina(pathname) {
   const p = paginaSemDados(pathname);
-  const aba = p.match(/^\/home\/([^/]+)/)?.[1];
+  const aba = p.match(new RegExp(`^${ROTAS.home}/[^/]+`))?.[0];
   if (aba && PAGINAS[aba]) return PAGINAS[aba];
-  if (p.startsWith("/convite/")) return "Convite da Família";
+  if (p.startsWith(rotaDoConvite(""))) return "Convite da Família";
   return OUTRAS[p] ?? p;
 }
 
-const FUSO = "America/Sao_Paulo";
 const dataEHora = (d) =>
   d.toLocaleString("pt-BR", { timeZone: FUSO, dateStyle: "short", timeStyle: "short" });
 const hora = (d) =>

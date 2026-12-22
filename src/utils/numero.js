@@ -55,3 +55,32 @@ export function paraNumero(texto) {
   if (!Number.isFinite(n)) return NaN;
   return negativo && n !== 0 ? -n : n;
 }
+
+// Valor do banco ou digitado como número: null, "" e "abc" contam como 0
+export const valor = (v) => Number(v) || 0;
+
+// 1234.5 -> "1234,50": o valor que vai para um campo de edição
+export const paraCampo = (v) => Number(v).toFixed(2).replace(".", ",");
+
+// 1234.5 -> "1.234,50" | null -> "": o valor orçado no campo leve do
+// Orçamento, que parece texto até o clique
+export const paraTexto = (v) =>
+  v === null || v === undefined
+    ? ""
+    : Number(v).toLocaleString("pt-BR", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      });
+
+// 12.345 -> 12.35: o valor arredondado no centavo
+export const arredondarCentavos = (v) => Math.round(v * 100) / 100;
+
+// Abaixo de meio centavo, a diferença é zero (a conta fechou)
+export const MEIO_CENTAVO = 0.005;
+
+// Metade dos valores fica acima, metade abaixo
+export function mediana(vals) {
+  const v = [...vals].sort((a, b) => a - b);
+  const m = Math.floor(v.length / 2);
+  return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2;
+}

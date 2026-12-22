@@ -1,13 +1,15 @@
 // ---------- Revisão da semana (no Início) ----------
 //
 // Fica pronta no domingo às 15h (horário de Brasília), junto com a virada
-// da semana do ninho (utils/ninho.js), e mostra a semana de domingo a
+// da semana do ninho (momento, em utils/datas.js), e mostra a semana de domingo a
 // sábado que acabou de fechar: quanto entrou, quanto saiu e a categoria
 // cujo gasto mais se afastou da média das 4 semanas anteriores.
 // Mesmas regras do resto do app (utils/metricas.js): investir não é gasto,
 // e transferência e pagamento de fatura não entram.
-import { momento, somarDias } from "./ninho";
+import { momento, somarDias } from "./datas";
 import { sobraDoMes } from "./metricas";
+import { SEM_CATEGORIA } from "./categorias";
+import { valor as num } from "./numero";
 
 export const SEMANAS_COMPARADAS = 4;
 
@@ -23,7 +25,6 @@ export function semanaDaRevisao(agora = new Date()) {
   };
 }
 
-const num = (v) => Number(v) || 0;
 // Na comparação entram só os gastos que variam de semana a semana. Os
 // fixos (aluguel, escola) caem uma vez por mês e sempre "mudariam" muito;
 // investimento não é gasto. Os dois continuam no total de "Saiu"/"Investiu".
@@ -35,7 +36,7 @@ const variaNaSemana = (l) =>
 function gastosPorCategoria(lista) {
   const m = new Map();
   for (const l of lista.filter(variaNaSemana)) {
-    const id = l.categoria_id ?? "sem";
+    const id = l.categoria_id ?? SEM_CATEGORIA;
     const c = m.get(id) ?? {
       nome: l.categorias?.nome || "Sem categoria",
       valor: 0,

@@ -12,6 +12,8 @@
 // se: o passo só entra quando a página liga essa condição (ex.: as faturas
 //   só existem para quem tem cartão)
 
+import { MESES_DA_RESERVA } from "./investimentos";
+
 export const TUTORIAIS = {
   // O do Início é curto de propósito (dez/2026): quem testou achou o app
   // com informação demais. Só o essencial para começar; o resto cada aba
@@ -187,7 +189,7 @@ export const TUTORIAIS = {
       alvo: ["metas"],
       titulo: "Suas metas",
       texto:
-        "Cada meta mostra quanto falta e quanto guardar por mês para chegar no prazo. A reserva de emergência é calculada com base nos seus gastos dos últimos 6 meses.",
+        `Cada meta mostra quanto falta e quanto guardar por mês para chegar no prazo. A reserva de emergência é calculada com base nos seus gastos dos últimos ${MESES_DA_RESERVA} meses.`,
     },
     {
       id: "patrimonio",

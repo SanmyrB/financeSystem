@@ -1,5 +1,5 @@
-import { supabase } from "./connectionLogin";
 import { escopoAgora, escopoAtivo } from "./espacoAtivo";
+import { aoMudarDeSessao, usuarioDaSessao } from "./sessao";
 
 // ---------------------------------------------------------------------
 // Cache das leituras, para trocar de página sem refazer tudo nem mostrar
@@ -81,11 +81,55 @@ export function comCache(nome, tabelas, ler) {
   };
   buscar.agora = (...args) => {
     const escopo = escopoAgora();
-    if (!escopo || escopo.usuario !== usuarioDaSessao) return undefined;
+    if (!escopo || escopo.usuario !== usuarioDaSessao()) return undefined;
     const entrada = entradas.get(chaveDe(escopo, nome, args));
     return entrada?.temDados ? entrada.dados : undefined;
   };
   buscar.tabelas = tabelas;
+  return buscar;
+}
+
+// Leitura feita do resultado de outra, sem consulta própria: usa o cache
+// dela e devolve transformar(dados, ...args).
+export function derivada(leitura, transformar) {
+  const buscar = async (...args) => transformar(await leitura(...args), ...args);
+  buscar.agora = (...args) => {
+    const dados = leitura.agora(...args);
+    return dados === undefined ? undefined : transformar(dados, ...args);
+  };
+  buscar.tabelas = leitura.tabelas;
+  return buscar;
+}
+
+// Leitura que não vai ao banco: devolve sempre valor, também no .agora.
+// Hook não pode ser condicional, mas a leitura passada a useLeitura pode:
+// quando a de verdade não se aplica (sem Família, espaço pessoal), a tela
+// passa uma destas. leituraFixa(undefined) fica como "ainda sem dados".
+export function leituraFixa(valor) {
+  const ler = async () => valor;
+  ler.agora = () => valor;
+  ler.tabelas = [];
+  return ler;
+}
+
+// Leitura que nunca termina: a tela fica no esqueleto (enquanto ainda não
+// se sabe de onde ler, services/fontesDoMes.js)
+export function leituraQueEspera() {
+  return new Promise(() => {});
+}
+leituraQueEspera.agora = () => undefined;
+leituraQueEspera.tabelas = [];
+
+// Várias leituras com os mesmos argumentos, juntas: combinar([a, b, ...]).
+// .agora só devolve algo quando todas já estão no cache.
+export function juntas(leituras, combinar) {
+  const buscar = async (...args) =>
+    combinar(await Promise.all(leituras.map((l) => l(...args))));
+  buscar.agora = (...args) => {
+    const lidas = leituras.map((l) => l.agora(...args));
+    return lidas.includes(undefined) ? undefined : combinar(lidas);
+  };
+  buscar.tabelas = [...new Set(leituras.flatMap((l) => l.tabelas))];
   return buscar;
 }
 
@@ -119,10 +163,7 @@ export const tamanhoDoCache = () => entradas.size;
 
 // Saiu da conta ou entrou outra pessoa: nada do cache fica para trás.
 // (O primeiro aviso, ao abrir o app, só diz quem é: a memória está vazia.)
-let usuarioDaSessao = null;
-supabase.auth.onAuthStateChange((evento, sessao) => {
-  const usuario = sessao?.user?.id ?? null;
-  const trocou = usuarioDaSessao !== null && usuario !== usuarioDaSessao;
+aoMudarDeSessao((evento, usuario, anterior) => {
+  const trocou = anterior !== null && usuario !== anterior;
   if (evento === "SIGNED_OUT" || trocou) limparCache();
-  usuarioDaSessao = usuario;
 });

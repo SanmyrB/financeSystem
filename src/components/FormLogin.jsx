@@ -1,7 +1,9 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { supabase } from "../services/connectionLogin";
+import { Link, useNavigate } from "react-router-dom";
+import { entrar } from "../services/perfil";
+import { ROTAS } from "../utils/rotas";
 import Input from "./input";
+import CampoSenha from "./CampoSenha";
 import Button from "./button";
 
 export default function FormLogin() {
@@ -18,18 +20,16 @@ export default function FormLogin() {
     e.preventDefault();
     setErro("");
     setEnviando(true);
-    const { error } = await supabase.auth.signInWithPassword(formData);
-    setEnviando(false);
-    if (error) {
+    try {
+      await entrar(formData.email, formData.password);
+    } catch {
+      // Qualquer falha vira a mesma frase, que não diz se o e-mail tem conta
+      setEnviando(false);
       setErro("E-mail ou senha inválidos.");
       return;
     }
-    navigate("/home");
-  }
-
-  async function handleForgotPassword(e) {
-    e.preventDefault();
-    navigate("/reset-password");
+    setEnviando(false);
+    navigate(ROTAS.home);
   }
 
   return (
@@ -46,22 +46,20 @@ export default function FormLogin() {
         value={formData.email}
         onChange={handleChange}
       />
-      <Input
+      <CampoSenha
         label="Senha"
-        type="password"
         name="password"
         required
         value={formData.password}
         onChange={handleChange}
         erro={erro}
       />
-      <a
-        href="#"
-        onClick={handleForgotPassword}
+      <Link
+        to={ROTAS.redefinirSenha}
         className="my-2 text-sm text-secundaria hover:underline"
       >
         Esqueceu a senha?
-      </a>
+      </Link>
       <Button type="submit" carregando={enviando}>
         Entrar
       </Button>

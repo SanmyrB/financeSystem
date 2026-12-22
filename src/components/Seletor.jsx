@@ -1,12 +1,13 @@
 import { ChevronDown } from "lucide-react";
 
-// Select com a mesma cara dos inputs do projeto (sem a seta nativa do navegador).
+// Select com a mesma cara dos inputs do projeto (classe "campo"), com a seta
+// desenhada no lugar da nativa do navegador e a borda que acende no hover.
 export default function Seletor({ className = "", children, ...props }) {
   return (
     <div className={`relative min-w-0 ${className}`}>
       <select
         {...props}
-        className="h-11 w-full cursor-pointer appearance-none truncate rounded-lg border border-borda bg-superficie pl-3.5 pr-9 text-grafite transition hover:border-ardosia focus:outline-none focus:ring-4 focus:ring-celeste/60 disabled:cursor-not-allowed disabled:opacity-50"
+        className="campo cursor-pointer appearance-none truncate pr-9 transition hover:border-ardosia disabled:cursor-not-allowed"
       >
         {children}
       </select>

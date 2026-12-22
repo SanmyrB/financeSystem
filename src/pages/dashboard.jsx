@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState, useEffect, useMemo } from "react";
+import { lazy, Suspense, useMemo, useState } from "react";
 import { Link, useOutletContext } from "react-router-dom";
 import {
   AlertTriangle,
@@ -14,22 +14,14 @@ import TutorialDaPagina from "../components/TutorialDaPagina";
 import NinhoDoRenato from "../components/NinhoDoRenato";
 import RevisaoDaSemana from "../components/RevisaoDaSemana";
 import SaldoDaCasa from "../components/SaldoDaCasa";
-import { jogoLigado } from "../utils/ninho";
+import FaixaDeErro from "../components/FaixaDeErro";
 import Esqueleto from "../components/Esqueleto";
-import useMoeda from "../hooks/useMoeda";
 import SeletorMes from "../components/selectMonth";
-import {
-  buscarLancamentosDoMes,
-  buscarLimitesDeData,
-  buscarSaldoAte,
-  buscarGastosEntre,
-} from "../services/searchData";
-import {
-  buscarJanelaDoMes,
-  buscarJanelaEntre,
-  buscarJanelaPorData,
-  buscarLimitesDaJanela,
-} from "../services/familia";
+import { COR_DA_BARRA } from "../components/corDaSituacao";
+import useMoeda from "../hooks/useMoeda";
+import useLeitura from "../hooks/useLeitura";
+import { juntas, leituraFixa } from "../services/cache";
+import { fontesDoEspaco } from "../services/fontesDoMes";
 import { buscarCategorias, buscarHistorico } from "../services/searchCategory";
 import { buscarMetasCalculadas } from "../services/investimentos";
 import {
@@ -37,10 +29,20 @@ import {
   buscarComprasNoCredito,
   buscarFaturasPagas,
 } from "../services/searchCards";
+import { jogoLigado } from "../utils/ninho";
 import { inicioDaBusca, proximasFaturas } from "../utils/cartao";
 import { avisosDoInicio } from "../utils/atencao";
-import { periodoDoMes } from "../utils/data";
-import { janelaHistorico, orcadosDasCategorias } from "../utils/orcamento";
+import {
+  hojeISO,
+  janelaHistorico,
+  nomeDoMes,
+  periodoDoMes,
+  somarMes,
+} from "../utils/datas";
+import { plural } from "../utils/texto";
+import { mensagemDoErro } from "../utils/erros";
+import { ROTAS } from "../utils/rotas";
+import { orcadosDasCategorias } from "../utils/orcamento";
 import { mesesDaJanela, previsaoDaSobra } from "../utils/previsao";
 import { orcadoDasMetas } from "../utils/investimentos";
 import { orcadosPorNome } from "../utils/compartilhamentos";
@@ -51,12 +53,16 @@ import {
   ritmoComparado,
   porCategoria,
   orcadoPorGrupo,
-  mesAntes,
 } from "../utils/metricas";
+import {
+  MESES_DO_HISTORICO,
+  mesDaFrase,
+  restaOuPassou,
+  rotuloDoMes,
+  tempoDoMes,
+  textoDoResumo,
+} from "../utils/resumoDoMes";
 
-const MESES_TIPICO = 6;
-// Meses anteriores usados na previsão da sobra (mesma janela do Orçamento)
-const MESES_PREVISAO = 6;
 const MAX_CATEGORIAS = 7;
 
 // Os gráficos (e a biblioteca recharts, a maior parte do código desta
@@ -80,17 +86,7 @@ const lembrarGraficos = (abertos) => {
   lembrado.graficosAbertos = abertos;
 };
 
-// Faturas ainda não pagas, pelo que já está no cache (ou nenhuma)
-function faturasDoCache() {
-  const desde = inicioDaBusca();
-  const cartoes = buscarCartoes.agora();
-  const compras = buscarComprasNoCredito.agora(desde);
-  const pagas = buscarFaturasPagas.agora(desde);
-  return cartoes && compras && pagas
-    ? proximasFaturas(cartoes, compras, pagas)
-    : [];
-}
-
+// Um ícone para cada tipo de aviso de avisosDoInicio (utils/atencao.js)
 const ICONE_DO_AVISO = {
   fatura: CreditCard,
   orcado: HandCoins,
@@ -98,60 +94,25 @@ const ICONE_DO_AVISO = {
   meta: Target,
 };
 
-const COR_BARRA = {
-  ok: "bg-ardosia",
-  meta_ok: "bg-entrada",
-  atencao: "bg-alerta",
-  estourou: "bg-erro",
-};
-
-// Datas das leituras do mês: as mesmas no useEffect e na consulta ao cache
-function datasDoMes({ ano, mes }) {
-  const { inicio, fim } = periodoDoMes(ano, mes);
-  const antes = mesAntes(ano, mes, MESES_TIPICO);
-  return {
-    inicio,
-    fim,
-    inicioAntes: periodoDoMes(antes.ano, antes.mes).inicio,
-  };
-}
-
-// Janela da mediana da previsão: os meses antes do mês atual
-function janelaDaPrevisao() {
-  const hoje = new Date();
-  return janelaHistorico(
-    hoje.getFullYear(),
-    hoje.getMonth() + 1,
-    MESES_PREVISAO,
-  );
-}
-
-// De onde vêm os números. No espaço pessoal, dos lançamentos; na Família,
-// da janela: os gastos que cada pessoa divide (services/familia.js), sem
-// saldo de contas
+// Vazios das leituras (constantes, para não mudarem a cada desenho)
+const NENHUM = [];
+const MES_VAZIO = { lista: NENHUM };
 const SEM_SALDO = { total: 0, porCarteira: {} };
-const semSaldo = Object.assign(async () => SEM_SALDO, { agora: () => SEM_SALDO });
-const PESSOAL = {
-  doMes: buscarLancamentosDoMes,
-  saldo: buscarSaldoAte,
-  entre: buscarGastosEntre,
-  limites: buscarLimitesDeData,
-};
-const DA_FAMILIA = {
-  doMes: buscarJanelaDoMes,
-  saldo: semSaldo,
-  entre: buscarJanelaEntre,
-  limites: buscarLimitesDaJanela,
-};
+const SEM_LIMITES = {};
 
-// O mês que já está no cache (services/cache.js), ou null se falta algo
-function mesDoCache(periodo, fontes) {
-  const { inicio, fim, inicioAntes } = datasDoMes(periodo);
-  const doMes = fontes.doMes.agora(inicio, fim);
-  const saldo = fontes.saldo.agora(fim);
-  const anteriores = fontes.entre.agora(inicioAntes, inicio);
-  return doMes && saldo && anteriores ? { doMes, saldo, anteriores } : null;
-}
+// O que a página não precisa ler agora (as faturas na Família, o mês
+// anterior fora do fechamento)
+const NADA = leituraFixa(undefined);
+
+// As compras no crédito e as faturas pagas desde a mesma data, para as
+// faturas ainda não pagas
+const lerComprasEPagas = juntas(
+  [buscarComprasNoCredito, buscarFaturasPagas],
+  ([compras, pagas]) => ({ compras, pagas }),
+);
+
+// A Família não recebe lançamentos: cada um lança no próprio espaço
+const NOVA_TRANSACAO = { rotuloAcao: "Nova transação", Modal: ModalTransacao };
 
 // Seção direto no amarelo, sem caixa: só o título e o conteúdo
 // nivel: a tag do título (h3 dentro dos gráficos do mês)
@@ -161,10 +122,9 @@ function Secao({
   children,
   className = "",
   nivel: Titulo = "h2",
-  ...resto
 }) {
   return (
-    <section className={`flex min-w-0 flex-col ${className}`} {...resto}>
+    <section className={`flex min-w-0 flex-col ${className}`}>
       <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
         <Titulo className="text-xl font-medium">{titulo}</Titulo>
         {extra}
@@ -173,68 +133,6 @@ function Secao({
     </section>
   );
 }
-
-// O mês em relação a hoje: muda o tempo do verbo da frase do resumo
-function tempoDoMes({ ano, mes }, anoHoje, mesHoje) {
-  const a = ano * 12 + mes;
-  const b = anoHoje * 12 + mesHoje;
-  if (a < b) return "passado";
-  return a > b ? "futuro" : "atual";
-}
-
-const maiuscula = (t) => t.charAt(0).toUpperCase() + t.slice(1);
-
-// A frase principal do Início: quanto sobra (ou falta) no mês
-function fraseDaSobra({ r, tempo, mes, vazio, mostrar }) {
-  if (vazio)
-    return tempo === "passado"
-      ? `Nenhum lançamento em ${mes}.`
-      : `Nenhum lançamento em ${mes} ainda.`;
-  if (tempo === "futuro")
-    return r.saidas > 0
-      ? `${maiuscula(mes)} já tem ${mostrar(r.saidas)} em saídas.`
-      : `${maiuscula(mes)} já tem ${mostrar(r.entradas)} em entradas.`;
-  if (r.sobra > 0)
-    return `${tempo === "passado" ? "Sobraram" : "Sobram"} ${mostrar(r.sobra)} em ${mes}.`;
-  if (r.sobra < 0)
-    return `Em ${mes}, saiu ${mostrar(-r.sobra)} a mais do que entrou.`;
-  return `Em ${mes}, entrou o mesmo que saiu.`;
-}
-
-// Na Família, que cuida só dos gastos da casa (sem entradas): quanto
-// saiu no mês, no lugar da sobra
-function fraseDosGastos({ r, tempo, mes, vazio, mostrar }) {
-  if (vazio || r.saidas <= 0)
-    return tempo === "passado"
-      ? `Nenhum gasto da casa em ${mes}.`
-      : `Nenhum gasto da casa em ${mes} ainda.`;
-  if (tempo === "futuro")
-    return `${maiuscula(mes)} já tem ${mostrar(r.saidas)} em gastos da casa.`;
-  return tempo === "passado"
-    ? `Os gastos da casa somaram ${mostrar(r.saidas)} em ${mes}.`
-    : `Os gastos da casa somam ${mostrar(r.saidas)} em ${mes} até agora.`;
-}
-
-// Como o mês deve fechar (só no mês atual; utils/previsao.js)
-function fraseDaPrevisao(p, mostrar) {
-  const fecha = (v) =>
-    v >= 0 ? `fecha com ${mostrar(v)}` : `fecha ${mostrar(-v)} no vermelho`;
-  let texto = `Pagando só os fixos que faltam, o mês ${fecha(p.sobra)}.`;
-  if (p.comOrcado != null)
-    texto += ` Com os gastos variáveis até o orçado, ${fecha(p.comOrcado)}.`;
-  return texto;
-}
-
-function fraseDosAportes(r, mostrar) {
-  return r.sobraDepois >= 0
-    ? `Depois do que você guardou, ficam ${mostrar(r.sobraDepois)}.`
-    : `Depois do que você guardou, faltam ${mostrar(-r.sobraDepois)}.`;
-}
-
-// O mês vai fechar no vermelho? Então a frase vem com uma ação, para a
-// notícia ruim não afastar a pessoa do app
-const previsaoNoVermelho = (p) =>
-  !!p && (p.sobra < 0 || (p.comOrcado != null && p.comOrcado < 0));
 
 // Um valor da faixa de baixo do resumo
 function Valor({ rotulo, valor, esperando, mostrar, children }) {
@@ -286,8 +184,8 @@ function ComoChegamos({ previsao: p, mostrar }) {
         )}
         <p className="mt-2">
           O esperado de cada categoria é o orçado ou, sem orçado, o normal dos
-          últimos 6 meses (a mediana: metade dos meses gastou menos, metade
-          mais). A compra no crédito conta no mês em que a fatura
+          últimos {MESES_DO_HISTORICO} meses (a mediana: metade dos meses
+          gastou menos, metade mais). A compra no crédito conta no mês em que a fatura
           vence.
         </p>
       </div>
@@ -295,7 +193,8 @@ function ComoChegamos({ previsao: p, mostrar }) {
   );
 }
 
-// O resumo do mês: o único bloco que chama atenção na página
+// O resumo do mês: o único bloco que chama atenção na página. As frases
+// vêm de utils/resumoDoMes.js.
 // naFamilia: só os gastos (a Família não cuida das entradas), sem a sobra,
 // a previsão e o saldo das contas
 function Resumo({
@@ -304,24 +203,22 @@ function Resumo({
   previsao,
   tempo,
   mes,
-  rotuloDoMes,
+  rotulo,
   vazio,
   esperando,
   mostrar,
   naFamilia = false,
 }) {
   const carteiras = Object.entries(saldo.porCarteira);
-  const aportes =
-    !naFamilia && !vazio && r.investiu > 0 ? fraseDosAportes(r, mostrar) : "";
-  const linhaDeBaixo = [
-    aportes,
-    previsao ? fraseDaPrevisao(previsao, mostrar) : "",
-    naFamilia
-      ? "São os gastos que cada pessoa divide com a casa, sem a descrição."
-      : "",
-  ]
-    .filter(Boolean)
-    .join(" ");
+  const texto = textoDoResumo({
+    r,
+    previsao,
+    tempo,
+    mes,
+    vazio,
+    mostrar,
+    naFamilia,
+  });
   return (
     <section
       data-tour="resumo"
@@ -336,30 +233,21 @@ function Resumo({
           </div>
         ) : (
           <>
-            <p className="mb-3 text-sm text-nevoa/75">{rotuloDoMes}</p>
+            <p className="mb-3 text-sm text-nevoa/75">{rotulo}</p>
             <h2
               id="titulo-sobra"
               className="max-w-3xl text-balance text-[2rem] font-light leading-[1.08] tracking-tight text-nevoa lg:text-[3.5rem] lg:leading-[1.04]"
             >
-              {(naFamilia ? fraseDosGastos : fraseDaSobra)({
-                r,
-                tempo,
-                mes,
-                vazio,
-                mostrar,
-              })}
+              {texto.frase}
             </h2>
-            {linhaDeBaixo && (
-              <p
-                data-tour="previsao"
-                className="mt-4 max-w-2xl text-base text-nevoa/80"
-              >
-                {linhaDeBaixo}
+            {texto.linhaDeBaixo && (
+              <p className="mt-4 max-w-2xl text-base text-nevoa/80">
+                {texto.linhaDeBaixo}
               </p>
             )}
-            {!naFamilia && previsaoNoVermelho(previsao) && (
+            {texto.ajustarNoOrcamento && (
               <Link
-                to="/home/orçamento"
+                to={ROTAS.orcamento}
                 className="mt-3 inline-block font-semibold text-nevoa underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nevoa focus-visible:ring-offset-2 focus-visible:ring-offset-ardosia"
               >
                 Ver no Orçamento onde dá para ajustar
@@ -421,7 +309,6 @@ function PrecisaDaSuaAtencao({ avisos }) {
     <Secao
       titulo="Precisa da sua atenção"
       extra={<span className="text-sm text-muda">no máximo 3</span>}
-      data-tour="atencao"
     >
       <ul className="divide-y divide-borda/40 rounded-xl border border-borda/60 bg-cartao">
         {avisos.map((a) => {
@@ -449,7 +336,8 @@ function PrecisaDaSuaAtencao({ avisos }) {
   );
 }
 
-function Carregando({ altura = "h-52" }) {
+// Lugar do gráfico (ou da lista) enquanto os dados ou o gráfico não chegam
+function EsqueletoDoGrafico({ altura = "h-52" }) {
   return <Esqueleto className={`block w-full ${altura} rounded-xl`} />;
 }
 
@@ -472,51 +360,18 @@ export default function DashboardPage({ session }) {
   const espacos = useOutletContext();
   // A Família cuida só dos gastos da casa: sem renda, sobra e previsão
   const naFamilia = !!espacos?.naFamilia;
-  // Enquanto os espaços carregam, ainda não se sabe de onde ler
+  // Enquanto os espaços carregam, as leituras do espaço esperam
+  // (services/fontesDoMes.js)
   const espacosProntos = !espacos?.carregando;
-  const fontes = naFamilia ? DA_FAMILIA : PESSOAL;
+  const fontes = fontesDoEspaco(espacos);
 
   const hoje = new Date();
-  const anoHoje = hoje.getFullYear();
-  const mesHoje = hoje.getMonth() + 1;
-  const [periodo, setPeriodo] = useState({ ano: anoHoje, mes: mesHoje });
-  // Voltando à página, o que já está no cache aparece na hora, sem
-  // esqueleto; as buscas abaixo atualizam se estiver velho (services/cache.js)
-  const [doCache] = useState(() =>
-    espacosProntos ? mesDoCache(periodo, fontes) : null,
-  );
-  const [limites, setLimites] = useState(
-    () => (espacosProntos && fontes.limites.agora()) || {},
-  );
-  // A previsão espera a data do primeiro lançamento (a mediana só conta os
-  // meses desde ela), para não aparecer com outro valor por um instante
-  const [limitesOk, setLimitesOk] = useState(
-    () => espacosProntos && fontes.limites.agora() !== undefined,
-  );
-  // O que conta no mês: a compra no crédito pelo mês em que a fatura vence
-  // (utils/competencia.js), inclusive no ritmo de gastos
-  const [lancamentos, setLancamentos] = useState(doCache?.doMes.lista ?? []);
-  const [saldo, setSaldo] = useState(
-    doCache?.saldo ?? { total: 0, porCarteira: {} },
-  );
-
-  const [gastosAntes, setGastosAntes] = useState(doCache?.anteriores ?? []);
-  const [categoriasBanco, setCategoriasBanco] = useState(
-    () => buscarCategorias.agora() ?? [],
-  );
-  const [categoriasOk, setCategoriasOk] = useState(
-    () => buscarCategorias.agora() !== undefined,
-  );
-  // Lançamentos dos meses antes do atual, para o esperado da previsão
-  const [historico, setHistorico] = useState(() => {
-    const j = janelaDaPrevisao();
-    return buscarHistorico.agora(j.inicio, j.fim) ?? null;
-  });
-  const [metas, setMetas] = useState(() => buscarMetasCalculadas.agora() ?? []);
-  // Faturas para os avisos (só no espaço pessoal)
-  const [faturas, setFaturas] = useState(() =>
-    espacosProntos && !naFamilia ? faturasDoCache() : [],
-  );
+  const [periodo, setPeriodo] = useState(() => ({
+    ano: hoje.getFullYear(),
+    mes: hoje.getMonth() + 1,
+  }));
+  const tempo = tempoDoMes(periodo, hoje);
+  const ehMesAtual = tempo === "atual";
   const [graficosAbertos, setGraficosAbertos] = useState(
     () => lembrado.graficosAbertos,
   );
@@ -525,99 +380,92 @@ export default function DashboardPage({ session }) {
     setGraficosAbertos(!graficosAbertos);
   }
 
+  // versao muda a cada lançamento salvo e faz as leituras irem ao banco de
+  // novo, sem esqueleto
   const [versao, setVersao] = useState(0);
 
-  // Fechamento do mês anterior (utils/fechamento.js): só no espaço pessoal,
-  // vendo o mês atual, do dia 1 ao 7
-  const comFechamento =
-    espacosProntos &&
-    !naFamilia &&
-    periodo.ano === anoHoje &&
-    periodo.mes === mesHoje &&
-    mostrarFechamento(hoje);
-  const [mesAnterior, setMesAnterior] = useState(null);
+  // O mês escolhido. Voltando à página, o que já está no cache aparece na
+  // hora, sem esqueleto (hooks/useLeitura.js). O que conta no mês: a compra
+  // no crédito pelo mês em que a fatura vence (utils/competencia.js),
+  // inclusive no ritmo de gastos, que compara com os meses antes
+  const { inicio, fim } = periodoDoMes(periodo.ano, periodo.mes);
+  const antes = janelaHistorico(periodo.ano, periodo.mes, MESES_DO_HISTORICO);
+  const doMes = useLeitura(fontes.doMes, [inicio, fim], {
+    versao,
+    vazio: MES_VAZIO,
+  });
+  const saldoLido = useLeitura(fontes.saldo, [fim], {
+    versao,
+    vazio: SEM_SALDO,
+  });
+  const anteriores = useLeitura(fontes.gastosEntre, [antes.inicio, antes.fim], {
+    versao,
+    vazio: NENHUM,
+  });
+  const esperando =
+    doMes.esperando || saldoLido.esperando || anteriores.esperando;
+  const erroDoMes = doMes.erro ?? saldoLido.erro ?? anteriores.erro;
+  const lancamentos = doMes.dados.lista;
+  const saldo = saldoLido.dados;
+  const gastosAntes = anteriores.dados;
 
-  const chave = `${periodo.ano}-${periodo.mes}-${versao}-${naFamilia}`;
-  const [carregado, setCarregado] = useState(doCache ? chave : null);
-  const esperando = !(carregado ?? "").startsWith(
-    `${periodo.ano}-${periodo.mes}-`,
+  // A previsão espera a data do primeiro lançamento (a mediana só conta os
+  // meses desde ela), para não aparecer com outro valor por um instante
+  const { dados: limitesLidos } = useLeitura(fontes.limites, [], { versao });
+  const limites = limitesLidos ?? SEM_LIMITES;
+  const limitesOk = limitesLidos !== undefined;
+  const { dados: categoriasLidas } = useLeitura(buscarCategorias, [], {
+    versao,
+  });
+  const categoriasBanco = categoriasLidas ?? NENHUM;
+  const categoriasOk = categoriasLidas !== undefined;
+  // Lançamentos dos meses antes do atual, para o esperado da previsão
+  const janela = janelaHistorico(
+    hoje.getFullYear(),
+    hoje.getMonth() + 1,
+    MESES_DO_HISTORICO,
+  );
+  const { dados: historico } = useLeitura(
+    buscarHistorico,
+    [janela.inicio, janela.fim],
+    { versao },
+  );
+  const { dados: metas } = useLeitura(buscarMetasCalculadas, [hojeISO(hoje)], {
+    versao,
+    vazio: NENHUM,
+  });
+
+  // As faturas que ainda não foram pagas, para o aviso de vencimento (só no
+  // espaço pessoal)
+  const comFaturas = espacosProntos && !naFamilia;
+  const { dados: cartoes } = useLeitura(comFaturas ? buscarCartoes : NADA, [], {
+    versao,
+  });
+  const { dados: comprasEPagas } = useLeitura(
+    comFaturas ? lerComprasEPagas : NADA,
+    [inicioDaBusca()],
+    { versao },
+  );
+  const faturas = useMemo(
+    () =>
+      cartoes && comprasEPagas
+        ? proximasFaturas(cartoes, comprasEPagas.compras, comprasEPagas.pagas)
+        : NENHUM,
+    [cartoes, comprasEPagas],
   );
 
-  useEffect(() => {
-    if (!espacosProntos) return;
-    fontes.limites()
-      .then((l) => {
-        setLimites(l);
-        setLimitesOk(true);
-      })
-      .catch(console.error);
-    buscarCategorias()
-      .then((cats) => {
-        setCategoriasBanco(cats);
-        setCategoriasOk(true);
-      })
-      .catch(console.error);
-    const j = janelaDaPrevisao();
-    buscarHistorico(j.inicio, j.fim).then(setHistorico).catch(console.error);
-    buscarMetasCalculadas().then(setMetas).catch(console.error);
-  }, [versao, espacosProntos, fontes]);
-
-  // As faturas que ainda não foram pagas, para o aviso de vencimento
-  useEffect(() => {
-    if (!espacosProntos || naFamilia) return;
-    let ativo = true;
-    const desde = inicioDaBusca();
-    Promise.all([
-      buscarCartoes(),
-      buscarComprasNoCredito(desde),
-      buscarFaturasPagas(desde),
-    ])
-      .then(([cartoes, compras, pagas]) => {
-        if (ativo) setFaturas(proximasFaturas(cartoes, compras, pagas));
-      })
-      .catch(console.error);
-    return () => {
-      ativo = false;
-    };
-  }, [versao, espacosProntos, naFamilia]);
-
-  useEffect(() => {
-    if (!espacosProntos) return;
-    let ativo = true;
-    const { inicio, fim, inicioAntes } = datasDoMes(periodo);
-    Promise.all([
-      fontes.doMes(inicio, fim),
-      fontes.saldo(fim),
-      fontes.entre(inicioAntes, inicio),
-    ])
-      .then(([doMes, saldoAte, anteriores]) => {
-        if (!ativo) return;
-        setLancamentos(doMes.lista);
-        setSaldo(saldoAte);
-        setGastosAntes(anteriores ?? []);
-      })
-      .catch(console.error)
-      .finally(() => ativo && setCarregado(chave));
-    return () => {
-      ativo = false;
-    };
-  }, [periodo, versao, chave, espacosProntos, fontes]);
-
-  // Os lançamentos do mês anterior, pela mesma leitura (e cache) de quando
-  // a pessoa volta um mês no seletor
-  useEffect(() => {
-    if (!comFechamento) return;
-    let ativo = true;
-    const ant = mesAntes(anoHoje, mesHoje, 1);
-    const { inicio, fim } = periodoDoMes(ant.ano, ant.mes);
-    fontes
-      .doMes(inicio, fim)
-      .then((d) => ativo && setMesAnterior({ ...ant, lista: d.lista }))
-      .catch(console.error);
-    return () => {
-      ativo = false;
-    };
-  }, [comFechamento, versao, fontes, anoHoje, mesHoje]);
+  // Fechamento do mês anterior (utils/fechamento.js): só no espaço pessoal,
+  // vendo o mês atual, do dia 1 ao 7. Os lançamentos dele vêm pela mesma
+  // leitura (e cache) de quando a pessoa volta um mês no seletor
+  const comFechamento =
+    espacosProntos && !naFamilia && ehMesAtual && mostrarFechamento(hoje);
+  const anterior = somarMes(hoje.getFullYear(), hoje.getMonth() + 1, -1);
+  const doAnterior = periodoDoMes(anterior.ano, anterior.mes);
+  const { dados: mesAnterior } = useLeitura(
+    comFechamento ? fontes.doMes : NADA,
+    [doAnterior.inicio, doAnterior.fim],
+    { versao },
+  );
 
   const r = useMemo(() => resumo(lancamentos), [lancamentos]);
   // Conta pequena (um mês de lançamentos): sem useMemo
@@ -625,10 +473,7 @@ export default function DashboardPage({ session }) {
     comFechamento && mesAnterior
       ? fraseDoFechamento(
           resumo(mesAnterior.lista),
-          new Date(mesAnterior.ano, mesAnterior.mes - 1).toLocaleDateString(
-            "pt-BR",
-            { month: "long" },
-          ),
+          nomeDoMes(doAnterior.inicio.slice(0, 7)),
           mostrar,
         )
       : null;
@@ -649,13 +494,6 @@ export default function DashboardPage({ session }) {
   }, [orcamentos, categoriasBanco, metas]);
   const dadosCascata = useMemo(() => cascata(r, orcGrupo), [r, orcGrupo]);
 
-  const ehMesAtual = periodo.ano === anoHoje && periodo.mes === mesHoje;
-  const tempo = tempoDoMes(periodo, anoHoje, mesHoje);
-  // Na frase do resumo, o ano só aparece quando não é o atual
-  const soMes = new Date(periodo.ano, periodo.mes - 1).toLocaleDateString(
-    "pt-BR",
-    { month: "long" },
-  );
   const diaHoje = ehMesAtual ? hoje.getDate() : null;
   const ritmo = useMemo(
     () =>
@@ -664,7 +502,7 @@ export default function DashboardPage({ session }) {
         gastosAntes,
         periodo.ano,
         periodo.mes,
-        MESES_TIPICO,
+        MESES_DO_HISTORICO,
         diaHoje,
       ),
     [lancamentos, gastosAntes, periodo, diaHoje],
@@ -674,12 +512,11 @@ export default function DashboardPage({ session }) {
   const previsao = useMemo(() => {
     if (naFamilia || !ehMesAtual || !categoriasOk || !limitesOk || !historico)
       return null;
-    const j = janelaDaPrevisao();
     return previsaoDaSobra({
       lancamentos,
       categorias: categoriasBanco,
       historico,
-      meses: mesesDaJanela(j.inicio, j.fim, limites.min),
+      meses: mesesDaJanela(janela.inicio, janela.fim, limites.min),
     });
   }, [
     naFamilia,
@@ -689,6 +526,8 @@ export default function DashboardPage({ session }) {
     historico,
     lancamentos,
     categoriasBanco,
+    janela.inicio,
+    janela.fim,
     limites.min,
   ]);
   const categorias = useMemo(
@@ -705,36 +544,27 @@ export default function DashboardPage({ session }) {
       ? avisosDoInicio({ faturas, categorias, metas, mostrar })
       : [];
 
-  const nomeMes = new Date(periodo.ano, periodo.mes - 1).toLocaleDateString(
-    "pt-BR",
-    { month: "long", year: "numeric" },
-  );
-  const mesDaFrase = periodo.ano === anoHoje ? soMes : nomeMes;
-  // "Dezembro de 2026", em letra pequena acima da frase grande
-  const rotuloDoMesTodo = nomeMes.charAt(0).toUpperCase() + nomeMes.slice(1);
-
   return (
     <div className="mx-auto flex w-full max-w-screen-2xl flex-col gap-10 p-4 md:p-6 lg:gap-14 lg:p-8 2xl:p-12">
       <Cabecalho
         titulo="Início"
         saudacao
         session={session}
-        // A Família não recebe lançamentos: cada um lança no próprio espaço
-        rotuloAcao={naFamilia ? undefined : "Nova transação"}
-        Modal={naFamilia ? undefined : ModalTransacao}
+        {...(naFamilia ? {} : NOVA_TRANSACAO)}
         onSalvo={() => setVersao((v) => v + 1)}
       >
-        {/* data-tour: elementos que o tutorial destaca (utils/tutoriais.js) */}
-        <div data-tour="mes">
-          <SeletorMes
-            ano={periodo.ano}
-            mes={periodo.mes}
-            min={limites.min}
-            max={limites.max}
-            onChange={(ano, mes) => setPeriodo({ ano, mes })}
-          />
-        </div>
+        <SeletorMes
+          ano={periodo.ano}
+          mes={periodo.mes}
+          min={limites.min}
+          max={limites.max}
+          onChange={(ano, mes) => setPeriodo({ ano, mes })}
+        />
       </Cabecalho>
+
+      <FaixaDeErro>
+        {erroDoMes && mensagemDoErro(erroDoMes, "carregar os dados do mês")}
+      </FaixaDeErro>
 
       {fraseFechamento && (
         <p className="rounded-xl border border-borda/60 bg-cartao px-5 py-3 text-base text-grafite">
@@ -747,8 +577,8 @@ export default function DashboardPage({ session }) {
         saldo={saldo}
         previsao={previsao}
         tempo={tempo}
-        mes={mesDaFrase}
-        rotuloDoMes={rotuloDoMesTodo}
+        mes={mesDaFrase(periodo, hoje)}
+        rotulo={rotuloDoMes(periodo)}
         vazio={semDados}
         esperando={esperando}
         mostrar={mostrar}
@@ -771,18 +601,15 @@ export default function DashboardPage({ session }) {
       <div className="grid grid-cols-1 gap-12 lg:grid-cols-2 lg:gap-16">
         {jogo && <NinhoDoRenato session={session} />}
         <RevisaoDaSemana
+          fontes={fontes}
           desde={limites.min}
           versao={versao}
-          ler={naFamilia ? buscarJanelaPorData : undefined}
-          soGastos={naFamilia}
           largo={!jogo}
-          className={jogo ? "" : "lg:col-span-2"}
         />
       </div>
 
       {/* Gráficos do mês, recolhidos: só abrem quando a pessoa pede */}
       <section
-        data-tour="graficos"
         aria-labelledby="titulo-graficos"
         className="flex flex-col gap-10 lg:gap-14"
       >
@@ -796,7 +623,7 @@ export default function DashboardPage({ session }) {
                 ? "Gastos por categoria e ritmo de gastos"
                 : "Da renda até a sobra, gastos por categoria e ritmo de gastos"}
               {qtdAlerta > 0 &&
-                ` · ${qtdAlerta} ${qtdAlerta === 1 ? "categoria perto ou acima" : "categorias perto ou acima"} do orçado`}
+                ` · ${plural(qtdAlerta, "categoria perto ou acima", "categorias perto ou acima")} do orçado`}
             </p>
           </div>
           <button
@@ -835,7 +662,7 @@ export default function DashboardPage({ session }) {
                 }
               >
                 {esperando ? (
-                  <Carregando altura="h-64" />
+                  <EsqueletoDoGrafico altura="h-64" />
                 ) : semDados ? (
                   <Vazio
                     altura="h-64"
@@ -845,7 +672,7 @@ export default function DashboardPage({ session }) {
                   // No computador, o gráfico acompanha a altura da lista de
                   // categorias ao lado (mínimo de 16rem)
                   <div className="relative h-64 lg:h-auto lg:min-h-64 lg:flex-1">
-                    <Suspense fallback={<Carregando altura="h-full" />}>
+                    <Suspense fallback={<EsqueletoDoGrafico altura="h-full" />}>
                       <GraficoCascata
                         className="absolute inset-0"
                         dados={dadosCascata}
@@ -872,7 +699,7 @@ export default function DashboardPage({ session }) {
               }
             >
               {esperando ? (
-                <Carregando altura="h-64" />
+                <EsqueletoDoGrafico altura="h-64" />
               ) : semDados ? (
                 <Vazio
                   altura="h-64"
@@ -902,9 +729,7 @@ export default function DashboardPage({ session }) {
                             className="pointer-events-none absolute -top-8 left-0 z-10 hidden whitespace-nowrap rounded-lg bg-grafite px-2.5 py-1 text-xs text-cartao shadow-md group-hover:block group-focus:block"
                           >
                             {Math.round(c.pct * 100)}% do orçado,{" "}
-                            {c.restante < 0
-                              ? `passou ${mostrar(-c.restante)}`
-                              : `resta ${mostrar(c.restante)}`}
+                            {restaOuPassou(c.restante, mostrar)}
                           </span>
                         )}
                         <div className="flex justify-between gap-3">
@@ -937,7 +762,7 @@ export default function DashboardPage({ session }) {
                         <div className="h-1.5 rounded-full bg-ardosia/15">
                           <div
                             className={`h-1.5 rounded-full ${
-                              c.orcado ? COR_BARRA[c.situacao] : "bg-ardosia/60"
+                              c.orcado ? COR_DA_BARRA[c.situacao] : "bg-ardosia/60"
                             }`}
                             style={{ width: `${largura}%` }}
                           />
@@ -959,8 +784,8 @@ export default function DashboardPage({ session }) {
                   {mostrar(Math.abs(ritmo.diferenca))}
                 </strong>{" "}
                 {ritmo.diferenca > 0 ? "acima" : "abaixo"} do normal no dia{" "}
-                {ritmo.diaRef}. O normal é a mediana de {ritmo.qtdMeses}{" "}
-                {ritmo.qtdMeses === 1 ? "mês anterior" : "meses anteriores"}.
+                {ritmo.diaRef}. O normal é a mediana de{" "}
+                {plural(ritmo.qtdMeses, "mês anterior", "meses anteriores")}.
               </p>
             )}
             {!esperando && !semDados && ritmo.diferenca == null && (
@@ -969,7 +794,7 @@ export default function DashboardPage({ session }) {
               </p>
             )}
             {esperando ? (
-              <Carregando altura="h-72" />
+              <EsqueletoDoGrafico altura="h-72" />
             ) : semDados ? (
               <Vazio
                 texto={
@@ -979,7 +804,7 @@ export default function DashboardPage({ session }) {
                 }
               />
             ) : (
-              <Suspense fallback={<Carregando altura="h-72" />}>
+              <Suspense fallback={<EsqueletoDoGrafico altura="h-72" />}>
                 <GraficoRitmo
                   pontos={ritmo.pontos}
                   diaHoje={diaHoje}
@@ -994,6 +819,7 @@ export default function DashboardPage({ session }) {
         )}
       </section>
 
+      {/* condicoes: as chaves "se" dos passos do tutorial (utils/tutoriais.js) */}
       <TutorialDaPagina
         nome="dashboard"
         session={session}

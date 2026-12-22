@@ -1,6 +1,9 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { RotateCcw } from "lucide-react";
+import FaixaDeErro from "./FaixaDeErro";
 import Janela from "./Janela";
+import useAcao from "../hooks/useAcao";
+import useLeitura from "../hooks/useLeitura";
 import useMoeda from "../hooks/useMoeda";
 import { buscarLixeira, restaurarDaLixeira } from "../services/searchData";
 import {
@@ -10,14 +13,11 @@ import {
   textoDasParcelas,
   textoDosDias,
 } from "../utils/lixeira";
-import { dataBR } from "../utils/investimentos";
+import { dataBR, diaMesDoMomento } from "../utils/datas";
 import { mensagemDoErro } from "../utils/erros";
-import { avisar } from "../utils/avisos";
 
-const diaDaExclusao = (iso) =>
-  new Date(iso).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
-
-// Uma linha da lixeira: o que era, quando saiu, quanto tempo ainda fica
+// Uma linha da lixeira: o que era, quando saiu, quanto tempo ainda fica.
+// restaurando: a chave do item que está voltando ("" com nenhum)
 function Item({ item, brl, restaurando, onRestaurar }) {
   const parcelas = textoDasParcelas(item);
   const detalhes = [item.rotuloDoTipo, item.categoria, item.conta, parcelas]
@@ -37,7 +37,7 @@ function Item({ item, brl, restaurando, onRestaurar }) {
           </p>
         )}
         <p className="text-xs text-muda">
-          Excluído em {diaDaExclusao(item.excluidoEm)}.{" "}
+          Excluído em {diaMesDoMomento(item.excluidoEm)}.{" "}
           {textoDosDias(diasRestantes(item.excluidoEm))}.
         </p>
       </div>
@@ -49,7 +49,7 @@ function Item({ item, brl, restaurando, onRestaurar }) {
         <button
           type="button"
           onClick={() => onRestaurar(item)}
-          disabled={restaurando !== null}
+          disabled={!!restaurando}
           className="flex items-center gap-1.5 rounded-lg border border-borda px-3 py-1.5 text-xs font-semibold text-grafite transition hover:bg-nevoa focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-celeste/60 disabled:cursor-not-allowed disabled:opacity-50"
         >
           <RotateCcw size={13} aria-hidden />
@@ -60,54 +60,39 @@ function Item({ item, brl, restaurando, onRestaurar }) {
   );
 }
 
+function semRestaurar(err) {
+  return mensagemDoErro(err, "restaurar");
+}
+
 // Conteúdo da janela: só existe enquanto ela está aberta, então cada
 // abertura lê de novo e começa sem erro
 function Conteudo({ onRestaurado }) {
   const { brl } = useMoeda();
-  const [lista, setLista] = useState(() => buscarLixeira.agora());
-  const [erro, setErro] = useState("");
-  const [restaurando, setRestaurando] = useState(null); // chave do item
   const [versao, setVersao] = useState(0);
-
-  useEffect(() => {
-    let ativo = true;
-    buscarLixeira().then(
-      (dados) => ativo && setLista(dados),
-      (err) => {
-        console.error(err);
-        if (ativo) setErro(mensagemDoErro(err, "abrir a lixeira"));
-      },
-    );
-    return () => {
-      ativo = false;
-    };
-  }, [versao]);
+  const { dados: lista, erro: erroAoAbrir } = useLeitura(buscarLixeira, [], {
+    versao,
+  });
+  const { ocupado, erro: erroAoRestaurar, executar } = useAcao(semRestaurar);
 
   async function restaurar(item) {
-    setRestaurando(item.chave);
-    setErro("");
-    try {
-      await restaurarDaLixeira(item.ids);
-      avisar(item.ids.length > 1 ? "Compra restaurada" : "Lançamento restaurado");
-      onRestaurado();
-      setVersao((v) => v + 1);
-    } catch (err) {
-      console.error(err);
-      setErro(mensagemDoErro(err, "restaurar"));
-    } finally {
-      setRestaurando(null);
-    }
+    const voltou = await executar(
+      item.chave,
+      () => restaurarDaLixeira(item.ids),
+      item.ids.length > 1 ? "Compra restaurada" : "Lançamento restaurado",
+    );
+    if (!voltou) return;
+    onRestaurado();
+    setVersao((v) => v + 1);
   }
 
+  const erro =
+    erroAoRestaurar ||
+    (erroAoAbrir ? mensagemDoErro(erroAoAbrir, "abrir a lixeira") : "");
   const itens = lista ? agruparLixeira(lista) : null;
 
   return (
     <div className="flex flex-col gap-3">
-      {erro && (
-        <p role="alert" className="rounded-xl bg-erro-fundo px-4 py-3 text-sm text-erro">
-          {erro}
-        </p>
-      )}
+      <FaixaDeErro>{erro}</FaixaDeErro>
 
       {itens === null ? (
         !erro && <p className="py-6 text-center text-sm text-muda">Abrindo a lixeira…</p>
@@ -123,7 +108,7 @@ function Conteudo({ onRestaurado }) {
               key={item.chave}
               item={item}
               brl={brl}
-              restaurando={restaurando}
+              restaurando={ocupado}
               onRestaurar={restaurar}
             />
           ))}

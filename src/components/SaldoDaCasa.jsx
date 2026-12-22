@@ -2,43 +2,30 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import Button from "./button";
 import Esqueleto from "./Esqueleto";
+import FaixaDeErro from "./FaixaDeErro";
+import useAcao from "../hooks/useAcao";
+import useMembros from "../hooks/useMembros";
 import useMoeda from "../hooks/useMoeda";
+import { mensagemFamilia } from "../services/familia";
 import {
   apagarAcerto,
-  buscarAcertos,
-  buscarDivisoes,
-  buscarGastosDivididos,
-  buscarSaidasDaFamilia,
-  mensagemFamilia,
+  buscarDadosDoSaldo,
   registrarAcerto,
-} from "../services/familia";
+} from "../services/saldoDaCasa";
 import {
-  dataDeHoje,
+  ZERADO,
   fraseDoSaldo,
   saldoPorPar,
   sugestaoDeAcerto,
   textoDoAcerto,
   validarAcerto,
 } from "../utils/divisao";
-import { nomesDosMembros } from "../utils/transacoes";
-import { nomeDoMes } from "../utils/competencia";
-import { paraNumero } from "../utils/numero";
-import { avisar } from "../utils/avisos";
+import { dataBR, hojeISO, mesPorExtenso } from "../utils/datas";
+import { paraNumero, paraTexto } from "../utils/numero";
+import { ROTAS } from "../utils/rotas";
 
-const CAMPO =
-  "h-10 w-full rounded-lg border border-borda bg-cartao px-3 text-sm text-grafite focus:outline-none focus:ring-4 focus:ring-celeste/60";
-
-// "2026-12-17" -> "17/12/2026"
-const dataCurta = (d) => String(d).split("-").reverse().join("/");
-
-// 800 -> "800,00" (o campo de valor)
-const paraCampo = (v) =>
-  v == null
-    ? ""
-    : v.toLocaleString("pt-BR", {
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2,
-      });
+// A faixa de erro deste quadro é mais compacta que a padrão
+const ERRO_COMPACTO = "!rounded-lg !px-3 !py-2";
 
 // Saldo da casa no Início da Família: quem deve a quem entre você e cada
 // pessoa, a conta e os acertos (utils/divisao.js, saldoPorPar). Os gastos
@@ -49,66 +36,46 @@ const paraCampo = (v) =>
 export default function SaldoDaCasa({ familia, versao = 0 }) {
   const membros = familia.membros;
   const { brl, oculto } = useMoeda();
-  // undefined: carregando; null: o SQL ainda não foi rodado
+  const { eu, nomeDe, chave } = useMembros(membros, "");
+  // Um erro só na tela: o da leitura ou o da última ação
+  const { ocupado, erro, setErro, executar } = useAcao(mensagemFamilia);
+  // undefined: carregando
   const [dados, setDados] = useState(undefined);
   const [recarga, setRecarga] = useState(0);
-  const [erro, setErro] = useState("");
-  const [ocupado, setOcupado] = useState("");
   const [detalhes, setDetalhes] = useState(false);
   // { de, para, valor, data } enquanto registra um acerto
   const [form, setForm] = useState(null);
-  // Alguém entrar ou sair muda a conta: lê de novo
-  const pessoas = membros.map((m) => m.id).join(",");
 
   useEffect(() => {
     let ativo = true;
-    Promise.all([
-      buscarGastosDivididos(familia.id),
-      buscarSaidasDaFamilia(familia.id),
-      buscarDivisoes(familia.id),
-      buscarAcertos(familia.id),
-    ])
-      .then(([gastos, saidas, divisoes, acertos]) => {
-        if (!ativo) return;
-        setDados(
-          divisoes && acertos ? { gastos, saidas, divisoes, acertos } : null,
-        );
-      })
-      .catch((err) => ativo && setErro(mensagemFamilia(err)));
+    buscarDadosDoSaldo(familia.id)
+      .then((lidos) => ativo && setDados(lidos))
+      .catch((err) => {
+        console.error(err);
+        if (ativo) setErro(mensagemFamilia(err));
+      });
     return () => {
       ativo = false;
     };
-  }, [familia.id, pessoas, versao, recarga]);
+  }, [familia.id, chave, versao, recarga, setErro]);
 
   const saldo = useMemo(
     () => (dados ? saldoPorPar(dados, membros) : null),
     [dados, membros],
   );
-  const nomes = nomesDosMembros(membros);
-  const eu = membros.find((m) => m.eu)?.id;
-  const nomeDe = (id) => (id === eu ? "Você" : (nomes.get(id)?.nome ?? ""));
-  const hoje = dataDeHoje();
+  const hoje = hojeISO();
 
-  async function executar(qual, acao, aviso) {
-    setOcupado(qual);
-    setErro("");
-    try {
-      await acao();
-      avisar(aviso);
-      setRecarga((v) => v + 1);
-      return true;
-    } catch (err) {
-      setErro(mensagemFamilia(err));
-      return false;
-    } finally {
-      setOcupado("");
-    }
+  // Deu certo: lê o saldo de novo
+  async function gravar(qual, acao, aviso) {
+    const ok = await executar(qual, acao, aviso);
+    if (ok) setRecarga((v) => v + 1);
+    return ok;
   }
 
   function abrirForm() {
     const s = sugestaoDeAcerto(saldo, membros);
     // Com o olho fechado, o valor não aparece no campo
-    setForm({ ...s, valor: oculto ? "" : paraCampo(s.valor), data: hoje });
+    setForm({ ...s, valor: oculto ? "" : paraTexto(s.valor), data: hoje });
     setErro("");
   }
 
@@ -117,7 +84,7 @@ export default function SaldoDaCasa({ familia, versao = 0 }) {
     const acerto = { ...form, valor: paraNumero(form.valor) };
     const problema = validarAcerto(acerto, eu, hoje);
     if (problema) return setErro(problema);
-    const ok = await executar(
+    const ok = await gravar(
       "registrar",
       () => registrarAcerto(familia.id, acerto),
       "Acerto registrado",
@@ -126,24 +93,13 @@ export default function SaldoDaCasa({ familia, versao = 0 }) {
   }
 
   if (erro && dados === undefined)
-    return (
-      <p role="alert" className="rounded-lg bg-erro-fundo px-3 py-2 text-sm text-erro">
-        {erro}
-      </p>
-    );
+    return <FaixaDeErro className={ERRO_COMPACTO}>{erro}</FaixaDeErro>;
   if (dados === undefined)
     return (
       <div className="flex flex-col gap-2">
         <Esqueleto className="h-8 w-80" />
         <Esqueleto className="h-5 w-full max-w-xl" />
       </div>
-    );
-  if (dados === null)
-    return (
-      <p className="text-sm text-muda">
-        O acerto ainda não está disponível. Falta rodar o SQL
-        supabase/acerto-etapa-2.sql.
-      </p>
     );
   if (membros.length < 2)
     return (
@@ -157,7 +113,7 @@ export default function SaldoDaCasa({ familia, versao = 0 }) {
         Para ver o acerto de cada um, combinem quanto cada um paga dos gastos
         da casa em{" "}
         <Link
-          to="/home/configuracoes"
+          to={ROTAS.configuracoes}
           className="font-semibold text-ardosia underline underline-offset-4"
         >
           Configurações › Família
@@ -178,11 +134,7 @@ export default function SaldoDaCasa({ familia, versao = 0 }) {
         </p>
       </div>
 
-      {erro && (
-        <p role="alert" className="rounded-lg bg-erro-fundo px-3 py-2 text-sm text-erro">
-          {erro}
-        </p>
-      )}
+      <FaixaDeErro className={ERRO_COMPACTO}>{erro}</FaixaDeErro>
 
       {/* ---------- Registrar um acerto ---------- */}
       {form ? (
@@ -193,7 +145,7 @@ export default function SaldoDaCasa({ familia, versao = 0 }) {
               <select
                 value={form.de}
                 onChange={(e) => setForm((f) => ({ ...f, de: e.target.value }))}
-                className={CAMPO}
+                className="campo campo-pequeno bg-cartao"
               >
                 {membros.map((m) => (
                   <option key={m.id} value={m.id}>
@@ -207,7 +159,7 @@ export default function SaldoDaCasa({ familia, versao = 0 }) {
               <select
                 value={form.para}
                 onChange={(e) => setForm((f) => ({ ...f, para: e.target.value }))}
-                className={CAMPO}
+                className="campo campo-pequeno bg-cartao"
               >
                 {membros.map((m) => (
                   <option key={m.id} value={m.id}>
@@ -222,7 +174,7 @@ export default function SaldoDaCasa({ familia, versao = 0 }) {
                 inputMode="decimal"
                 value={form.valor}
                 onChange={(e) => setForm((f) => ({ ...f, valor: e.target.value }))}
-                className={`${CAMPO} text-right tabular-nums`}
+                className="campo campo-pequeno bg-cartao text-right tabular-nums"
               />
             </label>
             <label className="flex flex-col gap-1 text-sm">
@@ -232,7 +184,7 @@ export default function SaldoDaCasa({ familia, versao = 0 }) {
                 max={hoje}
                 value={form.data}
                 onChange={(e) => setForm((f) => ({ ...f, data: e.target.value }))}
-                className={CAMPO}
+                className="campo campo-pequeno bg-cartao"
               />
             </label>
           </div>
@@ -298,7 +250,7 @@ export default function SaldoDaCasa({ familia, versao = 0 }) {
                     <td className="whitespace-nowrap py-2 pr-4 text-right">{brl(p.aPagar)}</td>
                     <td className="whitespace-nowrap py-2 pr-4 text-right">{brl(p.acertos)}</td>
                     <td className="whitespace-nowrap py-2 text-right font-semibold text-grafite">
-                      {Math.abs(p.saldo) < 0.005
+                      {Math.abs(p.saldo) < ZERADO
                         ? "em dia"
                         : p.saldo > 0
                           ? `a receber ${brl(p.saldo)}`
@@ -317,9 +269,8 @@ export default function SaldoDaCasa({ familia, versao = 0 }) {
             </p>
             {saldo.fora.quantidade > 0 && saldo.desde && (
               <p className="text-sm text-muda">
-                Os gastos antes de {nomeDoMes(saldo.desde)} de{" "}
-                {saldo.desde.slice(0, 4)} não entram no saldo: ainda não havia
-                divisão combinada.
+                Os gastos antes de {mesPorExtenso(saldo.desde)} não entram no
+                saldo: ainda não havia divisão combinada.
               </p>
             )}
           </div>
@@ -337,7 +288,7 @@ export default function SaldoDaCasa({ familia, versao = 0 }) {
                   >
                     <span>
                       <span className="mr-3 tabular-nums text-muda">
-                        {dataCurta(a.data)}
+                        {dataBR(a.data)}
                       </span>
                       {textoDoAcerto(a, membros, brl)}
                     </span>
@@ -348,7 +299,7 @@ export default function SaldoDaCasa({ familia, versao = 0 }) {
                         className="!w-auto !px-2 !py-1 text-sm"
                         carregando={ocupado === `apagar-${a.id}`}
                         onClick={() =>
-                          executar(`apagar-${a.id}`, () => apagarAcerto(a.id), "Acerto apagado")
+                          gravar(`apagar-${a.id}`, () => apagarAcerto(a.id), "Acerto apagado")
                         }
                       >
                         Apagar

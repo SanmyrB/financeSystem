@@ -9,7 +9,7 @@
 // ("Chrome 131 no Windows") e a versão do app.
 // ---------------------------------------------------------------------
 
-import { semInternet } from "./erros";
+import { SESSAO_VENCIDA, semInternet } from "./erros";
 
 // Commit publicado (vite.config.js); "local" no npm run dev e no preview
 export const VERSAO_DO_APP = import.meta.env.VITE_VERSAO || "local";
@@ -22,8 +22,9 @@ const RUIDO = [
   /^Script error\.?$/i, // erro de script de outro site, sem detalhes
   // Publicação nova: main.jsx recarrega a página sozinho
   /failed to fetch dynamically imported module|importing a module script failed|error loading dynamically imported module|unable to preload css/i,
-  // Sessão vencida: o app já pede para entrar de novo
-  /jwt expired|invalid jwt|refresh token|auth session missing|not authenticated/i,
+  // Sessão vencida ou sem sessão: o app já pede para entrar de novo
+  SESSAO_VENCIDA,
+  /auth session missing/i,
 ];
 const EXTENSAO = /(chrome|moz|safari(-web)?|ms-browser)-extension:\/\//i;
 

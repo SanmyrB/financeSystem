@@ -3,9 +3,9 @@ import {
   BARRO_POR_NINHO,
   etapaDoNinho,
   lerNinho,
-  momento,
   registrarOlhada,
 } from "./ninho";
+import { momento } from "./datas";
 
 // Horários de Brasília (UTC-3). 13/12/2026 é um domingo.
 const em = (dataHora) => new Date(`${dataHora}-03:00`);

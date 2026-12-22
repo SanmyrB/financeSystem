@@ -3,6 +3,7 @@
 // mês anterior fechou. Assim o fim do mês vira um momento (bom, quando
 // sobrou) em vez de passar em branco. Só no espaço pessoal.
 // ---------------------------------------------------------------------
+import { maiuscula } from "./texto";
 
 export const DIAS_DO_FECHAMENTO = 7;
 
@@ -15,7 +16,7 @@ export const mostrarFechamento = (hoje = new Date()) =>
 // null se o mês não teve lançamento.
 export function fraseDoFechamento(r, nome, brl) {
   if (!r || (!r.entradas && !r.saidas && !r.investiu)) return null;
-  const Mes = nome.charAt(0).toUpperCase() + nome.slice(1);
+  const Mes = maiuscula(nome);
   const guardou = r.investiu > 0 ? `, e você guardou ${brl(r.investiu)}` : "";
   if (r.sobra > 0) return `${Mes} fechou com ${brl(r.sobra)} de sobra${guardou}.`;
   if (r.sobra < 0)

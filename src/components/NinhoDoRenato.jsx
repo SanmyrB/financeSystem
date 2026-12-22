@@ -5,6 +5,7 @@ import {
   DIAS_POR_SEMANA,
   etapaDoNinho,
 } from "../utils/ninho";
+import { plural } from "../utils/texto";
 import { AGUADA, Galho, Passaro } from "./Gravuras";
 
 // O ninho do Renato, no Início. Abrir o Início já é a olhada do dia
@@ -27,7 +28,8 @@ const ANOTACAO = {
   pronto: "o ninho pronto",
 };
 
-// O que vem depois, na legenda
+// O que vem depois, na legenda. As bolinhas em que cada etapa começa são
+// as de ETAPAS, em utils/ninho.js
 const PROXIMO = {
   galho: "a base começa na bolinha 3",
   base: "as paredes começam na bolinha 13",
@@ -200,8 +202,7 @@ export default function NinhoDoRenato({ session }) {
         </h2>
         {ninho.seguidas > 0 && (
           <span className="text-sm text-muda">
-            {ninho.seguidas}{" "}
-            {ninho.seguidas === 1 ? "semana seguida" : "semanas seguidas"}
+            {plural(ninho.seguidas, "semana seguida", "semanas seguidas")}
           </span>
         )}
       </div>
@@ -217,7 +218,7 @@ export default function NinhoDoRenato({ session }) {
           {PROXIMO[etapa] &&
             ` O pontilhado é o que falta construir: ${PROXIMO[etapa]}.`}
           {prontos > 0 &&
-            ` ${prontos} ${prontos === 1 ? "ninho pronto" : "ninhos prontos"} até aqui.`}
+            ` ${plural(prontos, "ninho pronto", "ninhos prontos")} até aqui.`}
         </p>
         <p className="text-xs text-muda">
           Cada dia em que você abre o Início vira uma bolinha de barro. Com{" "}

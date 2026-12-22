@@ -1,7 +1,7 @@
 // ---------------------------------------------------------------------
 // O Supabase devolve no máximo 1000 linhas por consulta (é o padrão; o
 // projeto pode configurar menos). Listas que podem passar disso são lidas
-// em páginas, como faz o lerTudo de services/exportacao.js.
+// em páginas (a cópia completa do Exportar, services/exportacao.js, também).
 //
 // consulta(opcoes) monta a consulta, sem o .range(), passando opcoes para
 // o .select(): supabase.from(...).select("campos", opcoes).eq(...).order(...)
@@ -20,7 +20,7 @@ export const LINHAS_POR_PAGINA = 1000;
 
 const CONTAR = { count: "exact" };
 
-export async function lerEmPaginas(consulta, porPagina = LINHAS_POR_PAGINA) {
+export async function lerEmPaginas(consulta) {
   const ler = async (de, tamanho, opcoes) => {
     const { data, error, count } = await consulta(opcoes).range(
       de,
@@ -30,14 +30,14 @@ export async function lerEmPaginas(consulta, porPagina = LINHAS_POR_PAGINA) {
     return { linhas: data ?? [], total: count };
   };
 
-  const { linhas, total } = await ler(0, porPagina, CONTAR);
+  const { linhas, total } = await ler(0, LINHAS_POR_PAGINA, CONTAR);
   if (!linhas.length) return linhas;
 
   // Sem o total (a consulta não repassou as opções): segue página a página
   // até vir uma vazia
   if (total == null) {
     for (;;) {
-      const { linhas: mais } = await ler(linhas.length, porPagina, {});
+      const { linhas: mais } = await ler(linhas.length, LINHAS_POR_PAGINA, {});
       if (!mais.length) return linhas;
       linhas.push(...mais);
     }

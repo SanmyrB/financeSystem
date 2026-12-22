@@ -120,6 +120,23 @@
   }
 }
 
+/* Campos de texto, número, data e select dos formulários. Variações por
+   utilitário, que valem mais que esta classe: "campo campo-pequeno bg-cartao". */
+@layer components {
+  .campo {
+    @apply h-11 w-full rounded-lg border border-borda bg-superficie px-3.5 text-grafite focus:outline-none focus:ring-4 focus:ring-celeste/60 disabled:opacity-50;
+  }
+  .campo-pequeno {
+    @apply h-10 px-3 text-sm;
+  }
+  /* Campo de senha com "Mostrar senha" (components/CampoSenha.jsx): sem o
+     olho do Edge, para não haver dois jeitos na mesma tela */
+  .sem-olho::-ms-reveal,
+  .sem-olho::-ms-clear {
+    display: none;
+  }
+}
+
 /* Peças padrão dos gráficos (recharts) no tema escuro. Regra de CSS vale
    mais que o atributo do SVG, então cobre também as cores fixas. */
 .dark .recharts-default-tooltip {

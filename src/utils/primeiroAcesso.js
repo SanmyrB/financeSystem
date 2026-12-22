@@ -4,7 +4,8 @@
 // gera o que a função concluir_configuracao do banco grava de uma vez
 // (supabase/primeiro-acesso.sql).
 // ---------------------------------------------------------------------
-import { camposDaClassificacao, paraNumero } from "./orcamento";
+import { CLASSIFICACOES, camposDaClassificacao } from "./categorias";
+import { paraNumero } from "./numero";
 import { CATEGORIA_FATURA, montarImportacao, temFatura } from "./importacao";
 
 export const PASSOS = [
@@ -57,16 +58,12 @@ export const BENEFICIOS = [
   { chave: "vt", nome: "Vale-transporte", sigla: "VT", paga: "transporte" },
 ];
 
-export const GRUPOS = [
-  { classificacao: "entrada", titulo: "Entradas", rotulo: "Entrada" },
-  { classificacao: "fixo", titulo: "Fixos", rotulo: "Fixo" },
-  { classificacao: "essencial", titulo: "Essenciais", rotulo: "Essencial" },
-  {
-    classificacao: "discricionario",
-    titulo: "Supérfluos",
-    rotulo: "Supérfluo",
-  },
-];
+// Os grupos que a pessoa monta no passo Categorias (investimento e "a
+// classificar" ficam para depois), com os nomes de utils/categorias.js
+const NO_PRIMEIRO_ACESSO = ["entrada", "fixo", "essencial", "discricionario"];
+export const GRUPOS = CLASSIFICACOES.filter((c) =>
+  NO_PRIMEIRO_ACESSO.includes(c.valor),
+).map((c) => ({ classificacao: c.valor, titulo: c.titulo, rotulo: c.rotulo }));
 
 // Modelo do perfil Individual. "chave" liga a categoria à renda e aos
 // benefícios mesmo que o usuário mude o nome.
@@ -107,6 +104,9 @@ export const CATEGORIA_BENEFICIOS = {
   fixa: true,
 };
 
+// Nome da conta que a configuração sugere; com o extrato vira "Santander"
+export const NOME_DA_CONTA = "Conta corrente";
+
 export const estadoInicial = () => ({
   passo: 0,
   perfil: "individual",
@@ -115,7 +115,7 @@ export const estadoInicial = () => ({
     BENEFICIOS.map((b) => [b.chave, { ativo: false, credito: "" }]),
   ),
   categorias: CATEGORIAS_PADRAO.map((c) => ({ ...c, marcada: true })),
-  conta: { nome: "Conta corrente", saldo: "" },
+  conta: { nome: NOME_DA_CONTA, saldo: "" },
   // Extrato em PDF (opcional): o que utils/extrato.js leu + o nome do
   // arquivo; escolhas = categoria de cada grupo { grupo: chave | null }
   extrato: null,
@@ -141,9 +141,8 @@ export function restaurar(salvo) {
   };
 }
 
-// "1.234,56" -> 1234.56 | "" -> null | inválido -> NaN
-const valor = (texto) => paraNumero(texto);
-const invalido = (texto) => Number.isNaN(valor(texto));
+// paraNumero: "1.234,56" -> 1234.56 | "" -> null | inválido -> NaN
+const invalido = (texto) => Number.isNaN(paraNumero(texto));
 
 export const beneficiosAtivos = (dados) =>
   BENEFICIOS.filter((b) => dados.beneficios[b.chave]?.ativo);
@@ -168,25 +167,27 @@ export const pagoCom = (dados, chave) =>
     .filter((b) => b.paga === chave)
     .map((b) => b.sigla);
 
-// Mensagem do que falta para sair do passo ("" = pode seguir)
+// Mensagem do que falta para sair do passo ("" = pode seguir).
+// passo: o índice em PASSOS
 export function validarPasso(passo, dados) {
-  if (passo === 0) {
+  const nome = PASSOS[passo];
+  if (nome === "Perfil") {
     const p = PERFIS.find((x) => x.valor === dados.perfil);
     return p?.disponivel ? "" : "Escolha um perfil disponível.";
   }
 
-  if (passo === 1) {
-    if (invalido(dados.renda) || valor(dados.renda) < 0)
+  if (nome === "Renda") {
+    if (invalido(dados.renda) || paraNumero(dados.renda) < 0)
       return "Informe a renda em reais, por exemplo 3.500,00.";
     for (const b of beneficiosAtivos(dados)) {
       const c = dados.beneficios[b.chave].credito;
-      if (invalido(c) || valor(c) < 0)
+      if (invalido(c) || paraNumero(c) < 0)
         return `Informe o crédito do ${b.nome.toLowerCase()} em reais.`;
     }
     return "";
   }
 
-  if (passo === 2) {
+  if (nome === "Categorias") {
     const finais = categoriasFinais(dados);
     if (finais.some((c) => !c.nome.trim()))
       return "Toda categoria marcada precisa de um nome.";
@@ -196,17 +197,17 @@ export function validarPasso(passo, dados) {
     if (!finais.some((c) => c.classificacao !== "entrada"))
       return "Marque pelo menos uma categoria de saída.";
     const salario = dados.categorias.find((c) => c.chave === "salario");
-    if (valor(dados.renda) != null && !salario?.marcada)
+    if (paraNumero(dados.renda) != null && !salario?.marcada)
       return "A renda fica na categoria Salário: deixe-a marcada (pode mudar o nome).";
     return "";
   }
 
-  if (passo === 4) {
-    const nome = dados.conta.nome.trim();
-    if (!nome) return "Dê um nome para a conta.";
+  if (nome === "Conta") {
+    const conta = dados.conta.nome.trim();
+    if (!conta) return "Dê um nome para a conta.";
     if (
       beneficiosAtivos(dados).some(
-        (b) => b.nome.toLowerCase() === nome.toLowerCase(),
+        (b) => b.nome.toLowerCase() === conta.toLowerCase(),
       )
     )
       return "A conta precisa de um nome diferente dos benefícios.";
@@ -221,7 +222,7 @@ export function validarPasso(passo, dados) {
 
 // O que a função concluir_configuracao recebe
 export function montarPayload(dados) {
-  const renda = valor(dados.renda);
+  const renda = paraNumero(dados.renda);
   const finais = categoriasFinais(dados);
   const chaves = new Set(finais.map((c) => c.chave));
   const importacao = dados.extrato
@@ -232,7 +233,7 @@ export function montarPayload(dados) {
       nome: dados.conta.nome.trim(),
       saldo_inicial: importacao
         ? importacao.saldoInicial
-        : (valor(dados.conta.saldo) ?? 0),
+        : (paraNumero(dados.conta.saldo) ?? 0),
     },
     categorias: finais.map((c) => ({
       chave: c.chave,
@@ -242,7 +243,7 @@ export function montarPayload(dados) {
     })),
     beneficios: beneficiosAtivos(dados).map((b) => ({
       nome: b.nome,
-      credito_mensal: valor(dados.beneficios[b.chave].credito),
+      credito_mensal: paraNumero(dados.beneficios[b.chave].credito),
       paga: chaves.has(b.paga) ? [b.paga] : [],
       entrada: CATEGORIA_BENEFICIOS.chave,
     })),

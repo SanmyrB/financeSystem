@@ -1,10 +1,6 @@
 import { supabase } from "./connectionLogin";
-import {
-  CAMPO,
-  CAMPO_DESLIGADO,
-  momento,
-  registrarOlhada,
-} from "../utils/ninho";
+import { CAMPO, CAMPO_DESLIGADO, registrarOlhada } from "../utils/ninho";
+import { momento } from "../utils/datas";
 
 // O ninho do Renato fica no cadastro do login (user_metadata.ninho), como
 // a marca do tutorial (services/tutorial.js). Regras em utils/ninho.js.

@@ -20,34 +20,18 @@
 // os meses desde o primeiro lançamento, para quem começou há pouco.
 // ---------------------------------------------------------------------
 import { sobraDoMes } from "./metricas";
-
-const num = (v) => Number(v) || 0;
-
-function mediana(vals) {
-  const v = [...vals].sort((a, b) => a - b);
-  const m = Math.floor(v.length / 2);
-  return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2;
-}
-
-const p = (n) => String(n).padStart(2, "0");
+import { mesDoLancamento } from "./competencia";
+import { somarMeses } from "./datas";
+import { mediana, valor as num } from "./numero";
 
 // Meses "AAAA-MM" de [inicio, fim) a partir do mês de "desde" (a data do
 // primeiro lançamento). Sem desde, todos.
 export function mesesDaJanela(inicio, fim, desde) {
   const meses = [];
-  let [ano, mes] = inicio.split("-").map(Number);
   const ate = fim.slice(0, 7);
   const primeiro = desde ? desde.slice(0, 7) : "";
-  for (;;) {
-    const m = `${ano}-${p(mes)}`;
-    if (m >= ate) break;
+  for (let m = inicio.slice(0, 7); m < ate; m = somarMeses(m, 1))
     if (m >= primeiro) meses.push(m);
-    mes += 1;
-    if (mes > 12) {
-      mes = 1;
-      ano += 1;
-    }
-  }
   return meses;
 }
 
@@ -59,7 +43,7 @@ export function medianaComZeros(historico, meses) {
   const validos = new Set(meses);
   const porCategoria = {};
   for (const l of historico) {
-    const mes = l.mes ?? String(l.data).slice(0, 7);
+    const mes = mesDoLancamento(l);
     if (l.categoria_id == null || !validos.has(mes)) continue;
     porCategoria[l.categoria_id] ??= {};
     porCategoria[l.categoria_id][mes] =
@@ -73,8 +57,10 @@ export function medianaComZeros(historico, meses) {
   );
 }
 
-// Quanto foi lançado no mês em cada categoria (entradas e saídas)
-function realizadoPorCategoria(lancamentos) {
+// Quanto foi lançado no mês em cada categoria, só entradas e saídas com
+// categoria (o totalPorCategoria do Orçamento também guarda as saídas sem
+// categoria)
+function entradasESaidasPorCategoria(lancamentos) {
   const r = {};
   for (const l of lancamentos) {
     if (l.categoria_id == null) continue;
@@ -100,7 +86,7 @@ const VARIAVEIS = ["essencial", "discricionario"];
 //   variaveis,           // o que falta do orçado dos variáveis
 // }
 export function previsaoDaSobra({ lancamentos, categorias, historico, meses }) {
-  const realizado = realizadoPorCategoria(lancamentos);
+  const realizado = entradasESaidasPorCategoria(lancamentos);
   const mediana = medianaComZeros(historico, meses);
   const esperado = (c) =>
     c.valor_orcado != null ? num(c.valor_orcado) : (mediana[c.id] ?? 0);

@@ -16,14 +16,7 @@
 //    (mesmo estabelecimento/pessoa). Sem categoria também vale.
 // ---------------------------------------------------------------------
 
-// "Supermercado São Luís" -> "supermercado sao luis"
-export const normalizar = (texto) =>
-  String(texto ?? "")
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLowerCase()
-    .replace(/\s+/g, " ")
-    .trim();
+import { normalizar } from "./texto";
 
 // Categoria criada só se o extrato tiver pagamento de fatura
 export const CATEGORIA_FATURA = {
@@ -33,13 +26,14 @@ export const CATEGORIA_FATURA = {
   fixa: true,
 };
 
-// Aplicação criada para os aportes em CDB/RDB do extrato
-export const aplicacaoDoExtrato = (modelo) => ({
+// Aplicação criada para os aportes em CDB/RDB do extrato (só o Santander
+// é lido, utils/extrato.js)
+const APLICACAO_DO_EXTRATO = {
   chave: "cdb_extrato",
-  nome: modelo === "santander" ? "CDB Santander" : "CDB do banco",
+  nome: "CDB Santander",
   classe: "renda_fixa",
-  instituicao: modelo === "santander" ? "Santander" : null,
-});
+  instituicao: "Santander",
+};
 
 // Tipo da linha (1ª linha da descrição no extrato)
 const TIPOS = [
@@ -223,7 +217,7 @@ export function montarImportacao(extrato, escolhas, chavesEmUso) {
   const categoriaPorGrupo = Object.fromEntries(
     grupos.map((g) => [g.chave, categoriaDoGrupo(g, escolhas, chavesEmUso)]),
   );
-  const aplicacao = aplicacaoDoExtrato(extrato.modelo);
+  const aplicacao = APLICACAO_DO_EXTRATO;
 
   let saldo = extrato.resumo.saldoInicial; // centavos
   let naAplicacao = 0; // centavos aportados - resgatados até a linha

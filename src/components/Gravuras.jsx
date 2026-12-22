@@ -4,7 +4,8 @@
 // claro e amarelo no escuro) e a aguada é o latte bem claro.
 //
 // As peças são <g> para montar dentro de um <svg fill="none"
-// stroke="currentColor">; Capim e CasalDeJoaoDeBarro já vêm com o <svg>.
+// stroke="currentColor">; Capim, CasalDeJoaoDeBarro e PranchaDaEntrada já
+// vêm com o <svg>. Folha e Flor (do ipê) só entram nas peças daqui.
 // São enfeite: quem usa marca o <svg> com aria-hidden (ou dá um rótulo).
 // ---------------------------------------------------------------------
 
@@ -12,7 +13,7 @@
 export const AGUADA = "fill-latte-forte/55 dark:fill-ardosia/15";
 
 // Folíolo de ipê: amêndoa com a nervura do meio
-export function Foliolo(props) {
+function Foliolo(props) {
   return (
     <g {...props}>
       <path
@@ -28,7 +29,7 @@ export function Foliolo(props) {
 }
 
 // Folha palmada do ipê (5 folíolos)
-export function Folha(props) {
+function Folha(props) {
   return (
     <g {...props}>
       {[-150, -118, -86, -54, -22].map((r) => (
@@ -39,7 +40,7 @@ export function Folha(props) {
 }
 
 // Flor de ipê (trombeta), com aguada
-export function Flor(props) {
+function Flor(props) {
   return (
     <g {...props}>
       <path

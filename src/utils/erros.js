@@ -9,7 +9,9 @@
 // ---------------------------------------------------------------------
 
 const SEM_REDE = /failed to fetch|networkerror|load failed|network request failed/i;
-const SESSAO = /jwt expired|invalid jwt|refresh token|not authenticated/i;
+// Sessão vencida: o app pede para entrar de novo (e o registro de erros,
+// utils/registroDeErros.js, não guarda)
+export const SESSAO_VENCIDA = /jwt expired|invalid jwt|refresh token|not authenticated/i;
 
 export function semInternet(err) {
   if (typeof navigator !== "undefined" && navigator.onLine === false) return true;
@@ -21,7 +23,7 @@ function sessaoTerminou(err) {
     err?.status === 401 ||
     err?.code === "PGRST301" ||
     err?.code === "PGRST303" ||
-    SESSAO.test(String(err?.message ?? ""))
+    SESSAO_VENCIDA.test(String(err?.message ?? ""))
   );
 }
 
@@ -32,7 +34,17 @@ let aoErroInesperado = null;
 export function quandoErroInesperado(ouvir) {
   aoErroInesperado = ouvir;
 }
+// As telas montam a mensagem a cada desenho: cada erro avisa uma vez só
+const avisados = new WeakSet();
+function avisarUmaVez(err, acao) {
+  if (err !== null && typeof err === "object") {
+    if (avisados.has(err)) return;
+    avisados.add(err);
+  }
+  aoErroInesperado?.(err, acao);
+}
 
+// Só monta o texto: quem chama registra o erro no console, uma vez
 export function mensagemDoErro(err, acao = "salvar", especificas = {}) {
   const inicio = `Não foi possível ${acao}.`;
   if (err?.code && especificas[err.code]) return especificas[err.code];
@@ -48,7 +60,7 @@ export function mensagemDoErro(err, acao = "salvar", especificas = {}) {
   // Mensagem escrita pelo próprio banco (raise exception nas funções)
   if (err?.code === "P0001" && err.message) return err.message;
   try {
-    aoErroInesperado?.(err, acao);
+    avisarUmaVez(err, acao);
   } catch {
     // o registro nunca atrapalha a mensagem
   }

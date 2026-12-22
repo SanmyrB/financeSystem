@@ -1,98 +1,28 @@
 // Cálculos e textos da página Orçamento (a página só exibe)
-import { sobraDoMes } from "./metricas";
+import { situacao, sobraDoMes } from "./metricas";
 import { mensagemDoErro } from "./erros";
+import { classificacaoDe, SEM_CATEGORIA, tituloDe } from "./categorias";
+import { mesDoLancamento } from "./competencia";
+import { arredondarCentavos, mediana, valor } from "./numero";
 
-// Valor em reais (utils/moeda.js). Nas telas, use o hook useMoeda, que
-// respeita o "ocultar valores"
-export { brl } from "./moeda";
-
-// "1.234,56" e "12.50" -> número | "" -> null | "abc" -> NaN (ver numero.js)
-export { paraNumero } from "./numero";
-
-// 1234.5 -> "1.234,50" | null -> ""
-export const paraTexto = (v) =>
-  v === null || v === undefined
-    ? ""
-    : Number(v).toLocaleString("pt-BR", {
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2,
-      });
+// A situação de cada linha (situacao) fica em utils/metricas.js, junto da
+// sobra do mês
 
 // Gasto que vence uma vez por ano (IPVA, IPTU, matrícula): o valor do ano
 // vira o orçado de cada mês, em centavos redondos. 1200 -> 100
-export const mensalDoAnual = (anual) => Math.round((anual / 12) * 100) / 100;
+export const mensalDoAnual = (anual) => arredondarCentavos(anual / 12);
 
-// ---------- Meses ----------
-const p = (n) => String(n).padStart(2, "0");
-
-// (2026, 11) -> "2026-11-01" (o banco guarda o mês sempre no dia 1)
-export const mesParaData = (ano, mes) => `${ano}-${p(mes)}-01`;
-
-export const mesAnterior = (ano, mes) =>
-  mes === 1 ? { ano: ano - 1, mes: 12 } : { ano, mes: mes - 1 };
-
-// Período dos n meses antes de ano/mes: { inicio, fim } (fim exclusivo)
-export function janelaHistorico(ano, mes, n = 6) {
-  const t = ano * 12 + (mes - 1) - n;
-  return {
-    inicio: mesParaData(Math.floor(t / 12), (t % 12) + 1),
-    fim: mesParaData(ano, mes),
-  };
-}
-
-// ---------- Classificação ----------
-// Na tela é um campo só; no banco vira tipo + grupo da categoria.
-// "Supérfluos" é o grupo "discricionario" (mesmo nome usado no Dashboard).
-export const CLASSIFICACOES = [
-  { valor: "entrada", rotulo: "Entrada", tipo: "entrada", grupo: null },
-  { valor: "fixo", rotulo: "Fixo", tipo: "saida", grupo: "fixo" },
-  {
-    valor: "essencial",
-    rotulo: "Essencial",
-    tipo: "saida",
-    grupo: "essencial",
-  },
-  {
-    valor: "discricionario",
-    rotulo: "Supérfluo",
-    tipo: "saida",
-    grupo: "discricionario",
-  },
-  {
-    valor: "investimento",
-    rotulo: "Investimento",
-    tipo: "saida",
-    grupo: "investimento",
-  },
-  {
-    valor: "a_classificar",
-    rotulo: "A classificar",
-    tipo: "saida",
-    grupo: null,
-  },
-];
-
-export const classificacaoDe = (c) =>
-  c.tipo === "entrada" ? "entrada" : (c.grupo ?? "a_classificar");
-
-export function camposDaClassificacao(valor) {
-  const { tipo, grupo } = CLASSIFICACOES.find((x) => x.valor === valor);
-  return { tipo, grupo };
-}
-
-// Seções na ordem da tela. "meta" = quanto mais perto (ou acima) do
-// orçado, melhor (entrada e investimento); "limite" = não pode passar.
+// Seções na ordem da tela, com o título do grupo (utils/categorias.js).
+// "meta" = quanto mais perto (ou acima) do orçado, melhor (entrada e
+// investimento); "limite" = não pode passar.
 const SECOES = [
-  { chave: "a_classificar", titulo: "A classificar", modo: "limite" },
-  { chave: "entrada", titulo: "Entradas", modo: "meta" },
-  { chave: "fixo", titulo: "Fixos", modo: "limite" },
-  { chave: "essencial", titulo: "Essenciais", modo: "limite" },
-  { chave: "discricionario", titulo: "Supérfluos", modo: "limite" },
-  { chave: "investimento", titulo: "Investimentos", modo: "meta" },
-];
-
-// A partir de quanto do orçado a barra fica amarela
-export const LIMITE_ATENCAO = 0.8;
+  ["a_classificar", "limite"],
+  ["entrada", "meta"],
+  ["fixo", "limite"],
+  ["essencial", "limite"],
+  ["discricionario", "limite"],
+  ["investimento", "meta"],
+].map(([chave, modo]) => ({ chave, titulo: tituloDe(chave), modo }));
 
 // ---------- Orçado ----------
 // Valor fixo de cada categoria -> [{ categoria_id, valor }], o mesmo formato
@@ -103,25 +33,21 @@ export const orcadosDasCategorias = (categorias) =>
     .map((c) => ({ categoria_id: c.id, valor: Number(c.valor_orcado) }));
 
 // ---------- Realizado ----------
-// Lançamentos do mês (só entrada e saída) -> { [categoria_id]: total }
-// Saída sem categoria fica na chave "sem".
-export function realizadoPorCategoria(lancamentos) {
+// Total de cada categoria nos lançamentos do mês -> { [categoria_id]: total }.
+// Saída sem categoria fica na chave SEM_CATEGORIA; o resto sem categoria
+// fica de fora.
+export function totalPorCategoria(lancamentos) {
   const r = {};
   for (const l of lancamentos) {
-    const chave = l.categoria_id ?? (l.tipo === "saida" ? "sem" : null);
+    const chave =
+      l.categoria_id ?? (l.tipo === "saida" ? SEM_CATEGORIA : null);
     if (chave === null) continue;
-    r[chave] = (r[chave] ?? 0) + (Number(l.valor) || 0);
+    r[chave] = (r[chave] ?? 0) + valor(l.valor);
   }
   return r;
 }
 
 // ---------- Histórico ----------
-function mediana(vals) {
-  const v = [...vals].sort((a, b) => a - b);
-  const m = Math.floor(v.length / 2);
-  return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2;
-}
-
 // Lançamentos dos meses anteriores -> { [categoria_id]: { mediana, meses } }
 // Conta só os meses em que a categoria teve lançamento (mês sem gasto
 // não puxa a mediana para baixo). meses = em quantos meses apareceu.
@@ -129,12 +55,11 @@ export function medianaPorCategoria(lancamentos) {
   const porMes = {}; // { categoria_id: { "AAAA-MM": total } }
   for (const l of lancamentos) {
     if (l.categoria_id == null) continue;
-    // "mes": o mês em que conta (a compra no crédito, o da fatura; veja
-    // utils/competencia.js). Sem ele, o mês da data.
-    const mes = l.mes ?? String(l.data).slice(0, 7);
+    // O mês em que conta (a compra no crédito, o da fatura)
+    const mes = mesDoLancamento(l);
     porMes[l.categoria_id] ??= {};
     porMes[l.categoria_id][mes] =
-      (porMes[l.categoria_id][mes] ?? 0) + (Number(l.valor) || 0);
+      (porMes[l.categoria_id][mes] ?? 0) + valor(l.valor);
   }
   return Object.fromEntries(
     Object.entries(porMes).map(([id, meses]) => {
@@ -142,19 +67,6 @@ export function medianaPorCategoria(lancamentos) {
       return [id, { mediana: mediana(totais), meses: totais.length }];
     }),
   );
-}
-
-// Situação de uma linha:
-//  sem_orcamento | ok | atencao (>= 80%) | estourou (> 100%) | meta_ok
-// Fixo não tem "atenção": chegar em 100% é o esperado (o aluguel vem inteiro).
-export function situacao(orcado, realizado, modo, chave) {
-  if (!orcado)
-    return realizado > 0 && modo === "limite" ? "sem_orcamento" : "ok";
-  const pct = realizado / orcado;
-  if (modo === "meta") return pct >= 1 ? "meta_ok" : "ok";
-  if (pct > 1) return "estourou";
-  if (pct >= LIMITE_ATENCAO && chave !== "fixo") return "atencao";
-  return "ok";
 }
 
 // Junta categorias + orçado + realizado e separa por seção.
@@ -273,7 +185,7 @@ export function montarBeneficios(
 ) {
   const catPor = Object.fromEntries(categorias.map((c) => [c.id, c]));
   const idsCarteira = new Set(beneficios.map((b) => b.id));
-  const creditoDe = (b) => Number(b.credito_mensal) || 0;
+  const creditoDe = (b) => valor(b.credito_mensal);
   const nomePor = Object.fromEntries(beneficios.map((b) => [b.id, b.nome]));
 
   // Categorias de saída (ativas) ligadas a cada benefício
@@ -319,7 +231,7 @@ export function montarBeneficios(
     // Quanto do orçado das categorias ligadas é deste benefício
     const ativas = saidasDe(b);
     const orcadoCategorias = ativas.reduce(
-      (s, c) => s + (Number(c.valor_orcado) || 0) * parte(b, c.id),
+      (s, c) => s + valor(c.valor_orcado) * parte(b, c.id),
       0,
     );
     const cobertura = Math.min(credito, orcadoCategorias);
@@ -337,8 +249,8 @@ export function montarBeneficios(
     let usado = 0;
     for (const l of lancamentos) {
       if (l.carteira_id !== b.id) continue;
-      if (l.tipo === "entrada") recebido += Number(l.valor) || 0;
-      else if (l.tipo === "saida") usado += Number(l.valor) || 0;
+      if (l.tipo === "entrada") recebido += valor(l.valor);
+      else if (l.tipo === "saida") usado += valor(l.valor);
     }
 
     return {
@@ -399,7 +311,7 @@ function realizadoLivre(lancamentos, categorias, idsCarteira) {
   const r = { entradas: 0, saidas: 0, investimentos: 0 };
   for (const l of lancamentos) {
     if (idsCarteira.has(l.carteira_id)) continue;
-    const v = Number(l.valor) || 0;
+    const v = valor(l.valor);
     const cat = catPor[l.categoria_id];
     if (l.tipo === "entrada") {
       r.entradas += v;
@@ -434,7 +346,7 @@ export function resumoOrcamento(
   const ehEntrada = (s) => s.chave === "entrada";
   const ehInvest = (s) => s.chave === "investimento";
   const ehSaida = (s) => !ehEntrada(s) && !ehInvest(s);
-  const semCategoria = realizado.sem ?? 0;
+  const semCategoria = realizado[SEM_CATEGORIA] ?? 0;
 
   const catPor = Object.fromEntries(categorias.map((c) => [c.id, c]));
   const mes = sobraDoMes(lancamentos, (l) => catPor[l.categoria_id]?.grupo);
@@ -483,95 +395,16 @@ export function resumoOrcamento(
   };
 }
 
-// ---------- Regra 50/30/20 ----------
-export const METAS_PADRAO = {
-  necessidades: 50,
-  superfluos: 30,
-  investimentos: 20,
-};
-
-// Partes da regra e quais seções entram em cada uma.
-// "modo" igual ao das barras: limite = não pode passar; meta = quanto mais, melhor.
-const PARTES_REGRA = [
-  {
-    chave: "necessidades",
-    rotulo: "Necessidades",
-    secoes: ["fixo", "essencial"],
-    modo: "limite",
-  },
-  {
-    chave: "superfluos",
-    rotulo: "Supérfluos",
-    secoes: ["discricionario", "a_classificar"],
-    modo: "limite",
-  },
-  {
-    chave: "investimentos",
-    rotulo: "Investimentos",
-    secoes: ["investimento"],
-    modo: "meta",
-  },
-];
-
-// Regra 50/30/20 do mês. Base = renda total: o que entrou no mês; se ainda
-// não entrou nada, as entradas previstas (baseOrcada = true).
-// Saída sem categoria conta em Supérfluos (mesma regra do Dashboard).
-// Devolve { renda, baseOrcada, partes: [{ chave, rotulo, meta, valor, pct,
-//   orcado, pctOrcado, limite, restante, situacao }], inicioMeta }
-export function regra503020(secoes, realizado, resumo, metas = METAS_PADRAO) {
-  const baseOrcada = !(resumo.entradas.realizado > 0);
-  const renda = baseOrcada ? resumo.entradas.orcado : resumo.entradas.realizado;
-  const somaDe = (chaves, campo) =>
-    secoes
-      .filter((s) => chaves.includes(s.chave))
-      .reduce((t, s) => t + s[campo], 0);
-
-  let acumulado = 0;
-  const partes = PARTES_REGRA.map(({ chave, rotulo, secoes: chaves, modo }) => {
-    const meta = metas[chave];
-    const valor =
-      somaDe(chaves, "realizado") +
-      (chave === "superfluos" ? (realizado.sem ?? 0) : 0);
-    const orcado = somaDe(chaves, "orcado");
-    const limite = (renda * meta) / 100;
-    const inicioMeta = acumulado; // onde a meta desta parte começa na faixa (%)
-    acumulado += meta;
-    return {
-      chave,
-      rotulo,
-      meta,
-      inicioMeta,
-      valor,
-      orcado,
-      pct: renda ? (valor / renda) * 100 : 0,
-      pctOrcado: renda ? (orcado / renda) * 100 : 0,
-      limite,
-      restante: limite - valor,
-      situacao: situacao(limite, valor, modo, chave),
-    };
-  });
-  return { renda, baseOrcada, partes };
-}
-
-// Valida os percentuais digitados: inteiros de 0 a 100 que somam 100
-export function validarMetas(m) {
-  const vals = [m.necessidades, m.superfluos, m.investimentos].map(Number);
-  if (vals.some((v) => !Number.isInteger(v) || v < 0 || v > 100))
-    return "Use números inteiros de 0 a 100.";
-  const soma = vals.reduce((a, b) => a + b, 0);
-  if (soma !== 100) return `A soma precisa dar 100 (hoje dá ${soma}).`;
-  return "";
-}
-
 // Quantas categorias ativas ainda estão "A classificar"
 export const pendentes = (categorias) =>
   categorias.filter((c) => c.ativa && classificacaoDe(c) === "a_classificar")
     .length;
 
-// Mensagem amigável para erros do Supabase
-export function mensagemDeErro(err, acao = "salvar") {
-  console.error(err);
+// Mensagem dos erros ao criar ou mudar uma categoria (quem chama registra
+// o erro no console)
+export function mensagemDaCategoria(err, acao = "salvar") {
   // Gatilho do banco: só o dono do espaço marca/desmarca "privada"
+  // (supabase/seguranca-categorias.sql)
   if (String(err?.message).includes("so_dono_muda_privada"))
     return "Só o dono do espaço pode marcar ou desmarcar uma categoria como privada.";
   return mensagemDoErro(err, acao, {

@@ -8,11 +8,10 @@
 // sem o olho) e o que é calculado do que a pessoa está digitando, como o
 // valor de cada parcela. Os arquivos do Exportar não passam por aqui.
 // ---------------------------------------------------------------------
+import { valor as num } from "./numero";
 
 // Espaço que não quebra entre "R$" e os pontos (como no valor de verdade)
 export const VALOR_OCULTO = "R$\u00a0••••••";
-
-const num = (v) => Number(v) || 0;
 
 // 1234.5 -> "R$ 1.234,50" | null, "" ou "abc" -> "R$ 0,00"
 export const brl = (v) =>

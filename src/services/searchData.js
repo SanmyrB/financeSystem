@@ -1,16 +1,21 @@
 import { supabase } from "../services/connectionLogin";
 import { saldosDasCarteiras } from "../utils/carteira";
-import { hojeISO, parcelasDaCompra } from "../utils/cartao";
+import { parcelasDaCompra } from "../utils/cartao";
+import { hojeISO, somarDias } from "../utils/datas";
 import { espacoAtivo } from "./espacoAtivo";
 import { lerEmPaginas } from "../utils/paginacao";
 import { comCache, gravacao } from "./cache";
+import { buscarCarteiras, buscarMovimentosDasCarteiras } from "./searchCards";
 import { diasDosCartoes, lerPeloMesQueConta } from "./mesQueConta";
-import { inicioDaLeitura, ultimaData } from "../utils/competencia";
+import {
+  COMPRA_NO_CREDITO,
+  inicioDaLeitura,
+  ultimaData,
+} from "../utils/competencia";
 
 // Leituras: comCache(nome, tabelas de que dependem, consulta). Gravações:
 // gravacao(tabelas em que mexem, função). Veja services/cache.js.
 
-const realeases = "lancamentos";
 
 // Lançamentos com data entre inicio e fim (fim exclusivo), lidos em páginas
 // (utils/paginacao.js). O id desempata os do mesmo dia, para a ordem ser
@@ -22,7 +27,7 @@ export const buscarLancamentos = comCache(
   (espaco, inicio, fim) =>
     lerEmPaginas((opcoes) =>
       supabase
-        .from(realeases)
+        .from("lancamentos")
         .select(
           "id, data, descricao, tipo, valor, forma_pagamento, categoria_id, carteira_id, cartao_id, parcela, categorias(nome, grupo)",
           opcoes,
@@ -44,7 +49,7 @@ export const buscarLancamentosDoMes = comCache(
   (espaco, inicio, fim) =>
     lerPeloMesQueConta(espaco, inicio, fim, (opcoes) =>
       supabase
-        .from(realeases)
+        .from("lancamentos")
         .select(
           "id, data, descricao, tipo, valor, forma_pagamento, categoria_id, carteira_id, cartao_id, parcela, categorias(nome, grupo)",
           opcoes,
@@ -60,7 +65,7 @@ export const criarLancamento = gravacao(
   async (lancamento) => {
     const espaco_id = await espacoAtivo();
     const { data, error } = await supabase
-      .from(realeases)
+      .from("lancamentos")
       .insert({ ...lancamento, espaco_id })
       .select()
       .single();
@@ -105,7 +110,7 @@ export const criarCompraParcelada = gravacao(
     }));
 
     const { error: erroParcelas } = await supabase
-      .from(realeases)
+      .from("lancamentos")
       .insert(linhas);
     if (erroParcelas) {
       // Não deixa a compra sem parcelas
@@ -136,7 +141,7 @@ export const atualizarLancamento = gravacao(
   ["lancamentos"],
   async (id, campos) => {
     const { data, error } = await supabase
-      .from(realeases)
+      .from("lancamentos")
       .update(campos)
       .eq("id", id)
       .select()
@@ -153,7 +158,7 @@ export const atualizarLancamento = gravacao(
 export const excluirLancamento = gravacao(
   ["lancamentos", "compras_parceladas", "faturas_pagas"],
   async (id) => {
-    const { error } = await supabase.from(realeases).delete().eq("id", id);
+    const { error } = await supabase.from("lancamentos").delete().eq("id", id);
     if (error) throw error;
   },
 );
@@ -168,14 +173,14 @@ export const buscarLimitesDeData = comCache(
   async (espaco) => {
     const [primeiro, ultimo] = await Promise.all([
       supabase
-        .from(realeases)
+        .from("lancamentos")
         .select("data")
         .eq("espaco_id", espaco)
         .order("data", { ascending: true })
         .limit(1)
         .maybeSingle(),
       supabase
-        .from(realeases)
+        .from("lancamentos")
         .select("data")
         .eq("espaco_id", espaco)
         .order("data", { ascending: false })
@@ -190,11 +195,10 @@ export const buscarLimitesDeData = comCache(
     const [cartoes, recentes] = await Promise.all([
       diasDosCartoes(espaco),
       supabase
-        .from(realeases)
+        .from("lancamentos")
         .select("data, tipo, forma_pagamento, cartao_id")
         .eq("espaco_id", espaco)
-        .eq("tipo", "saida")
-        .eq("forma_pagamento", "credito")
+        .match(COMPRA_NO_CREDITO)
         .gte("data", inicioDaLeitura(`${maisNova.slice(0, 7)}-01`)),
     ]);
     if (recentes.error) throw recentes.error;
@@ -206,45 +210,41 @@ export const buscarLimitesDeData = comCache(
 );
 
 // Saldo das carteiras no fim do mês escolhido (ou hoje, se for o mês atual).
-// Mesmo cálculo da página Carteira: saldo inicial + entradas − saídas −
-// pagamentos de fatura; compras no crédito não mexem na carteira.
-export const buscarSaldoAte = comCache(
-  "saldoAte",
-  ["carteiras", "lancamentos"],
-  async (espaco, fim) => {
-    const hoje = hojeISO();
-    const [carteiras, movimentos] = await Promise.all([
-      supabase
-        .from("carteiras")
-        .select("id, nome, tipo, saldo_inicial")
-        .eq("espaco_id", espaco)
-        .eq("ativa", true)
-        .order("nome"),
-      // Histórico inteiro, lido em páginas (utils/paginacao.js)
-      lerEmPaginas((opcoes) =>
-        supabase
-          .from(realeases)
-          .select("data, tipo, valor, carteira_id, carteira_destino_id", opcoes)
-          .eq("espaco_id", espaco)
-          .neq("forma_pagamento", "credito")
-          .lt("data", fim)
-          .lte("data", hoje)
-          .order("id"),
-      ),
-    ]);
-    if (carteiras.error) throw carteiras.error;
+// Mesmo cálculo da página Carteira, com as mesmas leituras
+// (services/searchCards.js): saldo inicial + entradas − saídas − pagamentos
+// de fatura; compras no crédito não mexem na carteira.
+// fim: o dia 1 do mês seguinte. Devolve { total, porCarteira: { nome: saldo } }.
+const ultimoDia = (fim, hoje) => {
+  const vespera = somarDias(fim, -1);
+  return vespera < hoje ? vespera : hoje;
+};
 
-    const { carteiras: lista, total } = saldosDasCarteiras(
-      carteiras.data,
-      movimentos,
-      hoje.slice(0, 7),
-    );
-    const porCarteira = Object.fromEntries(
-      lista.map((c) => [c.nome, c.saldo]),
-    );
-    return { total, porCarteira };
-  },
-);
+function saldoAte(carteiras, movimentos, hoje) {
+  const { carteiras: lista, total } = saldosDasCarteiras(
+    carteiras,
+    movimentos,
+    hoje.slice(0, 7),
+  );
+  return { total, porCarteira: Object.fromEntries(lista.map((c) => [c.nome, c.saldo])) };
+}
+
+export async function buscarSaldoAte(fim) {
+  const hoje = hojeISO();
+  const [carteiras, movimentos] = await Promise.all([
+    buscarCarteiras(),
+    buscarMovimentosDasCarteiras(ultimoDia(fim, hoje)),
+  ]);
+  return saldoAte(carteiras, movimentos, hoje);
+}
+buscarSaldoAte.agora = (fim) => {
+  const hoje = hojeISO();
+  const carteiras = buscarCarteiras.agora();
+  const movimentos = buscarMovimentosDasCarteiras.agora(ultimoDia(fim, hoje));
+  return carteiras && movimentos ? saldoAte(carteiras, movimentos, hoje) : undefined;
+};
+buscarSaldoAte.tabelas = [
+  ...new Set([...buscarCarteiras.tabelas, ...buscarMovimentosDasCarteiras.tabelas]),
+];
 
 // Gastos (só tipo "saida") que contam entre inicio e fim (fim exclusivo),
 // para comparar o ritmo do mês com os meses anteriores. Mesma regra do mês
@@ -257,7 +257,7 @@ export const buscarGastosEntre = comCache(
     (
       await lerPeloMesQueConta(espaco, inicio, fim, (opcoes) =>
         supabase
-          .from(realeases)
+          .from("lancamentos")
           .select(
             "data, tipo, valor, forma_pagamento, cartao_id, categorias(grupo)",
             opcoes,
@@ -283,7 +283,7 @@ export const buscarTransacoes = comCache(
   (espaco, inicio, fim) =>
     lerPeloMesQueConta(espaco, inicio, fim, (opcoes) =>
       supabase
-        .from(realeases)
+        .from("lancamentos")
         .select(
           "id, data, descricao, tipo, valor, forma_pagamento, categoria_id, carteira_id, carteira_destino_id, cartao_id, compra_parcelada_id, parcela, criado_por, privado, categorias(nome, grupo), compras_parceladas(total_parcelas)",
           opcoes,
@@ -337,7 +337,7 @@ export const atualizarVariosLancamentos = gravacao(
   ["lancamentos"],
   async (ids, campos) => {
     const { error } = await supabase
-      .from(realeases)
+      .from("lancamentos")
       .update(campos)
       .in("id", ids);
     if (error) throw error;
@@ -347,7 +347,7 @@ export const atualizarVariosLancamentos = gravacao(
 export const excluirVariosLancamentos = gravacao(
   ["lancamentos", "compras_parceladas", "faturas_pagas"],
   async (ids) => {
-    const { error } = await supabase.from(realeases).delete().in("id", ids);
+    const { error } = await supabase.from("lancamentos").delete().in("id", ids);
     if (error) throw error;
   },
 );

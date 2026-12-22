@@ -1,23 +1,38 @@
-import { useEffect } from "react";
+import { useEffect, useEffectEvent } from "react";
 import { X } from "lucide-react";
 
-// Moldura das janelas (mesmo visual de "Nova carteira"): fundo escurecido,
-// título, botão de fechar e Esc fecha. Clicar fora NÃO fecha (em nenhuma
-// janela do app): um clique sem querer fazia perder o que foi digitado.
-// largura: classe max-w-* (padrão max-w-lg)
+// Janelas abertas, da de baixo para a de cima: o Esc fecha só a de cima
+// (uma janela pode abrir outra, como Categorias abre Nova categoria)
+const abertas = [];
+
+// Moldura de todas as janelas: fundo escurecido, título, botão de fechar e
+// Esc fecha. Clicar fora NÃO fecha (em nenhuma janela do app): um clique sem
+// querer fazia perder o que foi digitado. largura: classe max-w-* (padrão
+// max-w-lg). subtitulo (opcional): linha embaixo do título. O conteúdo só
+// existe com a janela aberta: o formulário começa do zero a cada vez que ela
+// abre.
 export default function Janela({
   aberto,
   titulo,
+  subtitulo,
   onFechar,
   largura = "max-w-lg",
   children,
 }) {
+  // Sem onFechar nas dependências: um onFechar novo a cada desenho não tira
+  // a janela do lugar na pilha (nem a põe por cima de uma aberta depois)
+  const fechar = useEffectEvent(() => onFechar());
   useEffect(() => {
     if (!aberto) return;
-    const esc = (e) => e.key === "Escape" && onFechar();
+    const eu = {};
+    abertas.push(eu);
+    const esc = (e) => e.key === "Escape" && abertas.at(-1) === eu && fechar();
     window.addEventListener("keydown", esc);
-    return () => window.removeEventListener("keydown", esc);
-  }, [aberto, onFechar]);
+    return () => {
+      window.removeEventListener("keydown", esc);
+      abertas.splice(abertas.indexOf(eu), 1);
+    };
+  }, [aberto]);
 
   if (!aberto) return null;
 
@@ -29,10 +44,13 @@ export default function Janela({
         role="dialog"
         aria-modal="true"
         aria-label={titulo}
-        className={`max-h-[95vh] w-full ${largura} overflow-y-auto rounded-t-2xl bg-cartao p-6 shadow-xl sm:rounded-2xl`}
+        className={`max-h-[95vh] w-full ${largura} overflow-y-auto overflow-x-hidden rounded-t-2xl bg-cartao p-6 shadow-xl sm:rounded-2xl`}
       >
         <div className="mb-5 flex items-center justify-between">
-          <h2 className="text-xl font-medium text-ardosia">{titulo}</h2>
+          <div>
+            <h2 className="text-xl font-medium text-ardosia">{titulo}</h2>
+            {subtitulo}
+          </div>
           <button
             type="button"
             onClick={onFechar}

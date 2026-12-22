@@ -1,5 +1,6 @@
 // ---------------------------------------------------------------------
-// Botão "Exportar" da página Transações: monta os arquivos.
+// Botão "Exportar" da página Transações: monta os arquivos (a planilha
+// CSV também serve ao "Exportar CSV" da lista de Transações).
 // A leitura do banco fica em services/exportacao.js. Aqui fica só a
 // montagem, para dar para testar sem banco.
 //
@@ -9,7 +10,10 @@
 // os lançamentos privados das outras pessoas.
 // ---------------------------------------------------------------------
 
-import { gerarCSV } from "./transacoes";
+import { dataBR, hojeISO } from "./datas";
+import { paraCampo } from "./numero";
+import { nomeDoPerfil } from "./texto";
+import { FORMAS, TIPOS, nomeDaConta, sinal, textoParcela } from "./lancamentos";
 
 // Tabelas da cópia completa, na ordem do arquivo, com as colunas que fixam
 // a ordem da leitura (ela vem em páginas, e sem ordem fixa uma linha
@@ -67,10 +71,11 @@ export function montarCopia({ usuario, perfil, tabelas }, agora = new Date()) {
     },
     conta: {
       id: usuario.id,
-      nome: perfil?.nome ?? cadastro.Complete_Name ?? "",
+      nome: nomeDoPerfil(perfil, usuario),
       email: usuario.email,
       criada_em: usuario.created_at ?? null,
       ultimo_acesso: usuario.last_sign_in_at ?? null,
+      // Os campos do aceite (dadosDoAceite, utils/legal.js)
       termos_versao: cadastro.termos_versao ?? null,
       termos_aceitos_em: cadastro.termos_aceitos_em ?? null,
     },
@@ -79,6 +84,63 @@ export function montarCopia({ usuario, perfil, tabelas }, agora = new Date()) {
 }
 
 export const gerarJSON = (copia) => JSON.stringify(copia, null, 2);
+
+// CSV no formato que o Excel em português abre direto:
+// ";" separa colunas, vírgula decimal, BOM para os acentos.
+// nomes: { carteiras, cartoes } (para a coluna Conta).
+// espacos ([{ id, nome }], opcional): acrescenta a coluna "Espaço", para a
+// planilha com os lançamentos de todos os espaços
+export function gerarCSV(lista, nomes, { espacos } = {}) {
+  const celula = (v) => {
+    const t = String(v ?? "");
+    return /[;"\r\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
+  };
+  // Texto escrito por alguém (descrição, nomes) que começa com = + - @ ou
+  // tab/CR o Excel roda como fórmula, mesmo entre aspas: um membro da Família
+  // poderia mandar dados da planilha para fora. O ' na frente faz o Excel
+  // mostrar como texto. Não vale para Data e Valor, que o app monta.
+  const texto = (v) => {
+    const t = String(v ?? "");
+    return /^[=+\-@\t\r]/.test(t) ? `'${t}` : t;
+  };
+  const espaco = (id) => espacos.find((e) => e.id === id)?.nome ?? "—";
+  const cabecalho = [
+    ...(espacos ? ["Espaço"] : []),
+    "Data",
+    "Descrição",
+    "Tipo",
+    "Categoria",
+    "Conta",
+    "Forma",
+    "Parcela",
+    "Valor",
+  ];
+  const linhas = lista.map((l) => [
+    ...(espacos ? [texto(espaco(l.espaco_id))] : []),
+    dataBR(l.data),
+    texto(l.descricao),
+    texto(TIPOS[l.tipo] ?? l.tipo),
+    texto(l.categorias?.nome ?? ""),
+    texto(nomeDaConta(l, nomes)),
+    texto(FORMAS[l.forma_pagamento] ?? l.forma_pagamento),
+    texto(textoParcela(l)),
+    paraCampo(sinal(l) * Number(l.valor)),
+  ]);
+  return (
+    "\uFEFF" +
+    [cabecalho, ...linhas].map((c) => c.map(celula).join(";")).join("\r\n")
+  );
+}
+
+// Faz o navegador baixar um texto como arquivo
+export function baixarArquivo(conteudo, nome, tipo = "text/csv;charset=utf-8") {
+  const url = URL.createObjectURL(new Blob([conteudo], { type: tipo }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = nome;
+  a.click();
+  URL.revokeObjectURL(url);
+}
 
 // Planilha com todos os lançamentos de todos os espaços, do mais novo para
 // o mais antigo (como a tabela da página), com a coluna "Espaço"
@@ -92,8 +154,5 @@ export function planilhaDeTodosOsLancamentos({ lancamentos, contas, espacos }) {
 }
 
 // "a-par-dados-2026-12-12.json", com a data daqui (não a de Greenwich)
-export function nomeDoArquivo(oQue, extensao, agora = new Date()) {
-  const dois = (n) => String(n).padStart(2, "0");
-  const dia = `${agora.getFullYear()}-${dois(agora.getMonth() + 1)}-${dois(agora.getDate())}`;
-  return `a-par-${oQue}-${dia}.${extensao}`;
-}
+export const nomeDoArquivo = (oQue, extensao, agora = new Date()) =>
+  `a-par-${oQue}-${hojeISO(agora)}.${extensao}`;

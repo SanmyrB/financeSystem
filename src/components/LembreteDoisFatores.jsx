@@ -2,38 +2,26 @@ import { useState } from "react";
 import { ShieldCheck } from "lucide-react";
 import ModalPerfil from "./ModalPerfil";
 import { tutorialJaVisto } from "../services/tutorial";
-import {
-  chaveDoLembrete,
-  fimDaPausa,
-  mostrarLembrete,
-} from "../utils/doisFatores";
-
-function lerPausa(chave) {
-  try {
-    return localStorage.getItem(chave);
-  } catch {
-    return null;
-  }
-}
+import { CHAVES, gravarLocal, lerLocal } from "../utils/armazenamento";
+import { fimDaPausa, mostrarLembrete } from "../utils/doisFatores";
 
 // Faixa no topo das páginas internas recomendando a verificação em duas
 // etapas, para quem ainda não ativou. "Agora não" esconde por 30 dias neste
 // navegador; "Ativar agora" abre Meu perfil direto na seção.
-// Espera a pessoa passar pelo tutorial de boas-vindas (Dashboard): antes
-// disso, a janela do tutorial cobre a página e a faixa só atrapalharia.
+// Espera a pessoa passar pelo tutorial de boas-vindas (o do Início:
+// TUTORIAIS.dashboard em utils/tutoriais.js, aberto por pages/dashboard.jsx
+// com nome="dashboard"): antes disso, a janela do tutorial cobre a página e a
+// faixa só atrapalharia.
 export default function LembreteDoisFatores({ session }) {
   const usuario = session?.user;
-  const chave = usuario ? chaveDoLembrete(usuario.id) : null;
-  const [pausaAte, setPausaAte] = useState(() => (chave ? lerPausa(chave) : null));
+  const chave = usuario ? CHAVES.lembreteDoisFatores(usuario.id) : null;
+  const [pausaAte, setPausaAte] = useState(() => (chave ? lerLocal(chave) : null));
   const [perfil, setPerfil] = useState(false);
 
   function agoraNao() {
     const fim = fimDaPausa();
-    try {
-      localStorage.setItem(chave, fim);
-    } catch {
-      // sem armazenamento: some só até recarregar
-    }
+    // Sem armazenamento, some só até recarregar
+    gravarLocal(chave, fim);
     setPausaAte(fim);
   }
 

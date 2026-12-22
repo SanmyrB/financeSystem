@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Bell } from "lucide-react";
+import usePopover from "../hooks/usePopover";
 import { buscarAvisos, marcarAvisosLidos } from "../services/avisos";
 import {
   detalheDaDivisao,
@@ -10,6 +11,9 @@ import {
   textoDoNumero,
 } from "../utils/sino";
 import { mensagemDoErro } from "../utils/erros";
+import { ROTAS } from "../utils/rotas";
+import { plural } from "../utils/texto";
+import BotaoRedondo from "./BotaoRedondo";
 
 // Um aviso: a frase, o texto da mensagem (ou da proposta) e de onde veio
 function Item({ aviso, novo, onResponder }) {
@@ -56,16 +60,15 @@ function Item({ aviso, novo, onResponder }) {
 // fechar).
 export default function SinoDeAvisos() {
   const [lista, setLista] = useState(() => buscarAvisos.agora() ?? null);
-  const [aberto, setAberto] = useState(false);
+  const { aberto, setAberto, caixa } = usePopover();
   const [novos, setNovos] = useState(() => new Set());
   const [erro, setErro] = useState("");
-  const caixa = useRef(null);
   const navigate = useNavigate();
 
   // Proposta de divisão: responder em Configurações › Família
   const responder = () => {
     setAberto(false);
-    navigate("/home/configuracoes");
+    navigate(ROTAS.configuracoes);
   };
 
   const carregar = useCallback(async () => {
@@ -88,20 +91,6 @@ export default function SinoDeAvisos() {
     document.addEventListener("visibilitychange", aoVoltar);
     return () => document.removeEventListener("visibilitychange", aoVoltar);
   }, [carregar]);
-
-  // Fecha ao clicar fora ou apertar Esc
-  useEffect(() => {
-    if (!aberto) return;
-    const fora = (e) =>
-      caixa.current && !caixa.current.contains(e.target) && setAberto(false);
-    const esc = (e) => e.key === "Escape" && setAberto(false);
-    document.addEventListener("mousedown", fora);
-    window.addEventListener("keydown", esc);
-    return () => {
-      document.removeEventListener("mousedown", fora);
-      window.removeEventListener("keydown", esc);
-    };
-  }, [aberto]);
 
   async function abrir() {
     if (aberto) {
@@ -128,14 +117,13 @@ export default function SinoDeAvisos() {
 
   return (
     <div ref={caixa} className="relative">
-      <button
-        type="button"
+      <BotaoRedondo
         onClick={abrir}
         aria-haspopup="dialog"
         aria-expanded={aberto}
-        aria-label={n ? `Avisos: ${n} ${n === 1 ? "novo" : "novos"}` : "Avisos"}
+        aria-label={n ? `Avisos: ${plural(n, "novo", "novos")}` : "Avisos"}
         title="Avisos"
-        className="relative flex size-10 shrink-0 items-center justify-center rounded-full border border-borda/70 text-grafite transition hover:bg-cartao hover:text-ardosia focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-celeste"
+        className="relative"
       >
         <Bell size={20} aria-hidden />
         {n > 0 && (
@@ -146,7 +134,7 @@ export default function SinoDeAvisos() {
             {textoDoNumero(n)}
           </span>
         )}
-      </button>
+      </BotaoRedondo>
 
       {aberto && (
         <div

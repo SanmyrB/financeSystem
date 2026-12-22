@@ -2,6 +2,7 @@ import { supabase } from "./connectionLogin";
 import { espacoAtivo } from "./espacoAtivo";
 import { lerEmPaginas } from "../utils/paginacao";
 import { comCache, gravacao } from "./cache";
+import { COMPRA_NO_CREDITO } from "../utils/competencia";
 
 // Leituras: comCache(nome, tabelas de que dependem, consulta). Gravações:
 // gravacao(tabelas em que mexem, função). Veja services/cache.js.
@@ -19,7 +20,8 @@ export const buscarCartoes = comCache("cartoes", ["cartoes"], async (espaco) => 
   return data;
 });
 
-// Compras no crédito (cada parcela é um lançamento) a partir de "desde".
+// Compras no crédito com cartão (cada parcela é um lançamento) a partir de
+// "desde". A mesma regra do mês em que contam (utils/competencia.js).
 // Lida em páginas (utils/paginacao.js); o id dá a ordem estável que a
 // leitura em páginas precisa.
 export const buscarComprasNoCredito = comCache(
@@ -34,8 +36,7 @@ export const buscarComprasNoCredito = comCache(
           opcoes,
         )
         .eq("espaco_id", espaco)
-        .eq("forma_pagamento", "credito")
-        .eq("tipo", "saida")
+        .match(COMPRA_NO_CREDITO)
         .not("cartao_id", "is", null)
         .gte("data", desde)
         .order("id"),

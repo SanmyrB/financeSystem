@@ -5,12 +5,7 @@ import Button from "./button";
 import BotaoOlho from "./BotaoOlho";
 import SinoDeAvisos from "./SinoDeAvisos";
 import MenuUsuario from "./MenuUsuario";
-
-// "Ana Maria Souza" -> "Ana"
-const primeiroNome = (session) =>
-  String(session?.user?.user_metadata?.Complete_Name ?? "")
-    .trim()
-    .split(/\s+/)[0];
+import { maiuscula, nomeDaSessao, primeiroNome } from "../utils/texto";
 
 // "Boa tarde" pela hora; "Segunda-feira, 21 de dezembro"
 function saudacaoDeAgora(nome) {
@@ -24,7 +19,7 @@ function saudacaoDeAgora(nome) {
   });
   return {
     titulo: nome ? `${oi}, ${nome}` : oi,
-    data: dia.charAt(0).toUpperCase() + dia.slice(1),
+    data: maiuscula(dia),
   };
 }
 
@@ -33,7 +28,6 @@ function saudacaoDeAgora(nome) {
 // semValores: página sem dinheiro na tela, sem o olho de ocultar valores
 export default function Cabecalho({
   titulo,
-  subtitulo,
   saudacao = false,
   semValores = false,
   session,
@@ -50,9 +44,10 @@ export default function Cabecalho({
   const fechar = useCallback(() => setAberto(false), []);
   const temAcao = Modal && rotuloAcao;
   // Calculada uma vez ao abrir a página
-  const [oi] = useState(() => saudacaoDeAgora(primeiroNome(session)));
+  const [oi] = useState(() =>
+    saudacaoDeAgora(primeiroNome(nomeDaSessao(session))),
+  );
   const tituloNaTela = saudacao ? oi.titulo : titulo;
-  const texto = saudacao ? oi.data : subtitulo;
 
   return (
     <>
@@ -61,7 +56,7 @@ export default function Cabecalho({
           <h1 className="text-[1.75rem] font-medium leading-tight tracking-tight text-ardosia">
             {tituloNaTela}
           </h1>
-          {texto && <p className="text-sm text-muda">{texto}</p>}
+          {saudacao && <p className="text-sm text-muda">{oi.data}</p>}
         </div>
 
         {/* Ordem da gravura: mês, olho, sino, ação principal e a conta */}
@@ -98,7 +93,6 @@ export default function Cabecalho({
           </button>
 
           <Modal
-            session={session}
             aberto={aberto}
             onFechar={fechar}
             onSalvo={onSalvo}

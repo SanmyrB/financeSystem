@@ -1,30 +1,10 @@
 // Cálculos e textos da página Transações (a página só exibe)
-import { sobraDoMes } from "./metricas";
-import { paraNumero as lerValor } from "./numero";
+import { paraCampo, paraNumero, valor } from "./numero";
+import { semAcento } from "./texto";
+import { FORMAS, nomeDaConta, sinal } from "./lancamentos";
 
-export const FORMAS = {
-  debito: "Débito",
-  credito: "Crédito",
-  pix: "Pix",
-  dinheiro: "Dinheiro",
-  boleto: "Boleto",
-};
-
-export const TIPOS = {
-  entrada: "Entrada",
-  saida: "Saída",
-  aporte: "Aporte",
-  resgate: "Resgate",
-  transferencia: "Transferência",
-  pagamento_fatura: "Pagamento de fatura",
-};
-
-// Valor em reais (utils/moeda.js). Nas telas, use o hook useMoeda, que
-// respeita o "ocultar valores"
-export { brl } from "./moeda";
-
-// "2026-11-05" -> "05/11"
-export const diaMes = (iso) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+// O que cada lançamento é (tipo, forma, sinal, conta) fica em
+// utils/lancamentos.js; o CSV e o download, em utils/exportacao.js
 
 // Só entrada e saída abrem no modal. Transferência e pagamento de fatura
 // têm regras próprias (o pagamento se desfaz na página Carteira).
@@ -35,29 +15,6 @@ export function motivoBloqueio(l) {
     return "Pagamento de fatura: desfaça na página Carteira";
   if (l.tipo === "transferencia") return "Transferência não é editável aqui";
   return "";
-}
-
-// Texto da parcela: "2/10"
-export const textoParcela = (l) =>
-  l.parcela
-    ? `${l.parcela}/${l.compras_parceladas?.total_parcelas ?? "?"}`
-    : "";
-
-// De onde saiu / para onde foi: cartão no crédito, carteira no resto
-export function nomeDaConta(l, nomes) {
-  const achar = (lista, id) => lista.find((x) => x.id === id)?.nome ?? "—";
-  if (l.forma_pagamento === "credito") return achar(nomes.cartoes, l.cartao_id);
-  const origem = achar(nomes.carteiras, l.carteira_id);
-  if (l.tipo === "transferencia")
-    return `${origem} → ${achar(nomes.carteiras, l.carteira_destino_id)}`;
-  return origem;
-}
-
-// Entrada soma; saída e pagamento de fatura diminuem; transferência é neutra
-export function sinal(l) {
-  if (l.tipo === "entrada") return 1;
-  if (l.tipo === "transferencia") return 0;
-  return -1;
 }
 
 // ---------- Lista agrupada por dia (ordem por data) ----------
@@ -109,9 +66,6 @@ export function categoriasDoMes(lista) {
     .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
 }
 
-const semAcento = (t) =>
-  (t ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
-
 // Conta do lançamento como texto único: "carteira:1" ou "cartao:2"
 export function chaveConta(l) {
   return l.forma_pagamento === "credito"
@@ -136,34 +90,6 @@ export function contasDoMes(lista, contas) {
 // Formas de pagamento que aparecem no mês, na ordem de FORMAS
 export const formasDoMes = (lista) =>
   Object.keys(FORMAS).filter((f) => lista.some((l) => l.forma_pagamento === f));
-
-// ---------- Nomes das pessoas da Família ----------
-
-// membros: [{ id, nome, eu }] (services/familia.js, buscarFamilia).
-// Devolve Map id -> { nome, eu }, com o nome curto: o primeiro nome, ou o
-// nome inteiro quando dois membros têm o mesmo primeiro nome.
-export function nomesDosMembros(membros) {
-  const primeiro = (nome) => (nome ?? "").trim().split(/\s+/)[0] || "Sem nome";
-  const vezes = new Map();
-  for (const m of membros)
-    vezes.set(primeiro(m.nome), (vezes.get(primeiro(m.nome)) ?? 0) + 1);
-  return new Map(
-    membros.map((m) => [
-      m.id,
-      {
-        nome:
-          vezes.get(primeiro(m.nome)) > 1
-            ? (m.nome ?? "").trim() || "Sem nome"
-            : primeiro(m.nome),
-        eu: !!m.eu,
-      },
-    ]),
-  );
-}
-
-// Quem saiu da Família (o saldo dessa pessoa fica numa linha só,
-// utils/divisao.js)
-export const AUTOR_SAIU = "saiu";
 
 // filtros: { busca, tipo: "todos" | "entrada" | "saida",
 //            categoria: "" | id, conta: "" | chaveConta, forma: "" | forma }
@@ -216,78 +142,15 @@ export function tipoDaSelecao(lista) {
   return tipos.size === 1 ? [...tipos][0] : null;
 }
 
-// ---------- Exportar CSV ----------
-
-// CSV no formato que o Excel em português abre direto:
-// ";" separa colunas, vírgula decimal, BOM para os acentos.
-// espacos ([{ id, nome }], opcional): acrescenta a coluna "Espaço", para a
-// planilha com os lançamentos de todos os espaços (utils/exportacao.js)
-export function gerarCSV(lista, nomes, { espacos } = {}) {
-  const celula = (v) => {
-    const t = String(v ?? "");
-    return /[;"\r\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
-  };
-  // Texto escrito por alguém (descrição, nomes) que começa com = + - @ ou
-  // tab/CR o Excel roda como fórmula, mesmo entre aspas: um membro da Família
-  // poderia mandar dados da planilha para fora. O ' na frente faz o Excel
-  // mostrar como texto. Não vale para Data e Valor, que o app monta.
-  const texto = (v) => {
-    const t = String(v ?? "");
-    return /^[=+\-@\t\r]/.test(t) ? `'${t}` : t;
-  };
-  const espaco = (id) => espacos.find((e) => e.id === id)?.nome ?? "—";
-  const cabecalho = [
-    ...(espacos ? ["Espaço"] : []),
-    "Data",
-    "Descrição",
-    "Tipo",
-    "Categoria",
-    "Conta",
-    "Forma",
-    "Parcela",
-    "Valor",
-  ];
-  const linhas = lista.map((l) => [
-    ...(espacos ? [texto(espaco(l.espaco_id))] : []),
-    l.data.split("-").reverse().join("/"),
-    texto(l.descricao),
-    texto(TIPOS[l.tipo] ?? l.tipo),
-    texto(l.categorias?.nome ?? ""),
-    texto(nomeDaConta(l, nomes)),
-    texto(FORMAS[l.forma_pagamento] ?? l.forma_pagamento),
-    texto(textoParcela(l)),
-    (sinal(l) * Number(l.valor)).toFixed(2).replace(".", ","),
-  ]);
-  return (
-    "\uFEFF" +
-    [cabecalho, ...linhas].map((c) => c.map(celula).join(";")).join("\r\n")
-  );
-}
-
-// Faz o navegador baixar um texto como arquivo
-export function baixarArquivo(conteudo, nome, tipo = "text/csv;charset=utf-8") {
-  const url = URL.createObjectURL(new Blob([conteudo], { type: tipo }));
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = nome;
-  a.click();
-  URL.revokeObjectURL(url);
-}
-
-// Totais de uma lista de lançamentos: { entradas, gastos, aportes, antes,
-// depois }. Mesma conta da sobra do Dashboard e do Orçamento (sobraDoMes):
-// pagamento de fatura não é gasto (o gasto já foi contado na compra) e
-// aporte / saída do grupo Investimento não é gasto (fica em "aportes").
-export const totais = (lista) => sobraDoMes(lista);
-
 // ---------- Edição direto na tabela ----------
 
 // Formas que cada tipo aceita (crédito só para saída)
 export const formasDoTipo = (tipo) =>
   Object.keys(FORMAS).filter((f) => tipo === "saida" || f !== "credito");
 
-// Vazio ou inválido conta como 0 (a validação pede valor maior que zero)
-const paraNumero = (v) => lerValor(v) || 0;
+// O valor do campo: vazio ou inválido conta como 0 (a validação pede valor
+// maior que zero)
+const valorDoCampo = (v) => valor(paraNumero(v));
 
 // Lançamento do banco -> rascunho da linha (ids como texto por causa dos <select>)
 export const paraRascunho = (l) => ({
@@ -295,7 +158,7 @@ export const paraRascunho = (l) => ({
   data: l.data,
   descricao: l.descricao ?? "",
   categoria_id: l.categoria_id ? String(l.categoria_id) : "",
-  valor: Number(l.valor).toFixed(2).replace(".", ","),
+  valor: paraCampo(l.valor),
   forma_pagamento: l.forma_pagamento,
   carteira_id: l.carteira_id ? String(l.carteira_id) : "",
   cartao_id: l.cartao_id ? String(l.cartao_id) : "",
@@ -319,7 +182,7 @@ export function validarRascunho(r) {
   if (!r.data) return "Informe a data.";
   if (!r.descricao.trim()) return "Informe a descrição.";
   if (!r.categoria_id) return "Escolha uma categoria.";
-  if (paraNumero(r.valor) <= 0) return "Informe um valor maior que zero.";
+  if (valorDoCampo(r.valor) <= 0) return "Informe um valor maior que zero.";
   if (r.forma_pagamento === "credito" && !r.cartao_id)
     return "Escolha um cartão.";
   if (r.forma_pagamento !== "credito" && !r.carteira_id)
@@ -334,7 +197,7 @@ export function paraBanco(r) {
     data: r.data,
     descricao: r.descricao.trim(),
     tipo: r.tipo,
-    valor: paraNumero(r.valor),
+    valor: valorDoCampo(r.valor),
     forma_pagamento: r.forma_pagamento,
     categoria_id: Number(r.categoria_id),
     carteira_id: credito ? null : Number(r.carteira_id),

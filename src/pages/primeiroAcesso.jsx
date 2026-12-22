@@ -12,14 +12,20 @@ import {
 } from "lucide-react";
 import Button from "../components/button";
 import Input from "../components/input";
-import { supabase } from "../services/connectionLogin";
-import {
-  chaveRespostasLocais,
-  concluirConfiguracao,
-} from "../services/primeiroAcesso";
+import { concluirConfiguracao } from "../services/primeiroAcesso";
 import { lerExtratoPdf } from "../services/lerPdf";
-import { brl, paraNumero } from "../utils/orcamento";
-import { dataBR, mensagemDeErro } from "../utils/investimentos";
+import { sair } from "../services/perfil";
+import {
+  CHAVES,
+  apagarLocal,
+  gravarLocal,
+  lerLocal,
+} from "../utils/armazenamento";
+import { dataBR } from "../utils/datas";
+import { mensagemDoErro } from "../utils/erros";
+import { brl } from "../utils/moeda";
+import { paraNumero } from "../utils/numero";
+import { nomeDaSessao, plural, primeiroNome } from "../utils/texto";
 import { agrupar, categoriaDoGrupo } from "../utils/importacao";
 import {
   BENEFICIOS,
@@ -35,6 +41,7 @@ import {
   novaCategoria,
   pagoCom,
   payloadPadrao,
+  NOME_DA_CONTA,
   restaurar,
   validarPasso,
 } from "../utils/primeiroAcesso";
@@ -47,36 +54,53 @@ const ICONES = {
   condominio: <Building2 size={22} className={ICONE} />,
 };
 
+// A classe campo (theme/tailwind.css) com a borda e o anel deste formulário
 const CAMPO =
-  "h-10 rounded-lg border border-borda bg-cartao px-3 text-sm font-normal text-grafite focus:border-ardosia focus:outline-none focus:ring-4 focus:ring-celeste/40";
+  "campo campo-pequeno bg-cartao font-normal focus:border-ardosia focus:ring-celeste/40";
 
 // As respostas ficam no navegador até concluir: fechar a aba não perde nada.
 // Sair da conta apaga (ver apagarRespostasLocais em services/primeiroAcesso.js)
 function carregar(chave) {
   try {
-    return restaurar(JSON.parse(localStorage.getItem(chave)));
+    return restaurar(JSON.parse(lerLocal(chave)));
   } catch {
+    // Guardado por outra versão do app ou estragado: começa do zero
     return restaurar(null);
   }
 }
+
+// concluir_configuracao (supabase/primeiro-acesso.sql) recusa com esta frase
+// quem já concluiu, por exemplo em outra aba
+const jaConfigurada = (err) =>
+  String(err?.message).includes("já foi configurada");
+
+// Uma tela por item de PASSOS (utils/primeiroAcesso.js), na mesma ordem.
+// As funções são declaradas mais abaixo (hoisting).
+const TELAS = [
+  PassoPerfil,
+  PassoRenda,
+  PassoCategorias,
+  PassoExtrato,
+  PassoConta,
+  PassoRevisao,
+];
 
 // ---------------------------------------------------------------------
 // Página
 // ---------------------------------------------------------------------
 export default function PrimeiroAcesso({ session, onConcluido }) {
-  const chave = chaveRespostasLocais(session.user.id);
+  const chave = CHAVES.respostasDaConfiguracao(session.user.id);
   const [dados, setDados] = useState(() => carregar(chave));
   const [erro, setErro] = useState("");
   const [salvando, setSalvando] = useState(false);
   const [confirmarPular, setConfirmarPular] = useState(false);
   const { passo } = dados;
   const ultimo = passo === PASSOS.length - 1;
-  const primeiroNome = String(session.user.user_metadata?.Complete_Name ?? "")
-    .trim()
-    .split(/\s+/)[0];
+  const nome = primeiroNome(nomeDaSessao(session));
+  const Tela = TELAS[passo];
 
   useEffect(() => {
-    localStorage.setItem(chave, JSON.stringify(dados));
+    gravarLocal(chave, JSON.stringify(dados));
   }, [chave, dados]);
 
   const mudar = (campos) => {
@@ -100,40 +124,24 @@ export default function PrimeiroAcesso({ session, onConcluido }) {
     setErro("");
     try {
       await concluirConfiguracao(payload);
-      localStorage.removeItem(chave);
+      apagarLocal(chave);
       onConcluido();
     } catch (err) {
       // Concluída em outra aba: só segue para o app
-      if (String(err?.message).includes("já foi configurada")) {
-        localStorage.removeItem(chave);
+      if (jaConfigurada(err)) {
+        apagarLocal(chave);
         return onConcluido();
       }
-      if (err?.code === "23505") {
-        // Nome repetido: diz qual e onde trocar
-        console.error(err);
-        setErro(nomeRepetido(err));
-      } else {
-        setErro(
-          mensagemDeErro(err, "concluir"),
-        );
-      }
+      console.error(err);
+      // Nome repetido: diz qual e onde trocar
+      setErro(
+        err?.code === "23505"
+          ? nomeRepetido(err)
+          : mensagemDoErro(err, "concluir"),
+      );
       setSalvando(false);
     }
   }
-
-  async function sair() {
-    await supabase.auth.signOut();
-  }
-
-  let conteudo;
-  if (passo === 0) conteudo = <PassoPerfil dados={dados} mudar={mudar} />;
-  else if (passo === 1) conteudo = <PassoRenda dados={dados} mudar={mudar} />;
-  else if (passo === 2)
-    conteudo = <PassoCategorias dados={dados} mudar={mudar} />;
-  else if (passo === 3)
-    conteudo = <PassoExtrato dados={dados} mudar={mudar} />;
-  else if (passo === 4) conteudo = <PassoConta dados={dados} mudar={mudar} />;
-  else conteudo = <PassoRevisao dados={dados} irPara={irPara} />;
 
   return (
     <div className="min-h-screen bg-nevoa">
@@ -141,15 +149,16 @@ export default function PrimeiroAcesso({ session, onConcluido }) {
         <header className="flex items-start justify-between gap-4">
           <div>
             <p className="text-sm text-muda">
-              {primeiroNome ? `Olá, ${primeiroNome}!` : "Olá!"}
+              {nome ? `Olá, ${nome}!` : "Olá!"}
             </p>
             <h1 className="text-2xl font-medium text-ardosia">
               Vamos configurar a sua conta
             </h1>
           </div>
+          {/* A guarda das rotas (App.jsx) leva para a entrada */}
           <button
             type="button"
-            onClick={sair}
+            onClick={() => sair()}
             className="flex shrink-0 items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm text-muda transition hover:bg-cartao hover:text-grafite"
           >
             <LogOut size={16} /> Sair
@@ -159,7 +168,7 @@ export default function PrimeiroAcesso({ session, onConcluido }) {
         <Progresso passo={passo} />
 
         <section className="flex flex-col gap-5 rounded-2xl bg-cartao p-5 sm:p-8">
-          {conteudo}
+          <Tela dados={dados} mudar={mudar} irPara={irPara} />
 
           {erro && (
             <p
@@ -560,6 +569,7 @@ function PassoCategorias({ dados, mudar }) {
 // ---------------------------------------------------------------------
 // Passo 4: extrato em PDF (opcional)
 // ---------------------------------------------------------------------
+// O extrato lido (utils/extrato.js) traz os valores em centavos
 const reais = (centavos) => brl(centavos / 100);
 
 // Linha da revisão: "134 lançamentos de 08/09/2026 a 06/12/2026 · ..."
@@ -617,10 +627,9 @@ function PassoExtrato({ dados, mudar }) {
     setFalha("");
     try {
       const lido = await lerExtratoPdf(arquivo);
-      // O nome padrão da conta vira o do banco
+      // O nome sugerido da conta vira o do banco
       const conta =
-        dados.conta.nome.trim() === "Conta corrente" &&
-        lido.modelo === "santander"
+        dados.conta.nome.trim() === NOME_DA_CONTA
           ? { ...dados.conta, nome: "Santander" }
           : dados.conta;
       mudar({ extrato: lido, escolhas: {}, conta });
@@ -742,7 +751,7 @@ function PassoExtrato({ dados, mudar }) {
               <p className="font-medium text-grafite">
                 {g.rotulo}{" "}
                 <span className="font-normal text-muda">
-                  · {g.qtd} {g.qtd === 1 ? "vez" : "vezes"} · {reais(g.total)}
+                  · {plural(g.qtd, "vez", "vezes")} · {reais(g.total)}
                 </span>
               </p>
               <p className="text-muda">{g.motivo}</p>
@@ -782,8 +791,8 @@ function SecaoGrupos({ titulo, texto, grupos, dados, chaves, categorias, escolhe
                     {g.rotulo}
                   </span>
                   <span className="text-xs text-muda">
-                    {g.tipo === "entrada" ? "Entrada" : "Saída"} · {g.qtd}{" "}
-                    {g.qtd === 1 ? "vez" : "vezes"} · {reais(g.total)} ·{" "}
+                    {g.tipo === "entrada" ? "Entrada" : "Saída"} ·{" "}
+                    {plural(g.qtd, "vez", "vezes")} · {reais(g.total)} ·{" "}
                     <span className="underline underline-offset-2">
                       ver datas
                     </span>
@@ -840,7 +849,7 @@ function PassoConta({ dados, mudar }) {
         <div className="rounded-xl bg-nevoa p-4 text-sm">
           <p className="text-muda">Saldo (vem do extrato)</p>
           <p className="mt-0.5 text-lg font-semibold text-grafite">
-            {brl(dados.extrato.resumo.saldoFinal / 100)}
+            {reais(dados.extrato.resumo.saldoFinal)}
           </p>
           <p className="text-muda">
             Saldo em {dataBR(dados.extrato.periodo?.fim)}. O que entrar ou sair
@@ -865,6 +874,7 @@ function PassoConta({ dados, mudar }) {
 // Passo 6: revisão
 // ---------------------------------------------------------------------
 function PassoRevisao({ dados, irPara }) {
+  const editar = (tela) => () => irPara(TELAS.indexOf(tela));
   const renda = paraNumero(dados.renda);
   const ativos = beneficiosAtivos(dados);
   const finais = categoriasFinais(dados);
@@ -886,27 +896,25 @@ function PassoRevisao({ dados, irPara }) {
         texto="Confira antes de concluir. Você pode mudar tudo isso depois em Configurações, Carteira e Orçamento."
       />
       <dl className="flex flex-col divide-y divide-borda/40">
-        <Item rotulo="Perfil" onEditar={() => irPara(0)}>
+        <Item rotulo="Perfil" onEditar={editar(PassoPerfil)}>
           {perfil?.rotulo}
         </Item>
-        <Item rotulo="Salário ou renda" onEditar={() => irPara(1)}>
+        <Item rotulo="Salário ou renda" onEditar={editar(PassoRenda)}>
           {renda != null ? `${brl(renda)} por mês` : "Não informada"}
         </Item>
-        <Item rotulo="Benefícios" onEditar={() => irPara(1)}>
+        <Item rotulo="Benefícios" onEditar={editar(PassoRenda)}>
           {beneficios}
         </Item>
-        <Item rotulo="Extrato" onEditar={() => irPara(3)}>
+        <Item rotulo="Extrato" onEditar={editar(PassoExtrato)}>
           {resumoExtrato(dados)}
         </Item>
-        <Item rotulo="Conta" onEditar={() => irPara(4)}>
+        <Item rotulo="Conta" onEditar={editar(PassoConta)}>
           {dados.conta.nome.trim()} · saldo de{" "}
-          {brl(
-            dados.extrato
-              ? dados.extrato.resumo.saldoFinal / 100
-              : (paraNumero(dados.conta.saldo) ?? 0),
-          )}
+          {dados.extrato
+            ? reais(dados.extrato.resumo.saldoFinal)
+            : brl(paraNumero(dados.conta.saldo) ?? 0)}
         </Item>
-        <Item rotulo="Categorias" onEditar={() => irPara(2)}>
+        <Item rotulo="Categorias" onEditar={editar(PassoCategorias)}>
           <ul className="flex flex-col gap-1">
             {GRUPOS.map((g) => {
               const nomes = finais

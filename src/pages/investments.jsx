@@ -1,5 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { useOutletContext } from "react-router-dom";
+import { useCallback, useState } from "react";
 import { History, Pencil, Plus, Trash2 } from "lucide-react";
 import Cabecalho from "../components/Cabecalho";
 import TutorialDaPagina from "../components/TutorialDaPagina";
@@ -9,57 +8,64 @@ import ModalAplicacao from "../components/ModalAplicacao";
 import ModalMeta from "../components/ModalMeta";
 import MetasDaFamilia from "../components/MetasDaFamilia";
 import MetasEncerradas from "../components/MetasEncerradas";
+import { porEspaco } from "../components/porEspaco";
+import useLeitura from "../hooks/useLeitura";
+import useMoeda from "../hooks/useMoeda";
+import { leituraFixa } from "../services/cache";
 import { buscarMetasDaFamilia } from "../services/familia";
 import {
   atualizarAplicacao,
   atualizarMeta,
   buscarCarteirasDeConta,
-  buscarDadosInvestimentos,
+  buscarPaginaDeInvestimentos,
   excluirAtualizacao,
   excluirMovimento,
 } from "../services/investimentos";
 import { restaurarDaLixeira } from "../services/searchData";
 import { avisar } from "../utils/avisos";
+import { CHAVES, gravarLocal, lerLocal } from "../utils/armazenamento";
+import { dataBR, diaMes, hojeISO, mesAno, nomeMes } from "../utils/datas";
+import { avisarComDesfazer } from "../utils/desfazer";
+import { mensagemDoErro } from "../utils/erros";
 import {
   CLASSES,
   LIQUIDEZ,
-  dataBR,
-  diaMes,
-  hojeISO,
-  mensagemDeErro,
   fraseDaMeta,
-  mesAno,
-  montarPagina,
-  nomeMes,
   pct,
   qtd,
 } from "../utils/investimentos";
-import useMoeda from "../hooks/useMoeda";
+import { motivoParaNaoReativar } from "../utils/reativarMeta";
 
 // ---------------------------------------------------------------------
 // Peças da página
 // ---------------------------------------------------------------------
 
-// Aba lembrada neste navegador (só conveniência; sem ela abre em Metas)
-function lerAba() {
-  try {
-    return localStorage.getItem("abaInvestimentos") === "investimentos"
-      ? "investimentos"
-      : "metas";
-  } catch {
-    return "metas";
-  }
-}
-function guardarAba(aba) {
-  try {
-    localStorage.setItem("abaInvestimentos", aba);
-  } catch {
-    /* sem armazenamento: só não lembra */
-  }
-}
+// A página inteira, montada do que o service trouxe. cadastradas: todas as
+// metas do banco, também as encerradas (para MetasEncerradas).
+const NENHUMA = [];
+// Sem Família, no lugar da leitura das metas da casa
+const SEM_LEITURA = leituraFixa(null);
 
-// Aviso que abre ao passar o mouse (ou tocar/focar no celular)
-function Aviso({ rotulo, children, lado = "right" }) {
+// O histórico de cada aplicação mostra só os lançamentos mais novos
+const LIMITE_DO_HISTORICO = 15;
+
+// Abaixo disso, o valor some no arredondamento para centavos: não ganha o "−"
+const ZERO_NA_TELA = 0.004;
+// Com uma casa decimal, os meses cobertos aparecem como "1" neste intervalo
+const UM_MES_NA_TELA = { de: 0.95, ate: 1.05 };
+// Mudança do alvo da reserva que vale contar (R$ 1)
+const MUDANCA_DO_ALVO = 1;
+// Ganho em vendas menor que um centavo não aparece
+const UM_CENTAVO = 0.01;
+
+// Aba lembrada neste aparelho (só conveniência; sem ela abre em Metas)
+const lerAba = () =>
+  lerLocal(CHAVES.abaInvestimentos) === "investimentos"
+    ? "investimentos"
+    : "metas";
+
+// Dica que abre ao passar o mouse (ou tocar/focar no celular)
+function Dica({ rotulo, children, lado = "right" }) {
   return (
     <span className="group relative inline-flex" tabIndex={0}>
       <span className="cursor-help underline decoration-dotted underline-offset-2">
@@ -87,7 +93,7 @@ const Linha = ({ rotulo, valor, className = "" }) => (
 // + R$ 10,00 (verde) | − R$ 10,00 (vermelho)
 function ComSinal({ v, className = "" }) {
   const { brl } = useMoeda();
-  const neg = v < -0.004;
+  const neg = v < -ZERO_NA_TELA;
   return (
     <span
       className={`tabular-nums ${neg ? "text-erro" : "text-entrada"} ${className}`}
@@ -105,7 +111,8 @@ function ReguaDaReserva({ meta: m, brl }) {
   const coberto = Math.min(Math.max(m.mesesCobertos ?? 0, 0), meses);
   const ate = `${(coberto / meses) * 100}%`;
   const fmt = (v) => v.toLocaleString("pt-BR", { maximumFractionDigits: 1 });
-  const umMes = m.mesesCobertos >= 0.95 && m.mesesCobertos < 1.05;
+  const umMes =
+    m.mesesCobertos >= UM_MES_NA_TELA.de && m.mesesCobertos < UM_MES_NA_TELA.ate;
   return (
     <div>
       {m.mesesCobertos != null && (
@@ -188,115 +195,97 @@ const ROTULO_MOV = {
 
 // ---------------------------------------------------------------------
 
-const Investments = ({ session, familiaId = null }) => {
+const Investments = ({ session, familia }) => {
   // Valores em reais, ou escondidos pelo olho do cabeçalho
   const { brl, preco } = useMoeda();
   const hoje = hojeISO();
+  const familiaId = familia?.id ?? null;
   const [aba, setAba] = useState(lerAba);
-  // Voltando à página, o que já está no cache aparece na hora; a busca
-  // abaixo atualiza se estiver velho (services/cache.js)
-  const [dados, setDados] = useState(
-    () => buscarDadosInvestimentos.agora(hoje) ?? null,
-  );
-  const [carteiras, setCarteiras] = useState(
-    () => buscarCarteirasDeConta.agora() ?? [],
-  );
-  const [erro, setErro] = useState("");
   const [versao, setVersao] = useState(0);
+  // Voltando à página, o que já está no cache aparece na hora; as leituras
+  // atualizam se estiver velho (services/cache.js)
+  const paginaLida = useLeitura(buscarPaginaDeInvestimentos, [hoje], { versao });
+  const carteirasLidas = useLeitura(buscarCarteirasDeConta, [], {
+    versao,
+    vazio: NENHUMA,
+  });
+  // Com Família: as metas da casa também aparecem no "Novo aporte"
+  const { dados: metasDaFamilia } = useLeitura(
+    familiaId ? buscarMetasDaFamilia : SEM_LEITURA,
+    [familiaId ?? ""],
+    { versao, vazio: NENHUMA },
+  );
+  // Sem as carteiras (falhou sem nada lido antes), a página não monta: o
+  // "Novo aporte" não abre sem ter onde aplicar
+  const pagina =
+    carteirasLidas.erro && carteirasLidas.dados === NENHUMA
+      ? null
+      : (paginaLida.dados ?? null);
+  const carteiras = carteirasLidas.dados;
+  const erroDaLeitura = paginaLida.erro ?? carteirasLidas.erro;
+  // Erro de excluir ou reativar: sai quando a página relê
+  const [erroDaAcao, setErroDaAcao] = useState("");
+  const erro =
+    erroDaAcao ||
+    (erroDaLeitura
+      ? mensagemDoErro(erroDaLeitura, "carregar seus investimentos")
+      : "");
   // { tipo: "movimento" | "aplicacao" | "meta", item?, inicial? }
   const [modal, setModal] = useState(null);
   const [historicoAberto, setHistoricoAberto] = useState(null);
   const [excluindo, setExcluindo] = useState(null); // item do histórico a confirmar
-  // Com Família: as metas da casa também aparecem no "Novo aporte"
-  const [metasDaFamilia, setMetasDaFamilia] = useState(
-    () => (familiaId && buscarMetasDaFamilia.agora(familiaId)) || [],
-  );
 
-  const recarregar = useCallback(() => setVersao((v) => v + 1), []);
+  const recarregar = useCallback(() => {
+    setErroDaAcao("");
+    setVersao((v) => v + 1);
+  }, []);
   const fechar = useCallback(() => setModal(null), []);
-
-  useEffect(() => {
-    let ativo = true;
-    Promise.all([buscarDadosInvestimentos(hoje), buscarCarteirasDeConta()])
-      .then(([d, c]) => {
-        if (!ativo) return;
-        setDados(d);
-        setCarteiras(c);
-        setErro("");
-      })
-      .catch(
-        (err) =>
-          ativo && setErro(mensagemDeErro(err, "carregar seus investimentos")),
-      );
-    return () => {
-      ativo = false;
-    };
-  }, [versao, hoje]);
-
-  useEffect(() => {
-    if (!familiaId) return;
-    let ativo = true;
-    buscarMetasDaFamilia(familiaId)
-      .then((m) => ativo && setMetasDaFamilia(m))
-      .catch(console.error);
-    return () => {
-      ativo = false;
-    };
-  }, [familiaId, versao]);
-
-  const pagina = useMemo(
-    () => (dados ? montarPagina(dados, hoje) : null),
-    [dados, hoje],
-  );
 
   function trocarAba(a) {
     setAba(a);
-    guardarAba(a);
+    gravarLocal(CHAVES.abaInvestimentos, a);
   }
 
-  async function excluir(item) {
+  // Botões do histórico e de reativar. acao: o verbo da mensagem de erro
+  // ("Não foi possível excluir.", utils/erros.js)
+  async function tentar(acao, fazer) {
     try {
+      await fazer();
+    } catch (err) {
+      console.error(err);
+      setErroDaAcao(mensagemDoErro(err, acao));
+    }
+  }
+
+  const excluir = (item) =>
+    tentar("excluir", async () => {
       if (item.origem === "atualizacao") {
         await excluirAtualizacao(item.id);
         avisar("Atualização excluída");
       } else {
-        // O movimento vai para a Lixeira (em Transações), onde fica 30 dias
+        // O movimento vai para a Lixeira (em Transações)
         await excluirMovimento(item.id);
-        avisar("Movimento excluído", {
-          acao: {
-            rotulo: "Desfazer",
-            executar: async () => {
-              await restaurarDaLixeira([item.id]);
-              avisar("Exclusão desfeita");
-              recarregar();
-            },
-          },
-        });
+        avisarComDesfazer(
+          "Movimento excluído",
+          () => restaurarDaLixeira([item.id]),
+          recarregar,
+        );
       }
       setExcluindo(null);
       recarregar();
-    } catch (err) {
-      setErro(mensagemDeErro(err, "excluir"));
-    }
-  }
+    });
 
-  async function reativarMeta(m) {
-    try {
+  const reativarMeta = (m) =>
+    tentar("reativar", async () => {
       await atualizarMeta(m.id, { ativa: true });
       recarregar();
-    } catch (err) {
-      setErro(mensagemDeErro(err, "reativar"));
-    }
-  }
+    });
 
-  async function reativar(a) {
-    try {
+  const reativar = (a) =>
+    tentar("salvar", async () => {
       await atualizarAplicacao(a.id, { ativa: true });
       recarregar();
-    } catch (err) {
-      setErro(mensagemDeErro(err));
-    }
-  }
+    });
 
   const inv = pagina?.investimentos;
   const ativas = inv ? [...inv.saldo, ...inv.cotas].filter((a) => a.ativa) : [];
@@ -413,7 +402,7 @@ const Investments = ({ session, familiaId = null }) => {
             </div>
           </dl>
           <span className="shrink-0 text-xs text-muda">
-            <Aviso rotulo="detalhes">
+            <Dica rotulo="detalhes">
               <p className="mb-1.5 font-semibold">Onde está o dinheiro</p>
               {m.ondeEsta.length ? (
                 m.ondeEsta.map((o) => (
@@ -447,7 +436,7 @@ const Investments = ({ session, familiaId = null }) => {
                     className="mt-1.5 font-semibold"
                   />
                   {m.alvoAnterior != null &&
-                    Math.abs(m.alvo - m.alvoAnterior) >= 1 && (
+                    Math.abs(m.alvo - m.alvoAnterior) >= MUDANCA_DO_ALVO && (
                       <p className="mt-1 text-cartao/70">
                         Alvo {m.alvo > m.alvoAnterior ? "subiu" : "desceu"}{" "}
                         {brl(Math.abs(m.alvo - m.alvoAnterior))} desde o mês
@@ -456,7 +445,7 @@ const Investments = ({ session, familiaId = null }) => {
                     )}
                 </div>
               )}
-            </Aviso>
+            </Dica>
           </span>
         </div>
       </article>
@@ -498,13 +487,9 @@ const Investments = ({ session, familiaId = null }) => {
           </div>
         </div>
         <MetasEncerradas
-          metas={dados?.metas}
+          metas={pagina.cadastradas}
           onReativar={reativarMeta}
-          motivoDeBloqueio={(m) =>
-            m.tipo === "reserva" && temReserva
-              ? "Encerre a reserva de emergência atual para reativar esta."
-              : null
-          }
+          motivoDeBloqueio={(m) => motivoParaNaoReativar(m, { temReserva })}
         />
       </>
     );
@@ -518,7 +503,7 @@ const Investments = ({ session, familiaId = null }) => {
         {a.historico.length === 0 && (
           <p className="text-muda">Nada lançado ainda.</p>
         )}
-        {a.historico.slice(0, 15).map((h) => {
+        {a.historico.slice(0, LIMITE_DO_HISTORICO).map((h) => {
           const chave = `${h.origem}-${h.id}`;
           const confirmando = excluindo === chave;
           const valor =
@@ -573,7 +558,7 @@ const Investments = ({ session, familiaId = null }) => {
             </div>
           );
         })}
-        {a.historico.length > 15 && (
+        {a.historico.length > LIMITE_DO_HISTORICO && (
           <p className="text-muda">
             Os mais antigos estão na página Transações.
           </p>
@@ -740,7 +725,7 @@ const Investments = ({ session, familiaId = null }) => {
             {brl(a.valor)}
           </p>
           <div className="text-sm">
-            <Aviso
+            <Dica
               rotulo={
                 <>
                   <ComSinal v={a.rendimento} />{" "}
@@ -754,7 +739,7 @@ const Investments = ({ session, familiaId = null }) => {
               {classe.provento && (
                 <Linha rotulo={classe.provento} valor={brl(a.proventos)} />
               )}
-              {Math.abs(a.realizado) >= 0.01 && (
+              {Math.abs(a.realizado) >= UM_CENTAVO && (
                 <Linha rotulo="Ganho em vendas" valor={brl(a.realizado)} />
               )}
               <Linha
@@ -762,12 +747,12 @@ const Investments = ({ session, familiaId = null }) => {
                 valor={brl(a.rendimento)}
                 className="mt-1 border-t border-cartao/20 pt-1 font-semibold"
               />
-            </Aviso>
+            </Dica>
           </div>
         </div>
         <div className="grid grid-cols-2 gap-y-1 border-t border-borda/40 pt-3 text-[0.8125rem]">
           <span className="text-muda">
-            {a.classe === "cripto" ? "Quantidade" : "Cotas"}
+            {CLASSES[a.classe]?.quantidade ?? "Cotas"}
           </span>
           <span className="text-right tabular-nums">{qtd(a.cotas)}</span>
           <span className="text-muda">Preço médio</span>
@@ -785,7 +770,7 @@ const Investments = ({ session, familiaId = null }) => {
             <ComSinal v={a.proventos} className="text-right" />
           ) : (
             <span className="text-right text-muda">
-              {a.classe === "etf" ? "não paga" : "—"}
+              {CLASSES[a.classe]?.semProvento ?? "—"}
             </span>
           )}
         </div>
@@ -814,7 +799,7 @@ const Investments = ({ session, familiaId = null }) => {
           </div>
           <div>
             {r.porClasse.length > 0 ? (
-              <Aviso
+              <Dica
                 lado="left"
                 rotulo={
                   <span className="flex h-1.5 w-[min(36rem,70vw)] overflow-hidden rounded-full lg:w-[28rem] xl:w-[34rem]">
@@ -835,7 +820,7 @@ const Investments = ({ session, familiaId = null }) => {
                     valor={brl(c.valor)}
                   />
                 ))}
-              </Aviso>
+              </Dica>
             ) : (
               <div className="h-1.5 rounded-full bg-borda/30" />
             )}
@@ -1040,11 +1025,5 @@ const Investments = ({ session, familiaId = null }) => {
 
 // Com a Família em uso, a página mostra as metas da casa
 // (components/MetasDaFamilia.jsx)
-export default function InvestmentsPage(props) {
-  const espacos = useOutletContext();
-  return espacos?.naFamilia ? (
-    <MetasDaFamilia {...props} familia={espacos.familia} />
-  ) : (
-    <Investments {...props} familiaId={espacos?.familia?.id ?? null} />
-  );
-}
+const InvestmentsPage = porEspaco(Investments, MetasDaFamilia);
+export default InvestmentsPage;

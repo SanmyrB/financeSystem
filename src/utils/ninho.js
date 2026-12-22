@@ -3,13 +3,14 @@
 // O comportamento premiado é olhar: abrir o Início conta, uma vez por dia.
 // Cada dia com olhada é uma bolinha de barro no ninho do Renato, o
 // joão-de-barro. A semana vai de domingo às 15h até o domingo seguinte às
-// 15h (horário de Brasília) e conta quando a pessoa olha em pelo menos 3
+// 15h (horário de Brasília; momento, em utils/datas.js) e conta quando a pessoa olha em pelo menos 3
 // dias diferentes. Semanas contadas uma atrás da outra formam a sequência.
 // Nada disso olha valor ou gasto, e semana perdida não tira barro do ninho.
 //
 // O estado fica no cadastro do login (user_metadata.ninho), como a marca do
 // tutorial. Esse cadastro vai dentro do token da sessão, então aqui só entra
 // o resumo: os dias da semana atual e os contadores, nunca o histórico.
+import { momento, somarDias } from "./datas";
 
 export const CAMPO = "ninho";
 // Jogo desligado em Configurações: o card some do Início e as olhadas param
@@ -20,8 +21,6 @@ export const jogoLigado = (session) =>
   !session?.user?.user_metadata?.[CAMPO_DESLIGADO];
 export const DIAS_POR_SEMANA = 3;
 export const BARRO_POR_NINHO = 40;
-// A semana vira no domingo, a esta hora de Brasília
-export const HORA_DA_VIRADA = 15;
 
 // Quantas bolinhas cada etapa do ninho pede (dentro de um ninho de 40):
 // 3 dias (cerca de uma semana) e 13 dias (cerca de um mês, com 3 por semana)
@@ -30,36 +29,7 @@ const ETAPAS = [
   { etapa: "paredes", a_partir: 13 },
 ];
 
-const FUSO = "America/Sao_Paulo";
-const DIAS_DA_SEMANA = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-const FORMATO = new Intl.DateTimeFormat("en-US", {
-  timeZone: FUSO,
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-  hour: "2-digit",
-  hourCycle: "h23",
-  weekday: "short",
-});
 const DATA = /^\d{4}-\d{2}-\d{2}$/;
-
-export function somarDias(dia, n) {
-  const [a, m, d] = dia.split("-").map(Number);
-  return new Date(Date.UTC(a, m - 1, d + n)).toISOString().slice(0, 10);
-}
-
-// O dia (AAAA-MM-DD) em Brasília e o domingo em que a semana dele começou
-export function momento(agora = new Date()) {
-  const p = Object.fromEntries(
-    FORMATO.formatToParts(agora).map((x) => [x.type, x.value]),
-  );
-  const dia = `${p.year}-${p.month}-${p.day}`;
-  const diaDaSemana = DIAS_DA_SEMANA.indexOf(p.weekday);
-  // Domingo antes das 15h ainda é a semana que começou no domingo anterior
-  const voltar =
-    diaDaSemana === 0 && Number(p.hour) < HORA_DA_VIRADA ? 7 : diaDaSemana;
-  return { dia, semana: somarDias(dia, -voltar) };
-}
 
 const inteiro = (n) => (Number.isInteger(n) && n >= 0 ? n : 0);
 

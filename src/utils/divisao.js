@@ -12,20 +12,9 @@
 //            proposto_por, criado_em, combinada_em, aceites: [id, ...] }
 // membros: [{ id, nome, eu }] (services/familia.js, buscarFamilia)
 // ---------------------------------------------------------------------
-import { AUTOR_SAIU, nomesDosMembros } from "./transacoes";
-
-const p2 = (n) => String(n).padStart(2, "0");
-
-// "AAAA-MM" de hoje, no fuso do computador
-export const mesDeHoje = (hoje = new Date()) =>
-  `${hoje.getFullYear()}-${p2(hoje.getMonth() + 1)}`;
-
-// "AAAA-MM" + n meses
-export function somarMeses(mes, n) {
-  const [ano, m] = mes.split("-").map(Number);
-  const t = ano * 12 + (m - 1) + n;
-  return `${Math.floor(t / 12)}-${p2((t % 12) + 1)}`;
-}
+import { AUTOR_SAIU, nomesDosMembros } from "./membros";
+import { diaEmBrasilia } from "./datas";
+import { MEIO_CENTAVO } from "./numero";
 
 // Partes iguais, inteiras, somando 100 (3 pessoas: 34, 33, 33). O que
 // sobra da divisão vai para as primeiras da lista.
@@ -79,12 +68,15 @@ export function validarProposta(digitadas, membros, mes, mesAtual) {
   return "";
 }
 
-// Partes proporcionais à renda, em múltiplos de 5%, somando 100. Redondas
-// de propósito: a parte combinada fica visível para a Família, e a
-// proporção exata revelaria a renda de cada um. rendas: { id: número } (as
-// rendas não são guardadas). Devolve null se faltar alguma renda, se
-// alguma for negativa ou se todas forem zero.
-export function partesPelaRenda(rendas, passo = 5) {
+// Partes proporcionais à renda, em múltiplos de PASSO_DA_RENDA, somando
+// 100. Redondas de propósito: a parte combinada fica visível para a
+// Família, e a proporção exata revelaria a renda de cada um.
+// rendas: { id: número } (as rendas não são guardadas). Devolve null se
+// faltar alguma renda, se alguma for negativa ou se todas forem zero.
+const PASSO_DA_RENDA = 5;
+
+export function partesPelaRenda(rendas) {
+  const passo = PASSO_DA_RENDA;
   const ids = Object.keys(rendas);
   const valores = ids.map((id) => rendas[id]);
   if (
@@ -127,6 +119,17 @@ export function divisaoDoMes(divisoes, mes) {
   return melhor;
 }
 
+// A divisão combinada por último é a que vale daqui em diante, qualquer que
+// seja o mês em que começa (a mesma regra de divisaoDoMes, sem o mês).
+// null se nenhuma foi combinada.
+export function combinadaPorUltimo(divisoes) {
+  let ultima = null;
+  for (const d of divisoes)
+    if (d.combinada_em && (!ultima || d.combinada_em > ultima.combinada_em))
+      ultima = d;
+  return ultima;
+}
+
 // Propostas em aberto (ainda não combinadas), da mais nova para a mais antiga
 export const propostasEmAberto = (divisoes) =>
   divisoes
@@ -167,7 +170,7 @@ export function textoDasPartes(partes, membros) {
 
 // ---------- Saldo da casa e acerto (modelo 2, supabase/familia-janela.sql) ----------
 //
-// Cada gasto dividido (a janela, services/familia.js) foi pago por quem o
+// Cada gasto dividido (a janela, services/janelaDaFamilia.js) foi pago por quem o
 // lançou (o dono). Cada outra pessoa do gasto deve ao dono a parte dela: a
 // parte da divisão que vale no mês em que o gasto conta, recalculada só
 // entre as pessoas do gasto. Ex.: divisão 50/30/20 num gasto só da pessoa
@@ -192,13 +195,8 @@ export function textoDasPartes(partes, membros) {
 // divisoes: buscarDivisoes; acertos: [{ id, de, para, valor, data }]
 // membros: [{ id, nome, eu }]
 
-export const QUEM_SAIU = AUTOR_SAIU;
-// Abaixo de meio centavo, a conta está zerada
-const ZERADO = 0.005;
-
-// "AAAA-MM-DD" do momento, em Brasília (o dia em que a pessoa saiu)
-const diaEmBrasilia = (momento) =>
-  new Date(momento).toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
+// Abaixo de meio centavo, a conta está zerada ("em dia")
+export const ZERADO = MEIO_CENTAVO;
 
 export function saldoPorPar({ gastos, saidas = [], divisoes, acertos }, membros) {
   const nomes = nomesDosMembros(membros);
@@ -207,10 +205,11 @@ export function saldoPorPar({ gastos, saidas = [], divisoes, acertos }, membros)
   // Último dia de quem saiu (quem saiu e voltou continua na lista)
   const saiuEm = new Map();
   for (const s of saidas) {
+    // O dia em que a pessoa saiu, em Brasília
     const dia = diaEmBrasilia(s.saiu_em);
     if (!saiuEm.has(s.user_id) || dia > saiuEm.get(s.user_id)) saiuEm.set(s.user_id, dia);
   }
-  const chave = (id) => (id && atuais.has(id) ? id : QUEM_SAIU);
+  const chave = (id) => (id && atuais.has(id) ? id : AUTOR_SAIU);
   const vazio = () => ({ aReceber: 0, aPagar: 0, acertos: 0 });
   const pares = new Map(membros.filter((m) => !m.eu).map((m) => [m.id, vazio()]));
   const par = (k) => {
@@ -259,7 +258,7 @@ export function saldoPorPar({ gastos, saidas = [], divisoes, acertos }, membros)
   const reais = (x) => (Math.round(x / 100) || 0) / 100;
   const lista = [...pares.entries()]
     .map(([k, p]) => {
-      const membro = k !== QUEM_SAIU;
+      const membro = k !== AUTOR_SAIU;
       return {
         chave: k,
         rotulo: membro ? nomes.get(k).nome : "Quem saiu da Família",
@@ -326,10 +325,6 @@ export function sugestaoDeAcerto(saldo, membros) {
       : { de: eu, para: p.chave, valor: -p.saldo };
   return { de: eu, para: membros.find((m) => !m.eu)?.id ?? "", valor: null };
 }
-
-// "AAAA-MM-DD" de hoje, no fuso do computador
-export const dataDeHoje = (hoje = new Date()) =>
-  `${hoje.getFullYear()}-${p2(hoje.getMonth() + 1)}-${p2(hoje.getDate())}`;
 
 // Texto do erro, ou "" se o acerto pode ir para o banco (que confere as
 // mesmas regras). valor: número já lido (utils/numero.js); hoje: "AAAA-MM-DD"

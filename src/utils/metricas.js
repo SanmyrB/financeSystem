@@ -2,7 +2,8 @@
 // Métricas do mês (sem acesso ao banco)
 // Lançamento: { data, tipo, valor (sempre positivo), categorias: { nome, grupo } }
 //  * entrada  = tipo "entrada";
-//  * gasto    = tipo "saida" (no débito ou no crédito, pela data da compra);
+//  * gasto    = tipo "saida", no débito ou no crédito (a compra no crédito
+//    entra no mês em que a fatura vence: utils/competencia.js);
 //  * pagamento de fatura e transferência NÃO são gasto (o gasto já é a
 //    compra no crédito; a transferência só muda o dinheiro de lugar);
 //  * o grupo vem da categoria; saída sem categoria/grupo = supérfluo (discricionario);
@@ -11,9 +12,11 @@
 //    principal é ANTES dos aportes (ver sobraDoMes).
 //    Resgate e provento não entram aqui (aparecem na página de investimentos).
 // ---------------------------------------------------------------------
-import { situacao } from "./orcamento";
+import { SEM_CATEGORIA, tituloDe } from "./categorias";
+import { diaDoLancamento } from "./competencia";
+import { diasNoMes, somarMes } from "./datas";
+import { mediana, valor as num } from "./numero";
 
-const num = (v) => Number(v) || 0;
 const soma = (lista) => lista.reduce((s, x) => s + num(x.valor), 0);
 
 const ehGasto = (x) => x.tipo === "saida";
@@ -46,6 +49,27 @@ export function sobraDoMes(lanc, grupoDe = grupo) {
   return { entradas, gastos, aportes, antes, depois: antes - aportes };
 }
 
+// ---------------------------------------------------------------------
+// Situação de uma linha do orçado (Orçamento e Início):
+//  sem_orcamento | ok | atencao (>= 80%) | estourou (> 100%) | meta_ok
+// modo: "meta" (quanto mais, melhor) ou "limite" (não pode passar).
+// chave: a classificação da linha; só "fixo" muda a regra: chegar em 100%
+// é o esperado (o aluguel vem inteiro), então não há "atenção".
+// ---------------------------------------------------------------------
+
+// A partir de quanto do orçado a barra fica amarela
+export const LIMITE_ATENCAO = 0.8;
+
+export function situacao(orcado, realizado, modo, chave) {
+  if (!orcado)
+    return realizado > 0 && modo === "limite" ? "sem_orcamento" : "ok";
+  const pct = realizado / orcado;
+  if (modo === "meta") return pct >= 1 ? "meta_ok" : "ok";
+  if (pct > 1) return "estourou";
+  if (pct >= LIMITE_ATENCAO && chave !== "fixo") return "atencao";
+  return "ok";
+}
+
 export function resumo(lanc) {
   const saidas = lanc.filter(ehGasto);
   const porGrupo = (g) => soma(saidas.filter((x) => grupo(x) === g));
@@ -59,7 +83,6 @@ export function resumo(lanc) {
     entradas: s.entradas,
     // Saídas = só gasto. O que foi investido fica em "investiu".
     saidas: s.gastos,
-    gastou: s.gastos,
     investiu: s.aportes,
     fixos,
     essenciais,
@@ -111,12 +134,13 @@ export function cascata(r, orc = null) {
   };
 
   let topo = r.entradas;
-  const passo = (nome, valor, chave, modo = "limite") => {
+  const passo = (chave, valor, modo = "limite") => {
     const antes = topo;
     topo -= valor;
     const orcado = orc?.[chave] ?? 0;
     return {
-      nome,
+      nome: tituloDe(chave),
+      chave,
       base: Math.max(topo, 0),
       valor,
       tipo: "saida",
@@ -131,19 +155,21 @@ export function cascata(r, orc = null) {
 
   const barras = [
     {
-      nome: "Entradas",
+      nome: tituloDe("entrada"),
+      chave: "entrada",
       base: 0,
       valor: r.entradas,
       tipo: "total",
       ...extra(r.entradas, orc?.entrada, "entrada", "meta", orc?.entrada),
     },
-    passo("Fixos", r.fixos, "fixo"),
-    passo("Essenciais", r.essenciais, "essencial"),
-    passo("Supérfluos", r.discricionarios, "discricionario"),
+    passo("fixo", r.fixos),
+    passo("essencial", r.essenciais),
+    passo("discricionario", r.discricionarios),
   ];
   // Sobra antes de investir e, depois dela, o que foi investido
   barras.push({
     nome: "Sobra",
+    chave: "sobra",
     base: 0,
     valor: Math.max(r.sobra, 0),
     tipo: "total",
@@ -161,6 +187,7 @@ export function cascata(r, orc = null) {
   const orcInv = orc?.investimento ?? 0;
   barras.push({
     nome: "Investido",
+    chave: "investimento",
     base: r.sobra - r.investiu,
     valor: r.investiu,
     tipo: "aporte",
@@ -171,17 +198,15 @@ export function cascata(r, orc = null) {
 }
 
 // Gasto acumulado dia a dia (sem investimento): [valor do dia 1, dia 2, ...]
-// Cada gasto entra no dia em que conta (dataQueConta: a compra no crédito,
-// no vencimento da fatura; veja utils/competencia.js). Sem ela, na data.
+// Cada gasto entra no dia em que conta (a compra no crédito, no vencimento
+// da fatura; veja utils/competencia.js).
 function acumulado(lanc, ano, mes) {
-  const dias = new Date(ano, mes, 0).getDate();
+  const dias = diasNoMes(ano, mes);
   const porDia = Array(dias).fill(0);
   lanc
     .filter((x) => ehGasto(x) && grupo(x) !== "investimento")
     .forEach((x) => {
-      const [a, m, d] = String(x.dataQueConta ?? x.data)
-        .split("-")
-        .map(Number);
+      const [a, m, d] = diaDoLancamento(x).split("-").map(Number);
       if (a === ano && m === mes && d >= 1 && d <= dias)
         porDia[d - 1] += num(x.valor);
     });
@@ -189,22 +214,8 @@ function acumulado(lanc, ano, mes) {
   return porDia.map((v) => (acc += v));
 }
 
-export function ritmo(lanc, ano, mes) {
-  return acumulado(lanc, ano, mes).map((gasto, i) => ({ dia: i + 1, gasto }));
-}
-
-// "AAAA-MM-01" de n meses antes de ano/mes
-export function mesAntes(ano, mes, n) {
-  const t = ano * 12 + (mes - 1) - n;
-  return { ano: Math.floor(t / 12), mes: (t % 12) + 1 };
-}
-
-// Mediana (metade dos valores fica acima, metade abaixo)
-function mediana(vals) {
-  const v = [...vals].sort((a, b) => a - b);
-  const m = Math.floor(v.length / 2);
-  return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2;
-}
+// { ano, mes } de n meses antes de ano/mes
+export const mesAntes = (ano, mes, n) => somarMes(ano, mes, -n);
 
 // Ritmo do mês comparado com o "mês típico".
 // Mês típico = para cada dia, a mediana do gasto acumulado até aquele dia
@@ -257,7 +268,7 @@ export function porCategoria(lanc, orcamentos = []) {
   );
   const m = {};
   lanc.filter(ehGasto).forEach((x) => {
-    const id = x.categoria_id ?? "sem";
+    const id = x.categoria_id ?? SEM_CATEGORIA;
     m[id] ??= {
       id,
       categoria: x.categorias?.nome || "Sem categoria",

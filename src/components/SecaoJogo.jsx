@@ -3,6 +3,7 @@ import { Bird } from "lucide-react";
 import { ligarJogo } from "../services/ninho";
 import { jogoLigado } from "../utils/ninho";
 import { mensagemDoErro } from "../utils/erros";
+import FaixaDeErro from "./FaixaDeErro";
 
 // Seção de Configurações que liga e desliga o ninho do Renato (a
 // gamificação do Início). Desligado, o card some do Início e as olhadas
@@ -71,11 +72,7 @@ export default function SecaoJogo({ session }) {
       <p className="text-sm text-grafite" aria-live="polite">
         {ligado ? "O ninho aparece no Início." : "O ninho está desligado."}
       </p>
-      {erro && (
-        <p role="alert" className="rounded-xl bg-erro-fundo px-4 py-3 text-sm text-erro">
-          {erro}
-        </p>
-      )}
+      <FaixaDeErro>{erro}</FaixaDeErro>
     </section>
   );
 }

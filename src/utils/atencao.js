@@ -7,14 +7,15 @@
 // orçado, saídas sem categoria e meta perto do fim. Tudo sai de dados que a
 // página já lê; nada é guardado.
 // ---------------------------------------------------------------------
+import { SEM_CATEGORIA } from "./categorias";
+import { ROTAS } from "./rotas";
+import { plural } from "./texto";
 
 export const MAX_AVISOS = 3;
 // A fatura entra nos avisos quando vence em até 3 dias (ou já venceu)
 export const DIAS_DA_FATURA = 3;
 // A meta entra quando já tem 90% do valor
 export const PERTO_DA_META = 0.9;
-
-const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
 
 // "hoje", "amanhã", "em 3 dias, dia 24"
 function quandoVence(f) {
@@ -41,7 +42,7 @@ function avisoDaFatura(faturas, mostrar) {
     detalhe: atrasada
       ? `${mostrar(f.valor)}. Se já pagou, marque como paga na Carteira.`
       : `${mostrar(f.valor)}, ${plural(f.compras, "compra", "compras")}.`,
-    acao: { rotulo: "Ver fatura", para: "/home/carteira" },
+    acao: { rotulo: "Ver fatura", para: ROTAS.carteira },
   };
 }
 
@@ -61,23 +62,23 @@ function avisoDoOrcado(categorias, mostrar) {
       outras > 0
         ? `Mais ${plural(outras, "categoria passou", "categorias passaram")} também.`
         : `Saiu ${mostrar(c.gasto)} de ${mostrar(c.orcado)}.`,
-    acao: { rotulo: "Ver no Orçamento", para: "/home/orçamento" },
+    acao: { rotulo: "Ver no Orçamento", para: ROTAS.orcamento },
   };
 }
 
 function avisoSemCategoria(categorias, mostrar) {
-  const sem = categorias.find((c) => c.id === "sem");
+  const sem = categorias.find((c) => c.id === SEM_CATEGORIA);
   if (!sem || sem.gasto <= 0) return null;
   return {
     id: "sem-categoria",
     tipo: "sem-categoria",
     titulo: `${mostrar(sem.gasto)} em saídas estão sem categoria.`,
     detalhe: "Elas entram nas Saídas, mas em nenhum grupo do Orçamento.",
-    acao: { rotulo: "Categorizar", para: "/home/transações" },
+    acao: { rotulo: "Categorizar", para: ROTAS.transacoes },
   };
 }
 
-// metas: lista de buscarMetasCalculadas (utils/investimentos.js)
+// metas: lista de buscarMetasCalculadas (services/investimentos.js)
 function avisoDaMeta(metas, mostrar) {
   const m = metas
     .filter(
@@ -91,7 +92,7 @@ function avisoDaMeta(metas, mostrar) {
     tipo: "meta",
     titulo: `Faltam ${mostrar(m.falta)} para a meta ${m.nome}.`,
     detalhe: `Ela já tem ${Math.floor(m.pct * 100)}% do valor.`,
-    acao: { rotulo: "Ver a meta", para: "/home/investimentos" },
+    acao: { rotulo: "Ver a meta", para: ROTAS.investimentos },
   };
 }
 

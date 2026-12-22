@@ -6,16 +6,9 @@
 // compartilhamento: { id, categoria_id, com_quem: [ids], ate, criado_em }
 //   ate: último mês dividido ("AAAA-MM-01"), null enquanto vale
 // ---------------------------------------------------------------------
-
-// Nome para comparar: sem acento, sem diferença de maiúsculas e de espaços.
-// "Luz e Água " e "luz e agua" são o mesmo nome.
-export const normalizarNome = (nome) =>
-  String(nome ?? "")
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLowerCase()
-    .replace(/\s+/g, " ")
-    .trim();
+import { mesDeHoje } from "./datas";
+import { arredondarCentavos, valor as num } from "./numero";
+import { normalizar as normalizarNome } from "./texto";
 
 // As categorias que aparecem na lista, em ordem de nome:
 // [{ categoria, compartilhamento, ligada, nomeDaCasa }]
@@ -79,16 +72,9 @@ export function comQuemAoMudar(antigo, membros, escolhidos) {
 // dividir: os gastos até o mês anterior continuam na Família.
 // mesAtual: "AAAA-MM". Devolve "desfazer" ou "parar".
 export function jeitoDeDesligar(compartilhamento, mesAtual) {
-  const criado = new Date(compartilhamento.criado_em);
-  const mes = `${criado.getFullYear()}-${String(criado.getMonth() + 1).padStart(2, "0")}`;
+  const mes = mesDeHoje(new Date(compartilhamento.criado_em));
   return mes === mesAtual ? "desfazer" : "parar";
 }
-
-// ["Ana", "Bia", "Caio"] -> "Ana, Bia e Caio"
-export const juntarNomes = (nomes) =>
-  nomes.length < 2
-    ? (nomes[0] ?? "")
-    : `${nomes.slice(0, -1).join(", ")} e ${nomes.at(-1)}`;
 
 // ---------------------------------------------------------------------
 // A janela da Família: os gastos que cada pessoa divide, vistos por todos
@@ -96,8 +82,11 @@ export const juntarNomes = (nomes) =>
 // ---------------------------------------------------------------------
 
 // Categorias da janela se juntam pelo nome: "Mercado" da Ana e "mercado"
-// seu são a mesma linha no Início e no Orçamento da Família
-export const chaveDoNome = (nome) => `nome:${normalizarNome(nome)}`;
+// seu são a mesma linha no Início e no Orçamento da Família. A chave
+// começa com PREFIXO_DO_NOME para não se confundir com o id de uma
+// categoria da casa.
+const PREFIXO_DO_NOME = "nome:";
+export const chaveDoNome = (nome) => `${PREFIXO_DO_NOME}${normalizarNome(nome)}`;
 
 // As categorias de saída da Família por nome normalizado: Map -> { nome, grupo }
 export const categoriasPorNome = (categorias) =>
@@ -135,18 +124,6 @@ export function gastoDaJanela(l, porNome = new Map()) {
   };
 }
 
-// Separa os gastos lidos pela data da compra no que conta em [inicio, fim)
-// (lista, pelo vencimento da fatura) e no que tem data no período (porData),
-// como separarPorMes de utils/competencia.js
-export function separarJanelaPorMes(gastos, inicio, fim) {
-  const de = inicio.slice(0, 7);
-  const ate = fim.slice(0, 7);
-  return {
-    lista: gastos.filter((g) => g.mes >= de && g.mes < ate),
-    porData: gastos.filter((g) => g.data >= inicio && g.data < fim),
-  };
-}
-
 // Orçado das categorias da Família, com a chave pelo nome (a mesma de
 // gastoDaJanela): [{ categoria_id, valor }] para porCategoria
 export const orcadosPorNome = (categorias) =>
@@ -159,7 +136,7 @@ export function quantoCadaUmPagou(gastos) {
   const porDono = new Map();
   for (const g of gastos) porDono.set(g.dono, (porDono.get(g.dono) ?? 0) + Number(g.valor));
   return [...porDono.entries()]
-    .map(([id, valor]) => ({ id, valor: Math.round(valor * 100) / 100 }))
+    .map(([id, valor]) => ({ id, valor: arredondarCentavos(valor) }))
     .sort((a, b) => b.valor - a.valor);
 }
 
@@ -209,16 +186,15 @@ export function faturasDaCasa(gastos, desde, donos = []) {
     m.faturas.set(chave, f);
     meses.set(g.mes, m);
   }
-  const centavos = (v) => Math.round(v * 100) / 100;
   return [...meses.values()]
     .sort((a, b) => a.mes.localeCompare(b.mes))
     .map((m) => ({
       ...m,
-      valor: centavos(m.valor),
+      valor: arredondarCentavos(m.valor),
       faturas: [...m.faturas.values()]
         .map((f) => ({
           ...f,
-          valor: centavos(f.valor),
+          valor: arredondarCentavos(f.valor),
           itens: [...f.itens].sort((a, b) => b.data.localeCompare(a.data) || b.id - a.id),
         }))
         .sort(
@@ -232,7 +208,7 @@ export function faturasDaCasa(gastos, desde, donos = []) {
 
 // Orçamento da Família: cada gasto da janela entra na categoria da casa de
 // mesmo nome (categoria_id passa a ser o id dela). Sem nome igual, fica com
-// a chave do nome ("nome:..."), fora das linhas do orçamento.
+// a chave do nome (chaveDoNome), fora das linhas do orçamento.
 export function naCategoriaDaCasa(gastos, categorias) {
   const porNome = new Map(
     (categorias ?? [])
@@ -250,12 +226,12 @@ export function naCategoriaDaCasa(gastos, categorias) {
 export function semCategoriaDaCasa(gastos) {
   const m = new Map();
   for (const g of gastos) {
-    if (typeof g.categoria_id !== "string" || !g.categoria_id.startsWith("nome:")) continue;
+    if (typeof g.categoria_id !== "string" || !g.categoria_id.startsWith(PREFIXO_DO_NOME)) continue;
     const atual = m.get(g.categoria_id) ?? { chave: g.categoria_id, nome: g.categorias?.nome ?? "", valor: 0 };
-    atual.valor += Number(g.valor) || 0;
+    atual.valor += num(g.valor);
     m.set(g.categoria_id, atual);
   }
   return [...m.values()]
-    .map((x) => ({ ...x, valor: Math.round(x.valor * 100) / 100 }))
+    .map((x) => ({ ...x, valor: arredondarCentavos(x.valor) }))
     .sort((a, b) => b.valor - a.valor || a.nome.localeCompare(b.nome, "pt-BR"));
 }

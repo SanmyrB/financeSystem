@@ -1,17 +1,17 @@
 import { supabase } from "./connectionLogin";
 import {
-  hojeISO,
+  MESES_DA_RESERVA,
   janelaMesesFechados,
   montarPagina,
 } from "../utils/investimentos";
 import { espacoAtivo } from "./espacoAtivo";
 import { lerEmPaginas } from "../utils/paginacao";
-import { comCache, gravacao } from "./cache";
+import { comCache, derivada, gravacao } from "./cache";
+import { buscarCarteiras } from "./searchCards";
 
 // Tudo aqui é do espaço em uso.
 // Leituras: comCache(nome, tabelas de que dependem, consulta). Gravações:
 // gravacao(tabelas em que mexem, função). Veja services/cache.js.
-const meuEspaco = espacoAtivo;
 
 const CAMPOS_APLICACAO =
   "id, nome, classe, codigo, instituicao, rentabilidade, liquidez, vencimento, ativa";
@@ -85,26 +85,19 @@ function lerGastosReserva(espaco, inicio, fim) {
   );
 }
 
-// Carteiras de onde sai / para onde volta o dinheiro (sem benefícios)
-export const buscarCarteirasDeConta = comCache(
-  "carteirasDeConta",
-  ["carteiras"],
-  async (espaco) => {
-    const { data, error } = await supabase
-      .from("carteiras")
-      .select("id, nome, tipo")
-      .eq("espaco_id", espaco)
-      .eq("ativa", true)
-      .in("tipo", ["conta_corrente", "dinheiro"])
-      .order("nome");
-    if (error) throw error;
-    return data;
-  },
+// Carteiras de onde sai / para onde volta o dinheiro (sem benefícios), das
+// mesmas carteiras da página Carteira (services/searchCards.js)
+const DE_CONTA = ["conta_corrente", "dinheiro"];
+export const buscarCarteirasDeConta = derivada(buscarCarteiras, (carteiras) =>
+  carteiras
+    .filter((c) => DE_CONTA.includes(c.tipo))
+    .map(({ id, nome, tipo }) => ({ id, nome, tipo })),
 );
 
 // Tudo o que a página (e o Orçamento/Dashboard) precisa de uma vez.
-// Gastos: 7 meses fechados = janela atual (6) + a anterior, para mostrar
-// quanto o alvo da reserva mudou. hoje: "AAAA-MM-DD" (entra na chave).
+// Gastos: MESES_DA_RESERVA meses fechados e mais um, a janela anterior,
+// para mostrar quanto o alvo da reserva mudou. hoje: "AAAA-MM-DD" (entra
+// na chave).
 const TABELAS_INVESTIMENTOS = [
   "aplicacoes",
   "metas",
@@ -116,7 +109,7 @@ export const buscarDadosInvestimentos = comCache(
   "investimentos",
   TABELAS_INVESTIMENTOS,
   async (espaco, hoje) => {
-    const janela = janelaMesesFechados(hoje, 7);
+    const janela = janelaMesesFechados(hoje, MESES_DA_RESERVA + 1);
     const [aplicacoes, metas, movimentos, atualizacoes, gastos] =
       await Promise.all([
         lerAplicacoes(espaco),
@@ -130,22 +123,25 @@ export const buscarDadosInvestimentos = comCache(
 );
 
 // Metas ativas já calculadas (valor, sugerido por mês...), para o
-// Orçamento e o Dashboard. Usa os dados (e o cache) de buscarDadosInvestimentos.
-export async function buscarMetasCalculadas(hoje = hojeISO()) {
-  const dados = await buscarDadosInvestimentos(hoje);
-  return montarPagina(dados, hoje).metas;
-}
-buscarMetasCalculadas.agora = (hoje = hojeISO()) => {
-  const dados = buscarDadosInvestimentos.agora(hoje);
-  return dados && montarPagina(dados, hoje).metas;
-};
-buscarMetasCalculadas.tabelas = TABELAS_INVESTIMENTOS;
+// Orçamento e o Início. Usa os dados (e o cache) de buscarDadosInvestimentos.
+// hoje: "AAAA-MM-DD"
+export const buscarMetasCalculadas = derivada(
+  buscarDadosInvestimentos,
+  (dados, hoje) => montarPagina(dados, hoje).metas,
+);
+
+// A página Metas e investimentos inteira (montarPagina), mais as metas como
+// estão no banco (cadastradas, para editar). hoje: "AAAA-MM-DD"
+export const buscarPaginaDeInvestimentos = derivada(
+  buscarDadosInvestimentos,
+  (dados, hoje) => ({ ...montarPagina(dados, hoje), cadastradas: dados.metas }),
+);
 
 // ---------- Aplicações ----------
 export const criarAplicacao = gravacao(["aplicacoes"], async (campos) => {
   const { data, error } = await supabase
     .from("aplicacoes")
-    .insert({ ...campos, espaco_id: await meuEspaco() })
+    .insert({ ...campos, espaco_id: await espacoAtivo() })
     .select(CAMPOS_APLICACAO)
     .single();
   if (error) throw error;
@@ -168,7 +164,7 @@ export const atualizarAplicacao = gravacao(
 export const criarMeta = gravacao(["metas"], async (campos) => {
   const { data, error } = await supabase
     .from("metas")
-    .insert({ ...campos, espaco_id: await meuEspaco() })
+    .insert({ ...campos, espaco_id: await espacoAtivo() })
     .select(CAMPOS_META)
     .single();
   if (error) throw error;
@@ -190,7 +186,7 @@ export const registrarMovimento = gravacao(
     const { error } = await supabase.from("lancamentos").insert({
       ...movimento,
       forma_pagamento: "debito",
-      espaco_id: await meuEspaco(),
+      espaco_id: await espacoAtivo(),
     });
     if (error) throw error;
   },

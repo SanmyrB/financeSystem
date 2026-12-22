@@ -2,18 +2,17 @@ import { describe, expect, it } from "vitest";
 import {
   ajustarRascunho,
   filtrar,
-  nomeDaConta,
   selecionaveis,
-  gerarCSV,
   ordenar,
   rotuloDoDia,
   totaisPorDia,
   paraBanco,
-  nomesDosMembros,
   paraRascunho,
-  sinal,
   validarRascunho,
 } from "./transacoes";
+import { nomeDaConta, sinal } from "./lancamentos";
+import { gerarCSV } from "./exportacao";
+import { nomesDosMembros } from "./membros";
 
 const nomes = {
   carteiras: [
