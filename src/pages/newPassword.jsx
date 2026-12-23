@@ -3,6 +3,8 @@ import { Link } from "react-router-dom";
 import { sessaoAtual } from "../services/sessao";
 import { sair, salvarSenhaNova } from "../services/perfil";
 import Input from "../components/input";
+import { CaixaMostrarSenha } from "../components/CampoSenha";
+import { SEM_OLHO, tipoDaSenha } from "../components/senhaVisivel";
 import Button from "../components/button";
 import TelaDeEntrada from "../components/TelaDeEntrada";
 import { useIrParaEntrada } from "../hooks/useEntrada";
@@ -23,6 +25,7 @@ const NewPassword = ({ onSenhaAlterada }) => {
   });
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState("");
+  const [mostrar, setMostrar] = useState(false); // "Mostrar senhas"
   // Sem sessão, o link não serviu: avisa antes de a pessoa digitar a senha
   const [semSessao, setSemSessao] = useState(false);
 
@@ -112,7 +115,8 @@ const NewPassword = ({ onSenhaAlterada }) => {
         </h1>
         <Input
           label="Senha nova"
-          type="password"
+          type={tipoDaSenha(mostrar)}
+          className={SEM_OLHO}
           name="password"
           value={formData.password}
           onChange={handleChange}
@@ -123,20 +127,28 @@ const NewPassword = ({ onSenhaAlterada }) => {
               : ""
           }
         />
-        <Input
-          label="Confirmar senha"
-          type="password"
-          name="confirmPassword"
-          value={formData.confirmPassword}
-          onChange={handleChange}
-          required
-          erro={
-            formData.confirmPassword &&
-            formData.confirmPassword !== formData.password
-              ? "As senhas não coincidem"
-              : ""
-          }
-        />
+        <div className="flex flex-col">
+          <Input
+            label="Confirmar senha"
+            type={tipoDaSenha(mostrar)}
+            className={SEM_OLHO}
+            name="confirmPassword"
+            value={formData.confirmPassword}
+            onChange={handleChange}
+            required
+            erro={
+              formData.confirmPassword &&
+              formData.confirmPassword !== formData.password
+                ? "As senhas não coincidem"
+                : ""
+            }
+          />
+          <CaixaMostrarSenha
+            rotulo="Mostrar senhas"
+            marcado={mostrar}
+            onMudar={setMostrar}
+          />
+        </div>
         {erro && (
           <p role="alert" className="text-sm text-erro">
             {erro}

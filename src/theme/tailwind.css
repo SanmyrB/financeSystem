@@ -129,7 +129,7 @@
   .campo-pequeno {
     @apply h-10 px-3 text-sm;
   }
-  /* Campo de senha com "Mostrar senha" (components/CampoSenha.jsx): sem o
+  /* Campo de senha com "Mostrar senha" (components/senhaVisivel.js): sem o
      olho do Edge, para não haver dois jeitos na mesma tela */
   .sem-olho::-ms-reveal,
   .sem-olho::-ms-clear {

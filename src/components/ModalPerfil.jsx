@@ -4,6 +4,8 @@ import Janela from "./Janela";
 import { useIrParaEntrada } from "../hooks/useEntrada";
 import Aviso from "./Aviso";
 import Input from "./input";
+import CampoSenha, { CaixaMostrarSenha } from "./CampoSenha";
+import { SEM_OLHO, tipoDaSenha } from "./senhaVisivel";
 import Button from "./button";
 import Esqueleto from "./Esqueleto";
 import CampoCodigo from "./CampoCodigo";
@@ -20,6 +22,7 @@ import {
   mensagemErroPerfil,
   validarTrocaSenha,
 } from "../utils/perfil";
+import { REGRA_DA_SENHA } from "../utils/passwordStrenght";
 
 const SENHA_VAZIA = { atual: "", nova: "", confirmar: "", codigo: "" };
 
@@ -32,6 +35,7 @@ function Formulario({ secaoInicial }) {
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState(SENHA_VAZIA);
   const [verSenha, setVerSenha] = useState(false);
+  const [mostrarSenhas, setMostrarSenhas] = useState(false);
   const [salvando, setSalvando] = useState(null); // "nome" | "email" | "senha" | "apagar"
   const [aviso, setAviso] = useState(null);
   // Apagar a conta: recolhido; pede a senha e uma segunda confirmação
@@ -220,22 +224,25 @@ function Formulario({ secaoInicial }) {
           <form onSubmit={gravarSenha} className="mt-2 flex flex-col gap-1">
             <Input
               label="Senha atual"
-              type="password"
+              type={tipoDaSenha(mostrarSenhas)}
+              className={SEM_OLHO}
               value={senha.atual}
               onChange={(e) => setSenha((s) => ({ ...s, atual: e.target.value }))}
               autoComplete="current-password"
             />
             <Input
               label="Nova senha"
-              type="password"
+              type={tipoDaSenha(mostrarSenhas)}
+              className={SEM_OLHO}
               value={senha.nova}
               onChange={(e) => setSenha((s) => ({ ...s, nova: e.target.value }))}
               autoComplete="new-password"
-              ajuda="12+ caracteres, com maiúscula, minúscula, número e símbolo."
+              ajuda={`${REGRA_DA_SENHA}.`}
             />
             <Input
               label="Confirmar nova senha"
-              type="password"
+              type={tipoDaSenha(mostrarSenhas)}
+              className={SEM_OLHO}
               value={senha.confirmar}
               onChange={(e) =>
                 setSenha((s) => ({ ...s, confirmar: e.target.value }))
@@ -246,6 +253,11 @@ function Formulario({ secaoInicial }) {
                   ? "As senhas não coincidem"
                   : ""
               }
+            />
+            <CaixaMostrarSenha
+              rotulo="Mostrar senhas"
+              marcado={mostrarSenhas}
+              onMudar={setMostrarSenhas}
             />
             {perfil.doisFatores && (
               <CampoCodigo
@@ -313,9 +325,8 @@ function Formulario({ secaoInicial }) {
               Quer guardar uma cópia? Antes de apagar, baixe os seus dados no
               botão Exportar da página Transações.
             </p>
-            <Input
+            <CampoSenha
               label="Sua senha"
-              type="password"
               value={senhaApagar}
               onChange={(e) => {
                 setSenhaApagar(e.target.value);
