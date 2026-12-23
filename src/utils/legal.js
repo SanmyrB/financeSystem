@@ -13,7 +13,8 @@ import { dataBR } from "./datas";
 // 2026-12-16: registros de erro (supabase/registro-de-erros.sql)
 // 2026-12-17: e-mails do login enviados pelo Gmail do A Par (Google)
 // 2026-12-19: Família como janela das contas pessoais (categorias divididas)
-export const VERSAO_TERMOS = "2026-12-19";
+// 2026-12-22: Política cita a aba aberta em Metas e investimentos
+export const VERSAO_TERMOS = "2026-12-22";
 
 // "2026-12-11" -> "11/12/2026"
 export const dataDaVersao = (versao = VERSAO_TERMOS) => dataBR(versao);
