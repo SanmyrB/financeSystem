@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------
-// Casos que quebram nos concorrentes (PLANO-DE-ACAO.md, item 2.4). No
+// Casos que quebram nos concorrentes (pesquisa no Reclame Aqui). No
 // Reclame Aqui aparecem: parcelas no mês errado, lançamentos em dobro,
 // fatura diferente da do banco e pagamento total registrado como parcial.
 // O que depende do banco (lixeira, desfazer pagamento) também está nos

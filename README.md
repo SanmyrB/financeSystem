@@ -8,9 +8,15 @@ No momento, o sistema possui seis abas: Início, Transações, Carteira, Orçame
 
 O círculo com a inicial, no canto de cada tela, abre o menu da conta: Meu perfil, Família e a escolha entre o tema claro e o escuro.
 
+Cada pessoa tem o seu espaço pessoal. Quem cria ou entra numa Família ganha um seletor "Eu / Família" no alto da tela: a Família é uma janela para os gastos que cada pessoa escolhe dividir com a casa (veja Família, mais abaixo).
+
 ## Acesso
 
-Para usar o sistema, é preciso criar uma conta com nome, e-mail e senha. A senha deve ter pelo menos 12 caracteres, com letra maiúscula, letra minúscula, número e símbolo. Depois do cadastro, o sistema envia um link de confirmação para o e-mail informado.
+As telas de entrada (login, cadastro, pedir o link e criar a senha nova) abrem com a frase do A Par e a gravura do ninho à esquerda, e o formulário à direita.
+
+Para usar o sistema, é preciso criar uma conta com nome, e-mail e senha. A senha deve ter pelo menos 12 caracteres, com letra maiúscula, letra minúscula, número e símbolo, sem ç nem acento: o servidor só conta como símbolo os sinais do teclado americano (! @ # $ % & * ? - ...), e o medidor da tela conta igual. Depois do cadastro, o sistema envia um link de confirmação para o e-mail informado.
+
+Todo campo de senha tem a caixa "Mostrar senha" logo abaixo; onde há mais de um (senha nova e confirmação), uma caixa só, "Mostrar senhas", vale para o grupo. O olho que o Edge põe no campo fica escondido, para a caixa ser o jeito de ver a senha em todo navegador (`src/components/CampoSenha.jsx`).
 
 Quem esquecer a senha pode pedir a redefinição na tela de login. O sistema envia um link para o e-mail, que leva a uma tela onde a nova senha é cadastrada.
 
@@ -20,9 +26,9 @@ Cada aba tem um tour guiado, que aparece sozinho na primeira vez que a pessoa a 
 
 ## Botões, confirmações e erros
 
-Os botões dizem o que fazem ("Criar cartão", "Salvar alterações", "Registrar aporte"), e cada ação termina com uma confirmação curta no canto da tela, com o mesmo verbo ("Cartão criado"). Quando algo dá errado, a mensagem diz o que aconteceu e o que fazer: sem internet, sessão encerrada, falta de permissão ou nome repetido (`src/utils/erros.js`). Um mês sem lançamentos indica onde registrar o primeiro.
+Os botões dizem o que fazem ("Criar cartão", "Salvar alterações", "Registrar aporte"), e cada ação termina com uma confirmação curta no canto da tela, com o mesmo verbo ("Cartão criado"). Quando algo dá errado, a mensagem diz o que aconteceu e o que fazer: sem internet, sessão encerrada, falta de permissão ou nome repetido (`src/utils/erros.js`). Uma leitura que falha mostra o erro, e não os dados de outro mês. Um mês sem lançamentos indica onde registrar o primeiro.
 
-As janelas (nova transação, categoria, cartão, carteira, meta, aplicação, movimento e as demais) só fecham pelo X, pelo Cancelar ou pela tecla Esc. Clicar fora não fecha, para um clique sem querer não apagar o que foi digitado.
+As janelas (nova transação, categoria, cartão, carteira, meta, aplicação, movimento, pagar fatura e as demais) só fecham pelo X, pelo Cancelar ou pela tecla Esc, que fecha só a janela de cima. Clicar fora não fecha, para um clique sem querer não apagar o que foi digitado.
 
 A janela "Nova transação" não fecha ao salvar: ela fica pronta para a próxima, com a mesma data, tipo, conta e forma de pagamento, e mostra quantas foram lançadas desde que abriu. Para sair, é só fechar no X. A lista de categorias termina em "+ Nova categoria", que abre ali mesmo os campos Nome e, na saída, Classificação; a categoria criada já fica escolhida, sem perder o que estava preenchido. Categoria privada e valor orçado continuam em Orçamento.
 
@@ -30,27 +36,40 @@ Se uma tela quebrar, aparece um aviso no lugar dela, e não a página em branco,
 
 ## E-mails do login
 
-Os e-mails de confirmação do cadastro, de "Esqueceu a senha?" e de troca de e-mail saem do Gmail do A Par (a.par.financas@gmail.com). Eles são enviados pelo SMTP próprio configurado no Supabase, em Authentication › Emails › SMTP Settings, com uma senha de app do Google. Sem isso, o Supabase só manda e-mail para quem é do time da organização, e no máximo 2 por hora. Os textos em português ficam em Authentication › Emails › Templates. O Gmail gratuito tem um limite diário de algumas centenas de envios, que sobra para o tamanho atual.
+**Ainda não ligado.** Sem um envio de e-mails próprio (SMTP), o Supabase só manda os e-mails do login (confirmação do cadastro, "Esqueceu a senha?" e troca de e-mail) para quem é do time da organização, e no máximo 2 por hora. Uma pessoa de fora pode não conseguir confirmar o cadastro nem redefinir a senha.
+
+O plano é enviar pelo Gmail do A Par (a.par.financas@gmail.com), com uma senha de app do Google. O código já está pronto: o "Relatar um problema" usa esse Gmail, e a Política de Privacidade já cita o Google como quem envia os e-mails do login. O que falta depende do Google, que ainda não deixou ligar a verificação em duas etapas na conta nova (é comum em contas recém-criadas: cadastrar telefone e e-mail de recuperação, usar a conta alguns dias no mesmo aparelho, sem VPN, e tentar de novo, também pelo celular).
+
+Para ligar, quando o Google deixar:
+
+1. Ligar a verificação em duas etapas no Gmail do A Par (o Google exige isso para o passo 2).
+2. Gerar uma senha de app (Conta Google › Segurança › Senhas de app).
+3. No projeto **real** do Supabase, em Authentication › Emails › SMTP Settings, ligar o SMTP próprio: servidor `smtp.gmail.com`, porta 465 (ou 587), usuário e remetente o Gmail do A Par, nome "A Par", senha a senha de app. O projeto de testes não precisa.
+4. Conferir em Authentication › Rate Limits: com o SMTP próprio, o limite sobe para 30 e-mails por hora.
+5. Colar os textos em português dos modelos (Authentication › Emails › Templates). Eles ficam em `supabase/emails-do-login.md`, fora do git.
+6. Testar com um e-mail que **não** é do time: cadastro, "Esqueceu a senha?" e troca de e-mail em Meu perfil. Depois, refazer o teste do convite com uma pessoa sem conta.
+
+O Gmail gratuito tem um limite diário de algumas centenas de envios, que sobra para o tamanho atual. Com volume, e-mails do Gmail podem cair no spam; quando houver domínio próprio, vale migrar o remetente para ele. Sem domínio, não há outro envio grátis que funcione bem: remetente `@gmail.com` enviado por outro serviço cai no spam.
 
 ## Relatar um problema
 
-No menu, abaixo de Ver tutorial (no celular, em Mais), o item Relatar um problema abre uma janela que promete resposta em até 2 dias úteis. O botão "Escrever o e-mail" abre o e-mail da pessoa já com o assunto, um roteiro ("O que aconteceu", "O que você esperava") e os detalhes: a página, a data, a versão do app, o navegador e o número do último erro registrado. Quem usa e-mail no navegador, em que o botão não abre nada, pode copiar o endereço e os detalhes. O e-mail e o prazo ficam em `src/utils/suporte.js`. O e-mail é o Gmail do A Par (a.par.financas@gmail.com), o mesmo que envia os e-mails do login. O contato da Política de Privacidade continua o do controlador.
+No menu, abaixo de Ver tutorial (no celular, em Mais), o item Relatar um problema abre uma janela que promete resposta em até 2 dias úteis. O botão "Escrever o e-mail" abre o e-mail da pessoa já com o assunto, um roteiro ("O que aconteceu", "O que você esperava") e os detalhes: a página, a data, a versão do app, o navegador e o número do último erro registrado. Quem usa e-mail no navegador, em que o botão não abre nada, pode copiar o endereço e os detalhes. O e-mail e o prazo ficam em `src/utils/suporte.js`. O e-mail é o Gmail do A Par (a.par.financas@gmail.com). O contato da Política de Privacidade continua o do controlador.
 
 ## Registro de erros
 
-Quando algo que o app não esperava dá errado com alguém logado (uma tela que quebra, um erro solto na página ou uma mensagem genérica de "o servidor não respondeu"), o navegador manda um resumo técnico para a tabela `erros_app` do Supabase. Isso inclui a mensagem, a parte do código, a página, o navegador resumido e a versão (o commit publicado). Antes de mandar, o app tira e-mails, ids, códigos de link e valores (`src/utils/registroDeErros.js`). Não são registrados os erros esperados (sem internet, sessão vencida, publicação nova), os de extensões ou antivírus nem, no `npm run dev`, nenhum erro. Para testar o envio, use `npm run build` e `npm run preview`.
+Quando algo que o app não esperava dá errado com alguém logado (uma tela que quebra, um erro solto na página ou uma mensagem genérica de "o servidor não respondeu"), o navegador manda um resumo técnico para a tabela `erros_app` do Supabase. Isso inclui a mensagem, a parte do código, a página, o navegador resumido e a versão (o commit publicado). Antes de mandar, o app tira e-mails, ids, códigos de link e valores (`src/utils/registroDeErros.js`). Cada erro é enviado uma vez só, mesmo que a tela mostre a mensagem várias vezes. Não são registrados os erros esperados (sem internet, sessão vencida, publicação nova), os de extensões ou antivírus nem, no `npm run dev`, nenhum erro. Para testar o envio, use `npm run build` e `npm run preview`.
 
 O banco só aceita pela função `registrar_erro` (`supabase/registro-de-erros.sql`, rodado no SQL Editor). O mesmo erro em 24 h só soma uma vez, há limite de 20 erros novos por pessoa e 300 no total por hora, e cada erro some 90 dias depois da última ocorrência, ou na hora em que a pessoa apaga a conta. Ninguém lê a tabela pelo app: os erros são vistos no painel (Table Editor › erros_app). O número que aparece na tela de erro e no e-mail do Relatar um problema é o id da linha.
 
 ## Sino de avisos
 
-O sino no alto de cada tela, ao lado do olho, mostra os avisos dos últimos 30 dias, com um número quando há algo novo. Abrir o sino marca tudo como lido; o que era novo fica destacado até fechar.
+O sino fica no alto das telas do espaço pessoal, ao lado do olho, e mostra os avisos dos últimos 30 dias, com um número quando há algo novo. Na Família ele não aparece: os avisos dela chegam no sino pessoal de cada pessoa. Abrir o sino marca tudo como lido; o que era novo fica destacado até fechar.
 
-- **Família:** quando outra pessoa exclui ou edita um lançamento que você fez, chega um aviso com quem foi, quando e o que mudou ("Valor: R$ 85,00 → R$ 90,00"). Na exclusão, o aviso traz "Restaurar" enquanto o lançamento estiver na Lixeira. A compra parcelada excluída inteira vira um aviso só. Não geram aviso: o que a própria pessoa faz, lançamentos privados, o espaço pessoal e as mudanças que o próprio banco faz. Quem sai da Família deixa de ver os avisos dela.
+- **Categorias divididas:** quando alguém começa ou para de dividir uma categoria com você ("Ana começou a dividir Mercado com você"). O banco não avisa quando a mudança vem de alguém sair da Família (`supabase/familia-janela.sql`).
 - **Proposta de divisão:** quando alguém propõe uma divisão dos gastos da casa, as outras pessoas da Família recebem um aviso com quem propôs, a parte de cada uma e o mês em que começa ("Sua parte: 40% (60% para Ana), a partir de janeiro de 2027"). "Ver a proposta" leva a Configurações › Família, onde se aceita ou recusa. Se a proposta for retirada ou recusada, o aviso some (`supabase/avisos-divisao.sql`).
 - **Mensagens do A Par:** o administrador escreve mensagens para todas as contas ou para uma pessoa (pelo e-mail da conta). Elas aparecem no sino assinadas "A Par", só como texto: um link não fica clicável.
 
-Tudo fica no banco (`supabase/avisos.sql`): um gatilho grava o aviso quando o lançamento muda, e as tabelas `avisos`, `mensagens` e `administradores` não abrem para o app; tudo passa por funções que conferem quem pede. O agendador do banco apaga, toda madrugada, o que passou de 30 dias.
+Tudo fica no banco (`supabase/avisos.sql`): as tabelas `avisos`, `mensagens` e `administradores` não abrem para o app; tudo passa por funções que conferem quem pede. O agendador do banco apaga, toda madrugada, o que passou de 30 dias.
 
 **Administrador.** O administrador é uma conta separada, cujo e-mail fica só no `supabase/avisos.sql` (seção 8, fora do git); é esse arquivo que a cadastra, nunca o app. Para ela, o menu da conta ganha "Mensagens do A Par": escrever, enviar (com confirmação), ver as enviadas com quantas pessoas leram e apagar uma mensagem do sino de todos. Todas as funções de administrador exigem a verificação em duas etapas na conta do administrador.
 
@@ -64,17 +83,13 @@ A aba Início tem como objetivo apresentar as principais informações ao usuár
 
 O alto da tela é um bloco marrom, o único que chama atenção na página. Ele abre com uma frase que diz quanto sobrou no mês (ou quanto saiu a mais do que entrou) e, embaixo, o que entrou, o que saiu, o que foi investido e o que está nas contas. O valor investido fica à parte, pois investir não é gastar. O resto da página fica direto no fundo, sem caixas: os gráficos, o ritmo de gastos e, no fim, o ninho e a revisão da semana.
 
-A Família cuida só dos gastos da casa, não das entradas: a renda de cada um fica no espaço pessoal. Por isso, no Início da Família o bloco marrom diz quanto somaram os gastos da casa no mês ("Os gastos da casa somam R$ 2.300,00 em dezembro até agora"), sem entradas, sobra, previsão e saldo das contas, e o gráfico "Da renda até a sobra" não aparece; os gastos por categoria ocupam a largura toda. Em Transações e no Orçamento da Família também não aparecem os totais de entradas e de sobra, e a nova transação lá é sempre uma saída.
-
-No espaço Família, logo abaixo do bloco marrom fica o acerto da casa: uma frase que diz o que fazer para acertar, sem tom de cobrança: "Para acertar, passe R$ 800,00 para Ana", "Para acertar, Ana passa R$ 800,00 para você" ou "Você está em dia com a casa". O saldo é acumulado, não muda com o mês escolhido, e soma os gastos da casa pagos com o dinheiro de cada um, mês a mês, pela divisão combinada que valia no mês. Gastos pagos com conta ou cartão da Família não entram, porque esse dinheiro já é da casa. Também ficam de fora os gastos de categorias privadas e os de meses sem divisão combinada (a conta diz quantos são). "Como chegamos nesse número" abre a conta de cada pessoa e a lista dos acertos. "Registrar acerto" grava quem pagou quanto a quem, já preenchido com o valor que zera a conta. Quem registra é uma das duas pessoas do acerto, que não muda depois: quem errou apaga e registra de novo. O acerto não mexe nas contas pessoais de ninguém; para a transferência aparecer na conta, cada um lança a saída ou a entrada no próprio espaço. As regras ficam no banco (`supabase/acerto-etapa-2.sql`) e a conta, em `src/utils/divisao.js`.
-
 No mês atual, o mesmo bloco traz a previsão da sobra no fim do mês: as entradas esperadas, menos o que já saiu, menos os gastos fixos que ainda faltam. Para cada categoria de entrada e de gasto fixo, o esperado é o orçado ou, sem orçado, a mediana dos últimos 6 meses, que a tela chama de "o normal" (mês sem lançamento conta como zero, para um 13º ou um IPVA não virar esperado todo mês). Até o valor real ser lançado, vale o esperado; se o real vier maior, vale o real. Os gastos variáveis não entram nesse número, que funciona como o teto do que ainda dá para gastar com eles; uma linha abaixo mostra a sobra se eles chegarem ao orçado. O botão "Como chegamos na previsão" abre a conta, com o que falta entrar e os fixos que faltam. Se o mês for fechar no vermelho, aparece junto o link "Ver no Orçamento onde dá para ajustar", para a notícia ruim vir com uma ação. A conta fica em `src/utils/previsao.js`.
 
 Do dia 1 ao dia 7, no espaço pessoal, uma frase acima do bloco marrom conta como o mês anterior fechou: "Novembro fechou com R$ 1.000,00 de sobra, e você guardou R$ 500,00" (ou quanto saiu a mais do que entrou). É o fechamento do mês: o fim de um mês vira um momento, em vez de passar em branco. Usa a mesma leitura de quando a pessoa volta um mês no seletor. A frase fica em `src/utils/fechamento.js`.
 
 Nos totais do mês (Início, Transações e Orçamento), a compra no crédito conta no mês em que a fatura dela vence, que é quando o dinheiro sai da conta. Assim, as saídas de janeiro batem com a fatura que vence em janeiro, mesmo que parte das compras dela tenha sido feita em dezembro. O resto (débito, Pix, dinheiro, entradas) conta pela data. Se o cartão não tiver os dias de fechamento e vencimento cadastrados, a compra conta pela data. A regra fica em `src/utils/competencia.js`.
 
-No fim da página fica o ninho do Renato, o joão-de-barro. É a gamificação do app, que premia só o hábito de olhar as finanças, nunca valor ou gasto. Cada dia em que a pessoa abre o Início vira uma bolinha de barro no ninho, que passa por galho, base, paredes e ninho pronto a cada 40 bolinhas. A semana vai de domingo às 15h ao domingo seguinte às 15h (horário de Brasília) e conta quando a pessoa abre o Início em pelo menos 3 dias diferentes. Semanas contadas uma atrás da outra formam a sequência, e uma semana perdida não tira barro do ninho. O estado fica no cadastro do login, com no máximo uma gravação por dia. Os desenhos são provisórios. O jogo pode ser desligado em Configurações.
+No fim da página fica o ninho do Renato, o joão-de-barro. É a gamificação do app, que premia só o hábito de olhar as finanças, nunca valor ou gasto. Cada dia em que a pessoa abre o Início vira uma bolinha de barro no ninho, que passa por galho, base, paredes e ninho pronto a cada 40 bolinhas. A semana vai de domingo às 15h ao domingo seguinte às 15h (horário de Brasília) e conta quando a pessoa abre o Início em pelo menos 3 dias diferentes. Semanas contadas uma atrás da outra formam a sequência, e uma semana perdida não tira barro do ninho. O estado fica no cadastro do login, com no máximo uma gravação por dia. O jogo pode ser desligado em Configurações.
 
 Ao lado do ninho fica a revisão da semana. Ela fica pronta todo domingo às 15h e mostra a semana de domingo a sábado que acabou de fechar: quanto entrou, quanto saiu, quanto foi investido e a categoria cujo gasto mais se afastou da média das 4 semanas anteriores. Os gastos fixos, como o aluguel, ficam fora dessa comparação, porque caem uma vez por mês. Quem começou a usar o app há menos tempo compara com as semanas que já tem. A revisão aparece mesmo com o jogo desligado, e então ocupa a largura toda, com o título, os valores e a categoria lado a lado. Ela segue o espaço escolhido (pessoal ou Família).
 
@@ -86,26 +101,17 @@ Além disso, é possível visualizar outros meses e adicionar novas transações
 
 A aba Transações tem as mesmas opções do Início: trocar o mês e adicionar novas transações.
 
-O objetivo dela é listar todos os lançamentos do mês selecionado. Logo abaixo do título ficam as entradas, as saídas e a sobra do mês, e a tabela fica numa folha de papel.
+O objetivo dela é listar todos os lançamentos do mês selecionado. Logo abaixo do título ficam as entradas, as saídas e a sobra do mês, e a tabela fica numa folha de papel. Resgates e proventos de investimento contam como dinheiro entrando, na tabela, nos totais do dia e no CSV.
 
 As compras no crédito aparecem no mês em que a fatura vence, como no Início. Uma compra de um mês anterior que caiu na fatura deste mês vem com a etiqueta "fatura de" e o mês. Embaixo da tabela, um aviso mostra quantas compras no crédito feitas no mês ficaram para a fatura seguinte, com o total e um botão para ver esse mês.
 
-Em seguida, há uma tabela com todos os lançamentos do mês. É possível buscá-los pela descrição, pela categoria ou pela conta, filtrá-los por tipo (entrada ou saída), categoria, forma de pagamento e conta. O botão Exportar baixa a tabela do mês (com os filtros) ou todos os lançamentos em CSV, ou uma cópia de todos os dados da conta em JSON (LGPD: acesso e portabilidade).
-
-No espaço Família, a tabela ganha a coluna "Lançado por": "Você" para o que a própria pessoa lançou e o primeiro nome dos outros membros. O lançamento de quem saiu da Família aparece como "Saiu da Família", e o de quem apagou a conta, como "Conta apagada". Também há um filtro por pessoa, a busca encontra o nome de quem lançou, o detalhe do lançamento diz quem o lançou e a tabela exportada traz a coluna. Nada disso aparece nas finanças pessoais.
-
-**Gasto da casa pago com o próprio dinheiro.** Na Família, a nova saída pergunta "Pago com": "Dinheiro da Família" (uma conta ou um cartão da Família) ou "Meu dinheiro" (uma conta ou um cartão do espaço pessoal de quem lança, só à vista). No segundo caso, o gasto entra na Família sem conta, com a coluna Conta dizendo "Seu dinheiro" ou "Dinheiro de Ana", e sai da conta pessoal escolhida, no espaço pessoal de quem pagou. Ninguém na Família vê o nome da conta pessoal. As regras ficam no banco (`supabase/acerto-etapa-1.sql`), e a tela segue as mesmas:
-- só quem pagou muda o valor e a data, ou exclui o gasto; os outros mudam a descrição e a categoria. Se quem pagou saiu da Família ou apagou a conta, quem ficou pode;
-- a conta e a forma de pagamento mudam no espaço pessoal de quem pagou. Lá, o gasto aparece com a categoria "Gasto da casa" e só a conta ou o cartão podem ser trocados; o valor, a data e a descrição seguem o da Família, e excluir na Família exclui lá também;
-- quem sai da Família ou apaga a conta não perde o que pagou: a saída pessoal fica como um gasto comum.
-
-Quando alguém paga com o próprio dinheiro no mês, os totais ganham "Quem pagou os gastos da casa": quanto cada pessoa pagou e quanto saiu das contas da Família. Gastos de categorias privadas e investimentos não entram nessa conta. O saldo entre as pessoas e o acerto ficam no Início da Família.
+Em seguida, há uma tabela com todos os lançamentos do mês. É possível buscá-los pela descrição, pela categoria ou pela conta, filtrá-los por tipo (entrada ou saída), categoria, forma de pagamento e conta. O botão Exportar baixa a tabela do mês (com os filtros) ou todos os lançamentos em CSV, ou uma cópia de todos os dados da conta em JSON (LGPD: acesso e portabilidade). Os gastos de categorias divididas com a Família ganham a marca "dividido".
 
 Ao selecionar um lançamento, é possível editá-lo, alterando a descrição, a data, o valor, o tipo, a categoria, a forma de pagamento e a carteira, ou excluí-lo.
 
 Também é possível selecionar vários lançamentos de uma vez para excluí-los ou mudar a categoria de todos. A troca de categoria só fica disponível quando a seleção tem apenas entradas ou apenas saídas.
 
-**Lixeira de 30 dias.** Excluir não apaga de vez: o lançamento vai para a Lixeira (botão ao lado de Exportar), onde fica 30 dias e pode ser restaurado. Logo depois de excluir, o aviso traz um botão "Desfazer". Vale para um lançamento, para vários de uma vez, para a compra parcelada inteira (as parcelas vão e voltam juntas) e para os movimentos de investimento. Desfazer o pagamento de uma fatura também manda o pagamento para a Lixeira, e o aviso oferece "Voltar a pagar"; restaurar um pagamento de fatura traz a fatura de volta como paga, a não ser que ela já tenha sido paga de novo. O gasto da casa pago com o próprio dinheiro vai para a Lixeira junto com a saída pessoal de quem pagou, e só quem pagou o restaura. Na Família, todos veem a Lixeira e quem excluiu, menos os lançamentos privados de outras pessoas. As regras ficam no banco (`supabase/lixeira.sql`): uma regra de leitura esconde o que está na Lixeira de todas as telas e totais, e o agendador do banco (`pg_cron`) apaga de vez, toda madrugada, o que passou de 30 dias. Apagar a conta, sair da Família e o fim da Família continuam apagando de vez, sem passar pela Lixeira.
+**Lixeira de 30 dias.** Excluir não apaga de vez: o lançamento vai para a Lixeira (botão ao lado de Exportar), onde fica 30 dias e pode ser restaurado. Só você vê a sua Lixeira. Logo depois de excluir, o aviso traz um botão "Desfazer". Vale para um lançamento, para vários de uma vez, para a compra parcelada inteira (as parcelas vão e voltam juntas) e para os movimentos de investimento. Desfazer o pagamento de uma fatura também manda o pagamento para a Lixeira, e o aviso oferece "Voltar a pagar"; restaurar um pagamento de fatura traz a fatura de volta como paga, a não ser que ela já tenha sido paga de novo. As regras ficam no banco (`supabase/lixeira.sql`): uma regra de leitura esconde o que está na Lixeira de todas as telas e totais, e o agendador do banco (`pg_cron`) apaga de vez, toda madrugada, o que passou de 30 dias. Apagar a conta continua apagando de vez, sem passar pela Lixeira.
 
 Quando a busca e os filtros não encontram nada, a tela traz um botão para limpar os filtros.
 
@@ -125,47 +131,62 @@ Na aba Orçamento, é possível visualizar as entradas planejadas, as saídas, o
 
 Em seguida, mostramos quais categorias são pagas por cada benefício, indicando a possível sobra de cada um.
 
-Por fim, aparecem todas as categorias planejadas, divididas entre entradas e saídas. As saídas são classificadas como fixas, essenciais ou supérfluas. Para cada categoria, definimos um valor, que é sempre comparado com os lançamentos do mês selecionado, mostrando quais categorias passaram do orçado e quanto falta para as outras passarem.
+Por fim, aparecem todas as categorias planejadas, divididas entre entradas e saídas, e dá para trocar o mês para ver os gastos e o orçado. As saídas são classificadas como fixas, essenciais ou supérfluas. Para cada categoria, definimos um valor, que é sempre comparado com os lançamentos do mês selecionado, mostrando quais categorias passaram do orçado e quanto falta para as outras passarem.
 
 Para gasto que vence uma vez por ano (IPVA, IPTU, matrícula), enquanto a pessoa digita o valor orçado aparece "É do ano? Dividir por 12": o valor do ano vira o orçado de cada mês. É só uma ajuda para digitar; o orçado continua mensal.
 
 As metas criadas na aba Metas e investimentos aparecem automaticamente na seção de investimentos do orçamento. O orçado de cada meta é quanto é preciso guardar por mês para chegar no prazo (metas sem prazo não têm orçado), e o realizado é a soma dos aportes do mês feitos para ela. Os aportes que não pertencem a nenhuma meta aparecem na linha "Aportes sem meta". Essas linhas não são editadas no Orçamento, e sim na aba Metas e investimentos.
 
-Todas as categorias podem ser editadas, alterando o nome e a classificação. Na tela, também é possível trocar o mês para ver os gastos e o orçado, além de adicionar novas categorias.
+As categorias ficam no botão Categorias, agrupadas pela classificação. É possível criar novas categorias, editar o nome e a classificação e desativar as que não são mais usadas. Os lançamentos antigos continuam com a categoria desativada, que pode ser reativada a qualquer momento. Uma categoria pode ser marcada como privada: os lançamentos dela ficam só com você, e ela não pode ser dividida com a Família.
 
 ## Metas e investimentos
 
 A aba Metas e investimentos possui duas seções. A primeira é a de metas, onde o usuário define quanto quer juntar e, se quiser, um prazo. Com isso, o sistema informa quanto é preciso guardar por mês para chegar lá. Há dois tipos de meta: a de valor e a de reserva de emergência, cujo alvo é definido em meses de gasto, com base na média dos últimos 6 meses fechados. Novas metas são criadas por meio de um modal.
 
-A segunda seção é destinada aos investimentos. Nela, é possível registrar novas aplicações, de renda fixa ou de renda variável. Como o rendimento da renda fixa varia de acordo com o tipo de aplicação, o saldo pode ser atualizado a qualquer momento, para que o sistema calcule quanto ela rendeu.
+A segunda seção é destinada aos investimentos. Nela, é possível registrar novas aplicações, de renda fixa ou de renda variável. Como o rendimento da renda fixa varia de acordo com o tipo de aplicação, o saldo pode ser atualizado a qualquer momento, para que o sistema calcule quanto ela rendeu. Na renda variável, o app guarda as cotas e calcula o custo médio.
 
-Em ambas as seções, é possível registrar novos aportes.
+Em ambas as seções, é possível registrar novos aportes. Com Família, o "Novo aporte" também oferece as metas da casa como destino.
+
+## Família
+
+A Família é uma janela para os gastos da casa. Todo gasto é lançado só no espaço pessoal de quem pagou, e cada pessoa escolhe quais categorias suas são da casa. A Família não guarda nem recebe lançamentos: ela mostra os gastos das categorias divididas de cada um, com valor, data, categoria e quem pagou, e nunca a descrição, a conta, os saldos ou as categorias que a pessoa não divide. As regras estão em `MODELO-DO-ACERTO.md`.
+
+**Criar e convidar.** Em Configurações › Família, a pessoa cria a Família e convida quem mora com ela por um link (copiar ou enviar pelo WhatsApp). Cada convite vale 7 dias, e a Família tem até 6 pessoas. As finanças pessoais de cada um continuam só suas.
+
+**O que eu divido com a Família.** Na mesma tela, cada pessoa liga as categorias de saída do espaço pessoal que são da casa. Ligar uma categoria mostra na Família também os gastos dela que já existiam. Numa Família de 3 ou mais, dá para escolher com quem cada categoria é dividida. O app sugere usar os mesmos nomes das categorias que os outros já dividem, porque o Orçamento da Família junta as categorias pelo nome, e oferece criar no espaço pessoal as que faltam. Parar de dividir tira da Família os gastos do mês atual em diante; os meses anteriores continuam.
+
+**As telas da Família:**
+- **Início:** os gastos da casa do mês, por categoria ("Os gastos da casa somam R$ 2.300,00 em dezembro até agora"), sem entradas, sobra, previsão e saldo das contas, porque a renda fica no pessoal. Logo abaixo, o acerto da casa (veja abaixo).
+- **Transações:** a lista dos gastos divididos, sem descrição, com filtro por categoria e por pessoa. Para lançar, mudar ou excluir, cada um usa o próprio espaço pessoal.
+- **Carteira:** a fatura da casa de cada pessoa, por mês e por cartão: só as compras de categorias divididas, com as parcelas. O resto da fatura e os saldos das contas continuam privados.
+- **Orçamento:** um limite por nome de categoria, que qualquer pessoa da Família define; o gasto do mês soma os gastos divididos de todos com aquele nome, sem diferenciar maiúsculas e acentos. As metas da casa aparecem em Investimentos.
+- **Metas:** metas de valor comuns (por exemplo, uma viagem), que qualquer pessoa cria, edita e encerra. Cada um alimenta a meta com aportes do próprio espaço pessoal, e todos veem quanto cada um já colocou. O progresso soma os aportes menos os resgates, sem o rendimento. Não há reserva de emergência na Família.
+
+**Divisão dos gastos.** Quanto cada pessoa paga (por exemplo, 60/40), a partir de um mês. Ao propor, "Calcular pela renda" preenche as partes na proporção da renda de cada um, em múltiplos de 5% para não revelar a renda exata. As rendas digitadas ficam só na tela: não são guardadas nem enviadas. Qualquer pessoa propõe, quem propõe já aceita, e a divisão vale quando todas aceitam. Os meses passados não mudam: para mudar, propõe-se outra, deste mês em diante. Quem não concorda recusa a proposta, e quem propôs pode retirá-la. Uma proposta deixa de valer se o mês de início passar ou se alguém entrar ou sair da Família antes de todos aceitarem. Quando a categoria é dividida só com parte da Família, as partes das pessoas escolhidas são reescaladas para somar 100%.
+
+**Acerto.** O saldo é acumulado, não muda com o mês escolhido, e é calculado entre você e cada pessoa: cada gasto dividido entra pela divisão combinada que valia no mês em que ele conta. A frase diz o que fazer, sem tom de cobrança: "Para acertar, passe R$ 800,00 para Ana", "Para acertar, Ana passa R$ 800,00 para você" ou "Você está em dia com a casa". Os meses sem divisão combinada ficam de fora, e a tela diz a partir de quando o saldo conta. "Como chegamos nesse número" abre a conta de cada pessoa e a lista dos acertos. "Registrar acerto" grava quem pagou quanto a quem, já preenchido com o valor que zera a conta. Quem registra é uma das duas pessoas do acerto: quem errou apaga e registra de novo. O acerto não mexe nas contas pessoais de ninguém; para a transferência aparecer na conta, cada um lança a saída ou a entrada no próprio espaço. As regras ficam no banco (`supabase/familia-janela.sql` e `supabase/acerto-etapa-2.sql`) e a conta, em `src/utils/divisao.js`.
+
+**Sair da Família.** O app pede confirmação na própria tela e mostra antes o saldo da casa de quem sai ("Para acertar, passe R$ 300,00 para Bia"), com a sugestão de registrar o acerto antes. Sair continua permitido: o saldo do momento vira um registro fixo, "Quem saiu da Família", e os gastos de quem saiu deixam de aparecer. O mesmo vale para quem apaga a conta.
 
 ## Configurações
 
-A aba Configurações tem a Família: a pessoa cria um espaço a mais, para dividir as finanças da casa, e convida quem mora com ela por um link. As finanças pessoais de cada um continuam só suas. O item Família do menu da conta também leva para cá.
-
-Na Família fica também a divisão dos gastos da casa: quanto cada pessoa paga (por exemplo, 60/40), a partir de um mês. Ao propor, "Calcular pela renda" preenche as partes na proporção da renda de cada um, em múltiplos de 5% para não revelar a renda exata. As rendas digitadas ficam só na tela: não são guardadas nem enviadas. Qualquer pessoa propõe, quem propõe já aceita, e a divisão vale quando todas aceitam. Os meses passados não mudam: para mudar, propõe-se outra, deste mês em diante. Quem não concorda recusa a proposta, e quem propôs pode retirá-la. Uma proposta deixa de valer se o mês de início passar ou se alguém entrar ou sair da Família antes de todos aceitarem. Quem recebe uma proposta é avisado no sino.
-
-Para sair da Família, o app pede confirmação na própria tela e mostra antes o saldo da casa de quem sai ("Para acertar, passe R$ 300,00 para Bia"), com a sugestão de registrar o acerto antes. Sair continua permitido: o saldo fica na conta de quem continua, como "Quem saiu da Família".
+A aba Configurações tem a Família (veja acima). O item Família do menu da conta também leva para cá.
 
 Também é aqui que se liga e desliga o ninho do Renato. Desligado, o ninho sai do Início e as olhadas param de contar; o barro já juntado fica guardado para quando a pessoa religar.
 
 ## Meu perfil
 
-Em Meu perfil, no menu da conta, o usuário pode alterar o próprio perfil: nome, e-mail e senha. A troca de e-mail só passa a valer depois que o usuário confirma pelos links enviados ao endereço atual e ao novo; até lá, o login continua com o e-mail antigo. Para trocar a senha, é preciso informar a senha atual.
-
-As categorias ficam no Orçamento, no botão Categorias, agrupadas pela classificação. É possível criar novas categorias, editar o nome e a classificação e desativar as que não são mais usadas. Os lançamentos antigos continuam com a categoria desativada, que pode ser reativada a qualquer momento. Uma categoria também pode ser marcada como privada: no modo casal, os lançamentos dela só aparecem para quem os registrou.
+Em Meu perfil, no menu da conta, o usuário pode alterar o próprio perfil: nome, e-mail e senha. A troca de e-mail só passa a valer depois que o usuário confirma pelos links enviados ao endereço atual e ao novo; até lá, o login continua com o e-mail antigo. Para trocar a senha, é preciso informar a senha atual. É também aqui que se ativa a verificação em duas etapas e se apaga a conta.
 
 ## Privacidade e LGPD
 
-Os Termos de Uso (`/termos`) e a Política de Privacidade (`/privacidade`) ficam abertos a qualquer pessoa, com links na tela de login e no menu. Quem cria a conta aceita os dois no cadastro; quem já tinha conta vê uma tela de aceite no próximo acesso, e a tela volta sempre que os textos mudam de versão.
+Os Termos de Uso (`/termos`) e a Política de Privacidade (`/privacidade`) ficam abertos a qualquer pessoa, com links na tela de login e no menu. Quem cria a conta aceita os dois no cadastro; quem já tinha conta vê uma tela de aceite no próximo acesso, e a tela volta sempre que os textos mudam de versão (`VERSAO_TERMOS`, em `src/utils/legal.js`). Um convite para a Família também passa pela tela de aceite, se faltar aceitar a versão atual.
 
-Em Meu perfil, a pessoa pode apagar a própria conta, confirmando a senha. O espaço pessoal e tudo dele são apagados; na Família, os lançamentos privados de quem saiu são apagados e os outros continuam com quem fica, sem autor. Lançamentos excluídos ficam 30 dias na Lixeira e depois são apagados de vez (veja Transações).
+Em Meu perfil, a pessoa pode apagar a própria conta, confirmando a senha. O espaço pessoal e tudo dele são apagados; na Família, o saldo do momento fica como registro fixo, "Quem saiu da Família". Lançamentos excluídos ficam 30 dias na Lixeira e depois são apagados de vez (veja Transações).
 
 ## Testes
 
-Os cálculos do sistema (saldos, cartão, orçamento, metas, investimentos, leitura do extrato e importação) têm testes automáticos, que rodam com `npm test`.
+Os cálculos do sistema (saldos, cartão, orçamento, metas, investimentos, Família, leitura do extrato e importação) e as principais telas têm testes automáticos, que rodam com `npm test`. Os testes ficam numa pasta `testes/` dentro da pasta do código que eles testam (por exemplo, `src/utils/testes/datas.test.js`).
 
 Eles também rodam sozinhos no GitHub a cada push, em qualquer branch, junto com o ESLint e o build (`.github/workflows/testes.yml`). Se algo quebrar, o commit ganha um X vermelho na lista de commits e na aba Actions. Lá eles rodam no fuso UTC, diferente do computador, o que ajuda a pegar conta de data que dependa do fuso.
 
@@ -206,29 +227,36 @@ A **Content-Security-Policy** deixa rodar só scripts do próprio site e só per
 
 Ideias já discutidas e anotadas, mas ainda não implementadas. A ordem não é de prioridade.
 
+### Imposto de Renda
+
+- **Resumo para o Imposto de Renda:** um resumo do ano no Exportar, para ajudar a preencher a declaração, sem calcular imposto. As regras estão em `MODELO-DO-IMPOSTO-DE-RENDA.md`. A ideia é ter a primeira versão antes da entrega de 2027.
+
 ### Gamificação
 
-- **Lembrete por e-mail** para olhar as finanças, já que o app ainda não tem versão para celular. Depende de um envio de e-mails próprio (veja Infraestrutura).
+- **Lembrete por e-mail** para olhar as finanças, já que o app ainda não tem versão para celular. Depende do envio de e-mails próprio (veja E-mails do login).
 - **Cartas de conceito:** cada descoberta da revisão da semana abre uma carta que explica uma ideia em palavras simples. Primeiras cartas pensadas: saldo não é sobra; os três números do Início; fixos, essenciais e supérfluos (Epicuro); a reserva de emergência (os estoicos); gastar na medida (Aristóteles).
 - **Selo do mês:** ao fechar o mês, comparar o planejado com o realizado.
 - **Retrospectiva do ano** e um **álbum** com os ninhos já prontos.
-- **Desenhos definitivos** do Renato e do ninho, que entram com a identidade visual.
 
 ### Identidade visual e telas
 
-- **Identidade própria:** a paleta está aplicada, no claro e no escuro (fundo amarelo, marrom, azul e celeste, em `src/theme/tailwind.css`). Caixa só para o que se mexe: tabelas, formulários e janelas ficam num "papel" tirado do próprio amarelo (#FDF2CC), sem sombra; o resto fica direto no fundo. Nos gráficos, os grupos de gasto são uma escala de marrons, e vermelho e âmbar ficam só para alerta. As telas de entrada (login, cadastro, pedir o link e criar a senha nova) abrem com o que o app faz e uma cascata em miniatura. A direção escolhida é a gravura botânica em traço fino (propostas de 16/12/2026, sem cor nova). Nada muda no front sem prévia aprovada, tela por tela (imagens em `TS\Referência`). Proposta de base (20/12/2026, ainda não aplicada): cantos menores (etiqueta 6 px, campo e botão 8, cartão 10, janela 14), linha fina no lugar de sombra cinza, ícones em traço 1,5 e títulos em Bricolage mais leve, sem fonte serifada. Faltam o Início novo, as gravuras (ramo de ipê, capim, ninho), a marca, o logo e o favicon definitivos.
-- **Outros modos em Configurações**, além da Família.
+- **Identidade própria:** a paleta está aplicada, no claro e no escuro (fundo amarelo, marrom, azul e celeste, em `src/theme/tailwind.css`), e a gravura botânica em traço fino (o Renato, o ninho, galhos e folhas) entrou em dezembro de 2026, depois de prévias aprovadas tela por tela. Faltam a marca, o logo e o favicon definitivos. Caixa só para o que se mexe: tabelas, formulários e janelas ficam num "papel" tirado do próprio amarelo (#FDF2CC), sem sombra; o resto fica direto no fundo. Nos gráficos, os grupos de gasto são uma escala de marrons, e vermelho e âmbar ficam só para alerta. Nada muda no front sem prévia aprovada, tela por tela.
+- **Outros tipos de espaço**, além do pessoal e da Família (veja Perspectivas do sistema).
 
 ### Contas e acesso
 
 - **Entrar com o Google:** é gratuito e dispensa o e-mail de confirmação. Antes, apagar a conta precisa de outra confirmação para quem entrou sem senha.
 - **Códigos de recuperação da verificação em duas etapas**, quando o Supabase oferecer fora do modo experimental.
 
+### Números
+
+- **Conferir o saldo com o do banco:** adiado para quando houver Open Finance. Falta decidir se o ajuste de saldo conta como entrada ou saída do mês, ou se fica fora dos totais.
+
 ### Infraestrutura e qualidade
 
 - **Domínio próprio** (fiqueapar.com.br), quando o projeto puder ter custo.
 - **Atualizar as dependências** com correções de segurança.
-- **Instalar o app no celular** (PWA) e **prévia do link** ao compartilhar (Open Graph).
+- **Instalar o app no celular** (PWA).
 
 ### Legal e negócio
 
@@ -249,6 +277,6 @@ Ideias já discutidas e anotadas, mas ainda não implementadas. A ordem não é 
 
 ## Perspectivas do sistema
 
-A ideia é, futuramente, adicionar módulos em que seja possível criar uma família e fazer a gestão financeira dela, além de módulos para pequenos comércios e condomínios, sempre com foco em transparência e gestão financeira.
+As finanças pessoais e a Família já existem. O próximo passo planejado é o resumo para o Imposto de Renda. Mais adiante, a ideia é atender também pequenos negócios (a começar pelo MEI) e condomínios, sempre com foco em transparência e gestão financeira. Antes de qualquer código, cada um passa por conversas com quem usaria e por um documento de regras, como foi feito com a Família.
 
-Atualizado em: 20/12/2026
+Atualizado em: 24/12/2026

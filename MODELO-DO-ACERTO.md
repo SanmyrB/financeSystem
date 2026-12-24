@@ -1,10 +1,12 @@
 # A Par: modelo da Família e do acerto
 
-**Modelo 2, decidido em 19/12/2026.** Ele substitui o modelo 1, de 16/12, em que o gasto da casa era lançado na Família e o app gravava uma cópia ("reflexo") no espaço pessoal de quem pagou. Nada do modelo 2 foi implementado ainda. O que muda e o que continua do modelo 1 está no fim, em "Histórico".
+As regras da Família e do acerto, como estão no app. É o modelo 2, decidido em 19/12/2026 e publicado em 20/12/2026. Ele substituiu o modelo 1, de 16/12, em que o gasto da casa era lançado na Família e o app gravava uma cópia ("reflexo") no espaço pessoal de quem pagou. O que ficou do modelo 1 está no fim, em "Histórico".
+
+Os comentários do código apontam para este arquivo. Quando uma regra mudar no app, ela muda aqui também.
 
 ## Por que mudou
 
-No modelo 1, a Família era um espaço separado, como uma conta conjunta. Na prática, tudo nasce no espaço pessoal: o cartão, as faturas, a importação do extrato e o hábito de lançar. Quem lançava primeiro no pessoal acabava lançando o mesmo gasto de novo na Família (Sanmyr, 19/12/2026).
+No modelo 1, a Família era um espaço separado, como uma conta conjunta. Na prática, tudo nasce no espaço pessoal: o cartão, as faturas, a importação do extrato e o hábito de lançar. Quem lançava primeiro no pessoal acabava lançando o mesmo gasto de novo na Família.
 
 ## O modelo em 5 ideias
 
@@ -30,16 +32,16 @@ Você divide Moradia e Mercado com a Ana. A Ana divide Contas da casa com você.
 | Você (60%) | R$ 1.500 | R$ 2.300 | recebe R$ 800 |
 | Ana (40%) | R$ 1.000 | R$ 200 | deve R$ 800 |
 
-No Início da Família aparece a frase **"Ana deve R$ 800 a você"**. O seu gasto de Restaurante não aparece, porque essa categoria não é dividida. A Ana vê as três linhas acima, sem a descrição de nenhuma.
+No Início da Família aparece a frase **"Para acertar, Ana passa R$ 800,00 para você."** O seu gasto de Restaurante não aparece, porque essa categoria não é dividida. A Ana vê as três linhas acima, sem a descrição de nenhuma.
 
-## A divisão, o saldo e o acerto (continuam do modelo 1)
+## A divisão, o saldo e o acerto
 
 - **Percentual combinado e arredondado** (por exemplo, 60/40). Qualquer membro propõe, os outros aceitam, e ele vale a partir de um mês. Mudar o percentual não reescreve os meses passados.
 - **Categoria dividida com parte da Família:** os percentuais das pessoas escolhidas são reescalados para somar 100. Exemplo: divisão 40/40/20 (você, Ana, sua mãe) e Moradia dividida só com a Ana. Em Moradia, fica 50/50.
 - **Mês que conta:** cada gasto usa a divisão do mês em que conta. A compra no crédito conta no mês em que a fatura vence, como no resto do app.
 - **Gastos antigos:** aparecem na lista da Família, mas só entram no saldo os meses que têm divisão combinada. A tela diz "Os gastos antes de <mês> não entram no saldo", em vez de contar um por um.
 - **Saldo acumulado**, numa frase só, com "Como chegamos nesse número" e "Registrar acerto". O acerto é só um registro (quem pagou, quem recebeu, valor e data), sem confirmação.
-- **Saldo por par** (19/12): a conta é entre você e cada pessoa, porque cada um só recebe os gastos de que participa. A frase tem uma parte por pessoa com conta em aberto ("Ana deve R$ 176,00 a você."). Quem saiu entra pelo registro fixo, numa linha "Quem saiu da Família", e nos seus gastos só conta até o dia em que saiu. Gasto em que ninguém tem parte na divisão (quem entrou depois dela) não muda o saldo.
+- **Saldo por par** (19/12): a conta é entre você e cada pessoa, porque cada um só recebe os gastos de que participa. A frase tem uma parte por pessoa com conta em aberto ("Para acertar, Ana passa R$ 176,00 para você."), ou diz "Você está em dia com a casa". Quem saiu entra pelo registro fixo, numa linha "Quem saiu da Família", e nos seus gastos só conta até o dia em que saiu. Gasto em que ninguém tem parte na divisão (quem entrou depois dela) não muda o saldo.
 
 ## O que cada um vê
 
@@ -47,11 +49,11 @@ No Início da Família aparece a frase **"Ana deve R$ 800 a você"**. O seu gast
 - **A Família mostra os gastos das categorias divididas** com valor, data, categoria e quem pagou. No crédito, mostra também o cartão e a parcela.
 - **Numa Família de 3 ou mais,** quem não está na divisão de uma categoria não vê os gastos dela.
 - **Renda:** o percentual ainda pode revelar a renda. Quem sabe quanto ganha e qual é o percentual descobre quanto o outro ganha. Por isso o percentual continua combinado e arredondado.
-- **O convite muda o texto.** Hoje ele promete "As suas finanças pessoais continuam só suas". Passa a dizer que, do espaço pessoal, a Família vê só as categorias que você escolher dividir, inclusive os gastos antigos delas, sem a descrição.
+- **O convite diz isso antes de entrar:** a pessoa continua lançando no espaço pessoal, só aparecem na Família os gastos das categorias que ela escolher dividir, e a descrição continua só dela.
 
 ## Regras
 
-- **Só o dono mexe nos próprios gastos**, no espaço pessoal. Os outros só veem. Somem o "Pago com", os cadeados e as travas do modelo 1.
+- **Só o dono mexe nos próprios gastos**, no espaço pessoal. Os outros só veem. Não há "Pago com", cadeados nem travas, como havia no modelo 1.
 - **Parar de dividir uma categoria:**
   - os gastos dela até o mês anterior continuam na Família e no saldo;
   - os do mês atual em diante saem.
@@ -70,7 +72,7 @@ No Início da Família aparece a frase **"Ana deve R$ 800 a você"**. O seu gast
 
 - **Configurações › Família:** "O que eu divido com a Família", com a lista das suas categorias de saída. Cada uma tem um botão de ligar e desligar e, numa Família de 3 ou mais, a escolha de com quem.
 - **No espaço pessoal:**
-  - em Transações, os gastos de categoria dividida ganham a marca "Dividido com a Família";
+  - em Transações, os gastos de categoria dividida ganham a marca "dividido" (com a dica "Dividido com a Família");
   - ao lançar um aporte, dá para escolher uma meta da Família como destino;
   - o sino fica só aqui.
 - **Na Família** (sem "Nova transação" e sem sino):
@@ -96,17 +98,17 @@ No Início da Família aparece a frase **"Ana deve R$ 800 a você"**. O seu gast
   - proposta de divisão;
   - alguém começou ou parou de dividir uma categoria com você.
 
-  Os avisos de "excluiu ou editou o que é seu" deixam de existir na Família, porque ninguém mexe no gasto do outro.
+  Não há aviso de "excluiu ou editou o que é seu", porque ninguém mexe no gasto do outro.
 
-## O banco, em duas partes
+## O banco
 
-Cada parte roda primeiro numa cópia do banco (PGlite), com testes e controles negativos; depois no projeto de testes; e só então no real.
+São dois arquivos, rodados nos dois projetos (o de testes primeiro). Antes, cada um foi testado numa cópia do banco (PGlite), com controles negativos.
 
-### Parte 1: `supabase/familia-janela.sql` (escrita e testada em 19/12/2026)
+### `supabase/familia-janela.sql` (19/12/2026)
 
-Só acrescenta. O app de hoje continua funcionando igual, e nenhum dado muda. Por isso pode rodar já, antes das telas novas.
+O que a janela precisa. Só acrescentou: nenhum dado mudou.
 
-- **`data_que_conta`:** a regra do app para o dia em que uma compra conta (no crédito, o vencimento da fatura), também no banco. No teste, deu igual à do app em 3.150 datas.
+- **`data_que_conta`:** a regra do app para o dia em que uma compra conta (no crédito, o vencimento da fatura), também no banco. No teste, deu igual à do app em 3.150 datas (93 casos, 9 controles negativos).
 - **Tabela `compartilhamentos`:**
   - campos: família, dono, categoria do espaço pessoal do dono, com quem, e "até" (o último mês dividido, vazio enquanto vale);
   - só o dono vê, liga, desliga e apaga os dele;
@@ -131,9 +133,9 @@ Só acrescenta. O app de hoje continua funcionando igual, e nenhum dado muda. Po
   - se ela voltar, os gastos dela até a saída não aparecem de novo, porque já estão no registro fixo.
 - **Aviso no sino:** quando alguém liga, desliga ou muda com quem divide uma categoria, cada pessoa afetada recebe "começou" ou "parou". O banco não avisa nada quando a mudança vem de uma saída da Família.
 
-### Parte 2: `supabase/familia-janela-migracao.sql` (escrita e testada em 20/12)
+### `supabase/familia-janela-migracao.sql` (20/12/2026)
 
-Roda junto com a publicação das telas novas, logo depois delas, porque muda o que o app antigo usa. Testada numa cópia do banco (PGlite) em 61 casos, rodando duas vezes seguidas, com 7 controles negativos.
+A migração do modelo 1 para o 2, rodada junto com a publicação das telas novas. Testada em 61 casos, rodando duas vezes seguidas, com 7 controles negativos.
 
 - **Bloqueia lançamentos novos na Família:** lançamentos, contas, cartões, compras parceladas, aplicações e categorias de entrada. Quem tentar recebe uma mensagem dizendo para lançar no espaço pessoal.
 - **Migração:**
@@ -142,16 +144,16 @@ Roda junto com a publicação das telas novas, logo depois delas, porque muda o 
   - essa categoria passa a ser dividida com as outras pessoas que estão na Família hoje, se ainda não for. Se quem pagou já saiu, a cópia fica como está. Uma divisão que a pessoa já fez não é mexida. A cópia que está na Lixeira ganha a categoria, mas não liga a divisão;
   - todos os lançamentos da Família são apagados, com as contas, os cartões, as compras parceladas, as faturas pagas, as aplicações e as categorias de entrada da Família;
   - os avisos de exclusão e de edição dentro da Família são apagados;
-  - o backup semanal guarda o estado anterior. Rodar o backup na hora, antes da migração.
-- **Saem:**
+  - antes da migração, o backup foi rodado na hora.
+- **Saíram:**
   - `lancar_gasto_da_casa`, os gatilhos do gasto da casa e do aviso de edição, as colunas `pago_por` e `reflexo_de` e as regras delas;
   - a categoria "Contribuições" e a carteira em Famílias novas (`criar_familia` passa a criar só as categorias de saída);
   - na Lixeira, as partes do gasto da casa.
-- **Volta:** a regra de antes, de que todo lançamento tem uma conta, ou um cartão no crédito.
-- **Continuam:**
+- **Voltou:** a regra de antes, de que todo lançamento tem uma conta, ou um cartão no crédito.
+- **Continuaram:**
   - `metas` e as categorias de saída da Família, estas só como linhas do orçamento (nome e `valor_orcado`);
   - `divisoes`, `divisao_aceites` e `acertos`.
-- **Pode rodar de novo:** a segunda vez não muda nada. Se der qualquer erro, nada muda.
+- **Pode rodar de novo:** a segunda vez não muda nada. Se der qualquer erro, nada muda. Não precisa rodar em banco novo: lá não há nada do modelo 1.
 
 ## Decisões (19/12/2026)
 
@@ -169,28 +171,14 @@ Roda junto com a publicação das telas novas, logo depois delas, porque muda o 
 12. **Gastos antigos:** ligar uma categoria mostra também os gastos que já existiam no pessoal.
 13. **Migração:** as cópias pessoais ficam e ganham categoria. Os gastos sem cópia são apagados direto.
 
-Detalhes decididos por mim ao escrever, que podem mudar:
+Detalhes decididos ao escrever, que podem mudar:
 - voltar a dividir mostra de novo o período em que a categoria ficou desligada;
 - qualquer membro cria, edita e exclui as metas e define os limites do orçamento;
 - o resgate ligado a uma meta da Família desconta do progresso.
 
-## Ordem sugerida
-
-1. Banco, parte 1 (`familia-janela.sql`): escrita e testada no PGlite em 19/12 (93 casos, 9 controles negativos). Rodada no projeto de testes e no real em 19/12.
-2. Telas, em partes que dá para testar separadas:
-   - Configurações › Família, com a escolha das categorias e a recomendação de nomes;
-   - Início e Transações como janela, mais a marca no espaço pessoal;
-   - Carteira;
-   - Orçamento;
-   - Metas.
-3. Sino só no pessoal, com os avisos novos.
-4. Banco, parte 2 (migração e limpeza das peças do modelo 1): escrita e testada em 20/12. Roda no projeto de testes antes, e no real só na publicação, logo depois das telas novas.
-
-**Publicação:** a parte da Família espera o modelo 2. O resto (lixeira, sino, faturas por mês, segurança e testes automáticos) pode ir para a `main` junto com o item 1 (e-mails).
-
 ## Histórico: modelo 1 (16 a 18/12/2026)
 
-O que foi feito e testado no modelo 1, e o que acontece com cada parte:
+O que foi feito no modelo 1 (16 a 18/12/2026) e o que aconteceu com cada parte:
 
 | Parte | No modelo 2 |
 |---|---|

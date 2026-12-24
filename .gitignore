@@ -21,3 +21,6 @@ supabase
 *.njsproj
 *.sln
 *.sw?
+
+# Plano de ação: fica só no computador
+PLANO-DE-ACAO.md
