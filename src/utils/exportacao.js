@@ -18,7 +18,7 @@ import { FORMAS, TIPOS, nomeDaConta, sinal, textoParcela } from "./lancamentos";
 // Tabelas da cópia completa, na ordem do arquivo, com as colunas que fixam
 // a ordem da leitura (ela vem em páginas, e sem ordem fixa uma linha
 // poderia vir duas vezes ou faltar). Tabela nova no banco entra aqui: o
-// teste exportacao.test.js falha se o app usar uma tabela que não está
+// teste testes/exportacao.test.js falha se o app usar uma tabela que não está
 // nesta lista nem em FORA_DA_COPIA.
 export const TABELAS_DA_COPIA = [
   { nome: "espacos", ordem: ["id"] },

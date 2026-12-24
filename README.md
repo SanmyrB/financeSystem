@@ -169,7 +169,7 @@ Os cálculos do sistema (saldos, cartão, orçamento, metas, investimentos, leit
 
 Eles também rodam sozinhos no GitHub a cada push, em qualquer branch, junto com o ESLint e o build (`.github/workflows/testes.yml`). Se algo quebrar, o commit ganha um X vermelho na lista de commits e na aba Actions. Lá eles rodam no fuso UTC, diferente do computador, o que ajuda a pegar conta de data que dependa do fuso.
 
-`src/utils/concorrentes.test.js` reúne os casos que mais dão problema nos apps parecidos: centavos da compra parcelada (a soma das parcelas é sempre o total), parcelas no mês certo (inclusive na virada do ano, no dia 31 e em fevereiro), fatura que soma exatamente as compras dela, excluir uma parcela ou a compra inteira, editar uma parcela, pagar e desfazer o pagamento. Um dos testes confere, para todas as datas de compra de 14 meses e todos os dias de fechamento, que cada parcela cai numa fatura seguida da anterior.
+`src/utils/testes/concorrentes.test.js` reúne os casos que mais dão problema nos apps parecidos: centavos da compra parcelada (a soma das parcelas é sempre o total), parcelas no mês certo (inclusive na virada do ano, no dia 31 e em fevereiro), fatura que soma exatamente as compras dela, excluir uma parcela ou a compra inteira, editar uma parcela, pagar e desfazer o pagamento. Um dos testes confere, para todas as datas de compra de 14 meses e todos os dias de fechamento, que cada parcela cai numa fatura seguida da anterior.
 
 ## Backup
 
