@@ -36,18 +36,15 @@ Se uma tela quebrar, aparece um aviso no lugar dela, e não a página em branco,
 
 ## E-mails do login
 
-**Ainda não ligado.** Sem um envio de e-mails próprio (SMTP), o Supabase só manda os e-mails do login (confirmação do cadastro, "Esqueceu a senha?" e troca de e-mail) para quem é do time da organização, e no máximo 2 por hora. Uma pessoa de fora pode não conseguir confirmar o cadastro nem redefinir a senha.
+Desde 25/12/2026, os e-mails do login (confirmação do cadastro, "Esqueceu a senha?" e troca de e-mail) saem pelo Gmail do A Par (a.par.financas@gmail.com). Antes, sem um envio de e-mails próprio (SMTP), o Supabase só mandava esses e-mails para quem é do time da organização, e no máximo 2 por hora.
 
-O plano é enviar pelo Gmail do A Par (a.par.financas@gmail.com), com uma senha de app do Google. O código já está pronto: o "Relatar um problema" usa esse Gmail, e a Política de Privacidade já cita o Google como quem envia os e-mails do login. O que falta depende do Google, que ainda não deixou ligar a verificação em duas etapas na conta nova (é comum em contas recém-criadas: cadastrar telefone e e-mail de recuperação, usar a conta alguns dias no mesmo aparelho, sem VPN, e tentar de novo, também pelo celular).
+Como está ligado, só no projeto **real** do Supabase (o projeto de testes não precisa):
 
-Para ligar, quando o Google deixar:
+- **Authentication › Emails › SMTP Settings:** servidor `smtp.gmail.com`, porta 465, usuário e remetente o Gmail do A Par, nome "A Par" e, como senha, uma senha de app do Google. O Google só dá senha de app com a verificação em duas etapas ligada na conta. A senha de app não fica em nenhum arquivo.
+- **Authentication › Rate Limits:** 30 e-mails por hora.
+- **Authentication › Emails › Templates:** os modelos em português, guardados em `supabase/emails-do-login.md` (fora do git).
 
-1. Ligar a verificação em duas etapas no Gmail do A Par (o Google exige isso para o passo 2).
-2. Gerar uma senha de app (Conta Google › Segurança › Senhas de app).
-3. No projeto **real** do Supabase, em Authentication › Emails › SMTP Settings, ligar o SMTP próprio: servidor `smtp.gmail.com`, porta 465 (ou 587), usuário e remetente o Gmail do A Par, nome "A Par", senha a senha de app. O projeto de testes não precisa.
-4. Conferir em Authentication › Rate Limits: com o SMTP próprio, o limite sobe para 30 e-mails por hora.
-5. Colar os textos em português dos modelos (Authentication › Emails › Templates). Eles ficam em `supabase/emails-do-login.md`, fora do git.
-6. Testar com um e-mail que **não** é do time: cadastro, "Esqueceu a senha?" e troca de e-mail em Meu perfil. Depois, refazer o teste do convite com uma pessoa sem conta.
+Testado em 25/12 com um e-mail de fora do time: cadastro, "Esqueceu a senha?" e troca de e-mail. Se a senha da conta Google do A Par mudar, o Google apaga as senhas de app e os e-mails param: é preciso gerar outra e colar no Supabase.
 
 O Gmail gratuito tem um limite diário de algumas centenas de envios, que sobra para o tamanho atual. Com volume, e-mails do Gmail podem cair no spam; quando houver domínio próprio, vale migrar o remetente para ele. Sem domínio, não há outro envio grátis que funcione bem: remetente `@gmail.com` enviado por outro serviço cai no spam.
 
