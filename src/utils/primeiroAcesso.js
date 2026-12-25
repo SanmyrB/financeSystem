@@ -8,6 +8,8 @@ import { CLASSIFICACOES, camposDaClassificacao } from "./categorias";
 import { paraNumero } from "./numero";
 import { CATEGORIA_FATURA, montarImportacao, temFatura } from "./importacao";
 
+// Os passos de cada caminho. "Só as contas da casa" (plano de ação 5.2) pula
+// Renda, Extrato e Conta: a conta nasce sozinha, com saldo zero.
 export const PASSOS = [
   "Perfil",
   "Renda",
@@ -16,24 +18,30 @@ export const PASSOS = [
   "Conta",
   "Revisão",
 ];
+export const PASSOS_DA_CASA = ["Perfil", "Categorias da casa", "Revisão"];
 
-// Todo mundo começa pelo Individual. A Família já existe, mas nasce depois,
-// por convite em Configurações; os outros perfis ainda não existem.
+export const ehCasa = (dados) => dados.perfil === "casa";
+export const passosDe = (perfil) =>
+  perfil === "casa" ? PASSOS_DA_CASA : PASSOS;
+
+// "As minhas finanças" é o caminho completo. "Só as contas da casa" é para
+// quem só quer dividir a casa: lança só isso, nas categorias divididas, e a
+// Família nasce depois, em Configurações (ou pelo convite que a pessoa abriu).
 // "selo": o que aparece no cartão de quem não dá para escolher aqui.
 export const PERFIS = [
   {
     valor: "individual",
-    rotulo: "Individual",
-    descricao: "As suas finanças pessoais.",
+    rotulo: "As minhas finanças",
+    descricao:
+      "Contas, cartões, orçamento, metas e investimentos. A Família pode vir depois, por convite.",
     disponivel: true,
   },
   {
-    valor: "familia",
-    rotulo: "Família",
+    valor: "casa",
+    rotulo: "Só as contas da casa",
     descricao:
-      "As contas da casa com outra pessoa. Depois de concluir, crie a Família e convide em Configurações.",
-    disponivel: false,
-    selo: "Depois",
+      "Para dividir os gastos da casa com quem mora com você. Você lança só o que é da casa; o resto do seu dinheiro fica fora.",
+    disponivel: true,
   },
   {
     valor: "negocio",
@@ -95,6 +103,25 @@ export const CATEGORIAS_PADRAO = [
   { chave: "presentes", nome: "Presentes", classificacao: "discricionario" },
 ];
 
+// Caminho da casa: as categorias que costumam ser divididas, com os mesmos
+// nomes do modelo acima (o mesmo nome dos dois lados junta os gastos no
+// Orçamento da Família). true = já vem marcada.
+const DA_CASA = {
+  aluguel: true,
+  condominio: true,
+  luz_agua: true,
+  celular: true,
+  assinaturas: false,
+  mercado: true,
+  farmacia: false,
+  taxas: false,
+  restaurantes: false,
+  lazer: false,
+};
+export const CATEGORIAS_DA_CASA = CATEGORIAS_PADRAO.filter(
+  (c) => c.chave in DA_CASA,
+);
+
 // Entrada onde cai o crédito dos benefícios: só existe se houver benefício.
 // O valor planejado dela vem do crédito de cada benefício (Orçamento).
 export const CATEGORIA_BENEFICIOS = {
@@ -115,6 +142,11 @@ export const estadoInicial = () => ({
     BENEFICIOS.map((b) => [b.chave, { ativo: false, credito: "" }]),
   ),
   categorias: CATEGORIAS_PADRAO.map((c) => ({ ...c, marcada: true })),
+  // As do caminho da casa ficam à parte: trocar de caminho não perde nada
+  categoriasDaCasa: CATEGORIAS_DA_CASA.map((c) => ({
+    ...c,
+    marcada: DA_CASA[c.chave],
+  })),
   conta: { nome: NOME_DA_CONTA, saldo: "" },
   // Extrato em PDF (opcional): o que utils/extrato.js leu + o nome do
   // arquivo; escolhas = categoria de cada grupo { grupo: chave | null }
@@ -127,10 +159,16 @@ export const estadoInicial = () => ({
 export function restaurar(salvo) {
   const base = estadoInicial();
   if (!salvo || typeof salvo !== "object") return base;
+  // Perfil que não dá mais para escolher (de outra versão): volta ao padrão
+  const perfil = PERFIS.some((p) => p.disponivel && p.valor === salvo.perfil)
+    ? salvo.perfil
+    : base.perfil;
+  const ultimo = passosDe(perfil).length - 1;
   return {
     ...base,
     ...salvo,
-    passo: Math.min(Math.max(Number(salvo.passo) || 0, 0), PASSOS.length - 1),
+    perfil,
+    passo: Math.min(Math.max(Number(salvo.passo) || 0, 0), ultimo),
     beneficios: { ...base.beneficios, ...salvo.beneficios },
     conta: { ...base.conta, ...salvo.conta },
     extrato: salvo.extrato?.movimentos ? salvo.extrato : null,
@@ -138,6 +176,9 @@ export function restaurar(salvo) {
     categorias: Array.isArray(salvo.categorias)
       ? salvo.categorias
       : base.categorias,
+    categoriasDaCasa: Array.isArray(salvo.categoriasDaCasa)
+      ? salvo.categoriasDaCasa
+      : base.categoriasDaCasa,
   };
 }
 
@@ -147,9 +188,18 @@ const invalido = (texto) => Number.isNaN(paraNumero(texto));
 export const beneficiosAtivos = (dados) =>
   BENEFICIOS.filter((b) => dados.beneficios[b.chave]?.ativo);
 
+// Onde ficam as categorias do caminho escolhido e os grupos que ele mostra
+// (o da casa não tem Entradas: na Família só se dividem saídas)
+export const campoDasCategorias = (dados) =>
+  ehCasa(dados) ? "categoriasDaCasa" : "categorias";
+export const gruposDe = (dados) =>
+  ehCasa(dados) ? GRUPOS.filter((g) => g.classificacao !== "entrada") : GRUPOS;
+
 // Categorias que vão para o banco: as marcadas + "Benefícios" (se houver
-// benefício) + "Fatura do cartão" (se o extrato tiver pagamento de fatura)
+// benefício) + "Fatura do cartão" (se o extrato tiver pagamento de fatura).
+// No caminho da casa, só as marcadas: ele não tem renda, benefício nem extrato.
 export function categoriasFinais(dados) {
+  if (ehCasa(dados)) return dados.categoriasDaCasa.filter((c) => c.marcada);
   const marcadas = dados.categorias.filter((c) => c.marcada);
   return [
     ...marcadas,
@@ -168,9 +218,9 @@ export const pagoCom = (dados, chave) =>
     .map((b) => b.sigla);
 
 // Mensagem do que falta para sair do passo ("" = pode seguir).
-// passo: o índice em PASSOS
+// passo: o índice nos passos do caminho escolhido (passosDe)
 export function validarPasso(passo, dados) {
-  const nome = PASSOS[passo];
+  const nome = passosDe(dados.perfil)[passo];
   if (nome === "Perfil") {
     const p = PERFIS.find((x) => x.valor === dados.perfil);
     return p?.disponivel ? "" : "Escolha um perfil disponível.";
@@ -187,7 +237,7 @@ export function validarPasso(passo, dados) {
     return "";
   }
 
-  if (nome === "Categorias") {
+  if (nome === "Categorias" || nome === "Categorias da casa") {
     const finais = categoriasFinais(dados);
     if (finais.some((c) => !c.nome.trim()))
       return "Toda categoria marcada precisa de um nome.";
@@ -196,6 +246,9 @@ export function validarPasso(passo, dados) {
     if (repetido) return `Há duas categorias com o nome "${repetido}".`;
     if (!finais.some((c) => c.classificacao !== "entrada"))
       return "Marque pelo menos uma categoria de saída.";
+    // O caminho da casa não pede renda (uma renda digitada antes de trocar
+    // de caminho não vai para o banco)
+    if (ehCasa(dados)) return "";
     const salario = dados.categorias.find((c) => c.chave === "salario");
     if (paraNumero(dados.renda) != null && !salario?.marcada)
       return "A renda fica na categoria Salário: deixe-a marcada (pode mudar o nome).";
@@ -220,28 +273,34 @@ export function validarPasso(passo, dados) {
   return "";
 }
 
-// O que a função concluir_configuracao recebe
+// O que a função concluir_configuracao recebe. No caminho da casa: só as
+// categorias e a conta com o nome padrão e saldo zero; o que a pessoa tenha
+// respondido no outro caminho (renda, benefícios, extrato) fica de fora.
 export function montarPayload(dados) {
-  const renda = paraNumero(dados.renda);
+  const casa = ehCasa(dados);
+  const renda = casa ? null : paraNumero(dados.renda);
   const finais = categoriasFinais(dados);
   const chaves = new Set(finais.map((c) => c.chave));
-  const importacao = dados.extrato
-    ? montarImportacao(dados.extrato, dados.escolhas, chaves)
-    : null;
+  const importacao =
+    !casa && dados.extrato
+      ? montarImportacao(dados.extrato, dados.escolhas, chaves)
+      : null;
   return {
-    conta: {
-      nome: dados.conta.nome.trim(),
-      saldo_inicial: importacao
-        ? importacao.saldoInicial
-        : (paraNumero(dados.conta.saldo) ?? 0),
-    },
+    conta: casa
+      ? { nome: NOME_DA_CONTA, saldo_inicial: 0 }
+      : {
+          nome: dados.conta.nome.trim(),
+          saldo_inicial: importacao
+            ? importacao.saldoInicial
+            : (paraNumero(dados.conta.saldo) ?? 0),
+        },
     categorias: finais.map((c) => ({
       chave: c.chave,
       nome: c.nome.trim(),
       ...camposDaClassificacao(c.classificacao),
       valor_orcado: c.chave === "salario" ? renda : null,
     })),
-    beneficios: beneficiosAtivos(dados).map((b) => ({
+    beneficios: (casa ? [] : beneficiosAtivos(dados)).map((b) => ({
       nome: b.nome,
       credito_mensal: paraNumero(dados.beneficios[b.chave].credito),
       paga: chaves.has(b.paga) ? [b.paga] : [],

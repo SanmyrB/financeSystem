@@ -150,6 +150,14 @@ A Família é uma janela para os gastos da casa. Todo gasto é lançado só no e
 
 **Criar e convidar.** Em Configurações › Família, a pessoa cria a Família e convida quem mora com ela por um link (copiar ou enviar pelo WhatsApp). Cada convite vale 7 dias, e a Família tem até 6 pessoas. As finanças pessoais de cada um continuam só suas.
 
+**Só as contas da casa.** Na configuração da conta nova, dá para escolher entre "As minhas finanças" (6 passos) e "Só as contas da casa", para quem quer usar o A Par só para dividir a casa.
+
+- **Os 3 passos:** perfil, categorias da casa e revisão.
+- **As categorias:** a lista já vem com as que costumam ser divididas, com os mesmos nomes do caminho completo.
+- **A conta:** é criada sozinha, com saldo zero.
+- **Ao concluir:** o app abre Configurações, para criar a Família e convidar.
+- **Quem chegou por um convite:** vê esse caminho já marcado e, ao concluir, volta para o convite.
+
 **O que eu divido com a Família.** Na mesma tela, cada pessoa liga as categorias de saída do espaço pessoal que são da casa. Ligar uma categoria mostra na Família também os gastos dela que já existiam. Numa Família de 3 ou mais, dá para escolher com quem cada categoria é dividida. O app sugere usar os mesmos nomes das categorias que os outros já dividem, porque o Orçamento da Família junta as categorias pelo nome, e oferece criar no espaço pessoal as que faltam. Parar de dividir tira da Família os gastos do mês atual em diante; os meses anteriores continuam.
 
 **As telas da Família:**

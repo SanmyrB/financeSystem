@@ -24,6 +24,20 @@ const PREFIXO_DAS_RESPOSTAS = CHAVES.respostasDaConfiguracao("");
 export const apagarRespostasLocais = () =>
   apagarLocalSe((chave) => chave.startsWith(PREFIXO_DAS_RESPOSTAS));
 
+// Página que abre logo depois de concluir, no lugar do Início: quem escolheu
+// "Só as contas da casa" vai para Configurações, onde fica a Família. Fica só
+// na memória e vale uma vez (o layout, pages/home.jsx, lê e limpa). Não dá
+// para navegar direto da configuração: o App (App.jsx) manda para o Início
+// assim que ela termina.
+let paginaDepois = null;
+export const abrirDepoisDeConcluir = (rota) => {
+  paginaDepois = rota;
+};
+export const lerPaginaDepoisDeConcluir = () => paginaDepois;
+export const limparPaginaDepoisDeConcluir = () => {
+  paginaDepois = null;
+};
+
 // Grava tudo de uma vez (ver montarPayload em utils/primeiroAcesso.js):
 // carteiras, categorias, benefícios, aplicações e os lançamentos do extrato
 // importado. Por isso apaga o cache inteiro (services/cache.js).

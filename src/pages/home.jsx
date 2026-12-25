@@ -8,6 +8,10 @@ import LimiteDeErro from "../components/LimiteDeErro";
 import LembreteDoisFatores from "../components/LembreteDoisFatores";
 import useEspacos from "../hooks/useEspacos";
 import { lerConvitePendente } from "../services/convite";
+import {
+  lerPaginaDepoisDeConcluir,
+  limparPaginaDepoisDeConcluir,
+} from "../services/primeiroAcesso";
 import { itemDoEndereco } from "../components/menu";
 import { adiantarPagina } from "./carregadores";
 import { rotaDoConvite } from "../utils/rotas";
@@ -20,10 +24,16 @@ const HomePage = ({ session }) => {
   // página (nem o tutorial dela). lerConvitePendente só devolve código em
   // formato válido (services/convite.js)
   const [convite] = useState(lerConvitePendente);
+  // Acabou de concluir pelo caminho "Só as contas da casa": abre a página
+  // marcada (Configurações, onde fica a Família) no lugar do Início. O
+  // convite, se houver, vem antes (services/primeiroAcesso.js)
+  const [depois] = useState(lerPaginaDepoisDeConcluir);
 
   useEffect(() => {
-    if (convite) navigate(rotaDoConvite(convite), { replace: true });
-  }, [convite, navigate]);
+    if (!convite && !depois) return;
+    limparPaginaDepoisDeConcluir();
+    navigate(convite ? rotaDoConvite(convite) : depois, { replace: true });
+  }, [convite, depois, navigate]);
 
   // A página só abre depois dos espaços (abaixo): o download do código dela
   // começa já, junto com a leitura dos espaços, e não depois
@@ -32,7 +42,8 @@ const HomePage = ({ session }) => {
     if (item) adiantarPagina(item.pagina);
   }, [pathname]);
 
-  if (convite) return <Carregando telaCheia />;
+  if (convite || (depois && pathname !== depois))
+    return <Carregando telaCheia />;
 
   return (
     <div className="flex min-h-screen">

@@ -1,8 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
+  CATEGORIAS_DA_CASA,
+  CATEGORIAS_PADRAO,
+  NOME_DA_CONTA,
   estadoInicial,
+  gruposDe,
   montarPayload,
   nomeRepetido,
+  passosDe,
   restaurar,
   validarPasso,
 } from "../primeiroAcesso";
@@ -28,6 +33,60 @@ describe("restaurar", () => {
     expect(r.conta).toEqual({ nome: "Minha conta", saldo: "" });
     expect(r.extrato).toBeNull();
     expect(r.categorias).toHaveLength(estadoInicial().categorias.length);
+  });
+
+  it("perfil que não dá mais para escolher volta ao padrão; o da casa tem 3 passos", () => {
+    expect(restaurar({ perfil: "familia", passo: 3 })).toMatchObject({ perfil: "individual", passo: 3 });
+    expect(restaurar({ perfil: "casa", passo: 5 })).toMatchObject({ perfil: "casa", passo: 2 });
+    expect(restaurar({ perfil: "casa" }).categoriasDaCasa).toEqual(estadoInicial().categoriasDaCasa);
+  });
+});
+
+describe("caminho Só as contas da casa", () => {
+  const casa = (mudancas) => com({ perfil: "casa", ...mudancas });
+
+  it("tem 3 passos e não mostra o grupo Entradas", () => {
+    expect(passosDe("casa")).toEqual(["Perfil", "Categorias da casa", "Revisão"]);
+    expect(passosDe("individual")).toHaveLength(6);
+    expect(gruposDe(casa()).map((g) => g.classificacao)).not.toContain("entrada");
+    expect(gruposDe(com())).toHaveLength(4);
+  });
+
+  it("começa com 10 categorias da casa, com os nomes do modelo e 5 marcadas", () => {
+    const nomes = new Set(CATEGORIAS_PADRAO.map((c) => c.nome));
+    expect(CATEGORIAS_DA_CASA).toHaveLength(10);
+    expect(CATEGORIAS_DA_CASA.every((c) => nomes.has(c.nome) && c.classificacao !== "entrada")).toBe(true);
+    expect(estadoInicial().categoriasDaCasa.filter((c) => c.marcada).map((c) => c.chave)).toEqual([
+      "aluguel",
+      "condominio",
+      "luz_agua",
+      "celular",
+      "mercado",
+    ]);
+  });
+
+  it("categorias da casa: pelo menos uma saída, sem exigir o Salário", () => {
+    // Renda e Salário desmarcado do outro caminho não atrapalham
+    const semSalario = estadoInicial().categorias.map((c) => (c.chave === "salario" ? { ...c, marcada: false } : c));
+    expect(validarPasso(1, casa({ renda: "3.500,00", categorias: semSalario }))).toBe("");
+    const nenhuma = estadoInicial().categoriasDaCasa.map((c) => ({ ...c, marcada: false }));
+    expect(validarPasso(1, casa({ categoriasDaCasa: nenhuma }))).toMatch(/pelo menos uma categoria de saída/);
+  });
+
+  it("grava só as categorias da casa e a conta padrão com saldo zero", () => {
+    // O que foi respondido no outro caminho fica de fora
+    const d = {
+      ...comBeneficio("600,00"),
+      perfil: "casa",
+      conta: { nome: "Nubank", saldo: "1.250,00" },
+    };
+    const p = montarPayload(d);
+    expect(p.conta).toEqual({ nome: NOME_DA_CONTA, saldo_inicial: 0 });
+    expect(p.categorias.map((c) => c.chave)).toEqual(["aluguel", "condominio", "luz_agua", "celular", "mercado"]);
+    expect(p.categorias.every((c) => c.valor_orcado === null)).toBe(true);
+    expect(p.beneficios).toEqual([]);
+    expect(p.aplicacoes).toEqual([]);
+    expect(p.lancamentos).toEqual([]);
   });
 });
 

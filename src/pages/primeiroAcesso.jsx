@@ -4,6 +4,7 @@ import {
   CircleCheck,
   FileUp,
   LogOut,
+  MailOpen,
   Plus,
   Store,
   User,
@@ -12,7 +13,11 @@ import {
 } from "lucide-react";
 import Button from "../components/button";
 import Input from "../components/input";
-import { concluirConfiguracao } from "../services/primeiroAcesso";
+import {
+  abrirDepoisDeConcluir,
+  concluirConfiguracao,
+} from "../services/primeiroAcesso";
+import { lerConvitePendente } from "../services/convite";
 import { lerExtratoPdf } from "../services/lerPdf";
 import { sair } from "../services/perfil";
 import {
@@ -25,21 +30,25 @@ import { dataBR } from "../utils/datas";
 import { mensagemDoErro } from "../utils/erros";
 import { brl } from "../utils/moeda";
 import { paraNumero } from "../utils/numero";
+import { ROTAS } from "../utils/rotas";
 import { nomeDaSessao, plural, primeiroNome } from "../utils/texto";
 import { agrupar, categoriaDoGrupo } from "../utils/importacao";
 import {
   BENEFICIOS,
   CATEGORIA_BENEFICIOS,
   GRUPOS,
-  PASSOS,
   PERFIS,
   beneficiosAtivos,
+  campoDasCategorias,
   categoriasFinais,
   chavesEmUso,
+  ehCasa,
+  gruposDe,
   montarPayload,
   nomeRepetido,
   novaCategoria,
   pagoCom,
+  passosDe,
   payloadPadrao,
   NOME_DA_CONTA,
   restaurar,
@@ -49,7 +58,7 @@ import {
 const ICONE = "mt-0.5 shrink-0 text-ardosia";
 const ICONES = {
   individual: <User size={22} className={ICONE} />,
-  familia: <Users size={22} className={ICONE} />,
+  casa: <Users size={22} className={ICONE} />,
   negocio: <Store size={22} className={ICONE} />,
   condominio: <Building2 size={22} className={ICONE} />,
 };
@@ -74,8 +83,8 @@ function carregar(chave) {
 const jaConfigurada = (err) =>
   String(err?.message).includes("já foi configurada");
 
-// Uma tela por item de PASSOS (utils/primeiroAcesso.js), na mesma ordem.
-// As funções são declaradas mais abaixo (hoisting).
+// Uma tela por passo de cada caminho (passosDe, utils/primeiroAcesso.js), na
+// mesma ordem. As funções são declaradas mais abaixo (hoisting).
 const TELAS = [
   PassoPerfil,
   PassoRenda,
@@ -84,20 +93,33 @@ const TELAS = [
   PassoConta,
   PassoRevisao,
 ];
+const TELAS_DA_CASA = [PassoPerfil, PassoCategorias, PassoRevisaoDaCasa];
+const telasDe = (dados) => (ehCasa(dados) ? TELAS_DA_CASA : TELAS);
 
 // ---------------------------------------------------------------------
 // Página
 // ---------------------------------------------------------------------
 export default function PrimeiroAcesso({ session, onConcluido }) {
   const chave = CHAVES.respostasDaConfiguracao(session.user.id);
-  const [dados, setDados] = useState(() => carregar(chave));
+  // Convite aberto antes de criar a conta: depois de concluir, o app volta
+  // para ele (pages/home.jsx)
+  const [convite] = useState(lerConvitePendente);
+  const [dados, setDados] = useState(() => {
+    const salvo = carregar(chave);
+    // Veio de um convite e ainda não respondeu nada: o caminho da casa já
+    // vem marcado (dá para trocar)
+    return convite && lerLocal(chave) == null
+      ? { ...salvo, perfil: "casa" }
+      : salvo;
+  });
   const [erro, setErro] = useState("");
   const [salvando, setSalvando] = useState(false);
   const [confirmarPular, setConfirmarPular] = useState(false);
   const { passo } = dados;
-  const ultimo = passo === PASSOS.length - 1;
+  const passos = passosDe(dados.perfil);
+  const ultimo = passo === passos.length - 1;
   const nome = primeiroNome(nomeDaSessao(session));
-  const Tela = TELAS[passo];
+  const Tela = telasDe(dados)[passo];
 
   useEffect(() => {
     gravarLocal(chave, JSON.stringify(dados));
@@ -119,12 +141,14 @@ export default function PrimeiroAcesso({ session, onConcluido }) {
     irPara(passo + 1);
   }
 
-  async function gravar(payload) {
+  // depois: a página que abre no lugar do Início (null = o Início)
+  async function gravar(payload, depois = null) {
     setSalvando(true);
     setErro("");
     try {
       await concluirConfiguracao(payload);
       apagarLocal(chave);
+      if (depois) abrirDepoisDeConcluir(depois);
       onConcluido();
     } catch (err) {
       // Concluída em outra aba: só segue para o app
@@ -165,10 +189,15 @@ export default function PrimeiroAcesso({ session, onConcluido }) {
           </button>
         </header>
 
-        <Progresso passo={passo} />
+        <Progresso passo={passo} passos={passos} />
 
         <section className="flex flex-col gap-5 rounded-2xl bg-cartao p-5 sm:p-8">
-          <Tela dados={dados} mudar={mudar} irPara={irPara} />
+          <Tela
+            dados={dados}
+            mudar={mudar}
+            irPara={irPara}
+            convite={convite}
+          />
 
           {erro && (
             <p
@@ -196,7 +225,14 @@ export default function PrimeiroAcesso({ session, onConcluido }) {
             {ultimo ? (
               <Button
                 type="button"
-                onClick={() => gravar(montarPayload(dados))}
+                onClick={() =>
+                  gravar(
+                    montarPayload(dados),
+                    // Caminho da casa: abre Configurações, onde se cria a
+                    // Família. Com convite, o app volta para ele
+                    ehCasa(dados) && !convite ? ROTAS.configuracoes : null,
+                  )
+                }
                 carregando={salvando}
                 className="sm:!w-auto"
               >
@@ -258,21 +294,21 @@ export default function PrimeiroAcesso({ session, onConcluido }) {
 // ---------------------------------------------------------------------
 // Partes comuns
 // ---------------------------------------------------------------------
-function Progresso({ passo }) {
+function Progresso({ passo, passos }) {
   return (
     <div>
       <p className="mb-2 text-sm text-muda">
-        Passo {passo + 1} de {PASSOS.length} ·{" "}
-        <span className="font-medium text-grafite">{PASSOS[passo]}</span>
+        Passo {passo + 1} de {passos.length} ·{" "}
+        <span className="font-medium text-grafite">{passos[passo]}</span>
       </p>
       <ol
         className="grid gap-1.5"
         style={{
-          gridTemplateColumns: `repeat(${PASSOS.length}, minmax(0, 1fr))`,
+          gridTemplateColumns: `repeat(${passos.length}, minmax(0, 1fr))`,
         }}
         aria-hidden="true"
       >
-        {PASSOS.map((p, i) => (
+        {passos.map((p, i) => (
           <li
             key={p}
             className={`h-1.5 rounded-full ${i <= passo ? "bg-ardosia" : "bg-borda"}`}
@@ -295,13 +331,25 @@ function Titulo({ titulo, texto }) {
 // ---------------------------------------------------------------------
 // Passo 1: perfil
 // ---------------------------------------------------------------------
-function PassoPerfil({ dados, mudar }) {
+function PassoPerfil({ dados, mudar, convite }) {
   return (
     <>
       <Titulo
         titulo="Como você vai usar o sistema?"
-        texto="O perfil define as categorias iniciais. Todo mundo começa pelo Individual; a Família vem depois, por convite."
+        texto="Dá para mudar depois: quem começa só pela casa pode usar o resto do app quando quiser."
       />
+      {convite && (
+        <div className="flex items-start gap-3 rounded-xl bg-celeste/25 px-4 py-3.5 text-sm text-grafite">
+          <MailOpen size={20} className="mt-0.5 shrink-0 text-ardosia" />
+          <p>
+            <span className="block font-semibold">
+              Você abriu um convite para uma Família.
+            </span>
+            Se for só para dividir as contas da casa, o caminho curto já vem
+            marcado. Ao concluir, você volta para o convite.
+          </p>
+        </div>
+      )}
       <div
         role="radiogroup"
         aria-label="Perfil"
@@ -316,7 +364,7 @@ function PassoPerfil({ dados, mudar }) {
               role="radio"
               aria-checked={escolhido}
               disabled={!p.disponivel}
-              onClick={() => mudar({ perfil: p.valor })}
+              onClick={() => mudar({ perfil: p.valor, passo: 0 })}
               className={`flex items-start gap-3 rounded-xl border p-4 text-left transition focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-celeste/60 disabled:cursor-not-allowed disabled:opacity-60 ${
                 escolhido
                   ? "border-ardosia bg-celeste/20"
@@ -334,6 +382,11 @@ function PassoPerfil({ dados, mudar }) {
                   )}
                 </span>
                 <span className="text-sm text-muda">{p.descricao}</span>
+                {p.disponivel && (
+                  <span className="mt-1.5 text-[13px] italic text-muda">
+                    {passosDe(p.valor).length} passos
+                  </span>
+                )}
               </span>
             </button>
           );
@@ -422,31 +475,39 @@ function PassoRenda({ dados, mudar }) {
 // ---------------------------------------------------------------------
 // Passo 3: categorias
 // ---------------------------------------------------------------------
+// Serve aos dois caminhos: no da casa, a lista é a das categorias da casa,
+// sem o grupo Entradas (campoDasCategorias e gruposDe, utils/primeiroAcesso.js)
 function PassoCategorias({ dados, mudar }) {
   const [nome, setNome] = useState("");
   const [classificacao, setClassificacao] = useState("essencial");
+  const casa = ehCasa(dados);
+  const campo = campoDasCategorias(dados);
+  const categorias = dados[campo];
+  const grupos = gruposDe(dados);
   const renda = paraNumero(dados.renda);
-  const temBeneficio = beneficiosAtivos(dados).length > 0;
+  const temBeneficio = !casa && beneficiosAtivos(dados).length > 0;
 
   const atualizar = (chave, campos) =>
     mudar({
-      categorias: dados.categorias.map((c) =>
+      [campo]: categorias.map((c) =>
         c.chave === chave ? { ...c, ...campos } : c,
       ),
     });
   const remover = (chave) =>
-    mudar({ categorias: dados.categorias.filter((c) => c.chave !== chave) });
+    mudar({ [campo]: categorias.filter((c) => c.chave !== chave) });
 
   function adicionar() {
     if (!nome.trim()) return;
     mudar({
-      categorias: [...dados.categorias, novaCategoria(nome, classificacao)],
+      [campo]: [...categorias, novaCategoria(nome, classificacao)],
     });
     setNome("");
   }
 
-  // O que a categoria recebe ou quem paga por ela
+  // O que a categoria recebe ou quem paga por ela (o caminho da casa não tem
+  // renda nem benefício)
   function dica(c) {
+    if (casa) return "";
     if (c.fixa) return "recebe o crédito dos benefícios";
     if (c.chave === "salario" && renda > 0)
       return `recebe a entrada fixa: ${brl(renda)} por mês`;
@@ -456,13 +517,20 @@ function PassoCategorias({ dados, mudar }) {
 
   return (
     <>
-      <Titulo
-        titulo="Suas categorias"
-        texto="Começamos com uma lista pronta. Desmarque o que você não usa, mude os nomes e acrescente o que faltar."
-      />
+      {casa ? (
+        <Titulo
+          titulo="As categorias da casa"
+          texto="Marcamos as que costumam ser divididas. Desmarque o que não vale para vocês, mude os nomes e acrescente o que faltar."
+        />
+      ) : (
+        <Titulo
+          titulo="Suas categorias"
+          texto="Começamos com uma lista pronta. Desmarque o que você não usa, mude os nomes e acrescente o que faltar."
+        />
+      )}
 
-      {GRUPOS.map((g) => {
-        const lista = dados.categorias.filter(
+      {grupos.map((g) => {
+        const lista = categorias.filter(
           (c) => c.classificacao === g.classificacao,
         );
         const extra =
@@ -544,7 +612,7 @@ function PassoCategorias({ dados, mudar }) {
             onChange={(e) => setClassificacao(e.target.value)}
             className={CAMPO}
           >
-            {GRUPOS.map((g) => (
+            {grupos.map((g) => (
               <option key={g.classificacao} value={g.classificacao}>
                 {g.rotulo}
               </option>
@@ -915,24 +983,80 @@ function PassoRevisao({ dados, irPara }) {
             : brl(paraNumero(dados.conta.saldo) ?? 0)}
         </Item>
         <Item rotulo="Categorias" onEditar={editar(PassoCategorias)}>
-          <ul className="flex flex-col gap-1">
-            {GRUPOS.map((g) => {
-              const nomes = finais
-                .filter((c) => c.classificacao === g.classificacao)
-                .map((c) => c.nome.trim());
-              return nomes.length ? (
-                <li key={g.classificacao}>
-                  <span className="font-medium">
-                    {g.titulo} ({nomes.length}):
-                  </span>{" "}
-                  {nomes.join(", ")}
-                </li>
-              ) : null;
-            })}
-          </ul>
+          <ListaDeCategorias grupos={GRUPOS} finais={finais} />
         </Item>
       </dl>
     </>
+  );
+}
+
+// Revisão do caminho "Só as contas da casa": sem renda, extrato e conta (ela
+// nasce com o nome padrão e saldo zero) e com o que vem depois de concluir
+function PassoRevisaoDaCasa({ dados, irPara, convite }) {
+  const finais = categoriasFinais(dados);
+  const perfil = PERFIS.find((p) => p.valor === dados.perfil);
+  return (
+    <>
+      <Titulo
+        titulo="Tudo certo?"
+        texto="Confira antes de concluir. Você pode mudar tudo isso depois, em Configurações, Carteira e Orçamento."
+      />
+      <dl className="flex flex-col divide-y divide-borda/40">
+        <Item rotulo="Perfil" onEditar={() => irPara(0)}>
+          {perfil?.rotulo}
+        </Item>
+        <Item rotulo="Categorias" onEditar={() => irPara(1)}>
+          <ListaDeCategorias grupos={gruposDe(dados)} finais={finais} />
+        </Item>
+        <Item rotulo="Conta">
+          {NOME_DA_CONTA}{" "}
+          <span className="text-muda">
+            · criada com saldo zero, para lançar os gastos da casa. O nome
+            muda em Carteira.
+          </span>
+        </Item>
+      </dl>
+      <div className="flex items-start gap-3 rounded-xl border border-borda/60 px-4 py-3.5 text-sm">
+        {convite ? (
+          <MailOpen size={20} className="mt-0.5 shrink-0 text-ardosia" />
+        ) : (
+          <Users size={20} className="mt-0.5 shrink-0 text-ardosia" />
+        )}
+        <p>
+          <span className="block font-semibold text-grafite">
+            {convite
+              ? "Depois de concluir: o convite"
+              : "Depois de concluir: a Família"}
+          </span>
+          <span className="text-muda">
+            {convite
+              ? "Você volta para o convite e entra na Família. Lá, liga as categorias que divide."
+              : "Você vai para Configurações, onde cria a Família, manda o convite e liga as categorias que vocês dividem."}
+          </span>
+        </p>
+      </div>
+    </>
+  );
+}
+
+// As categorias finais por grupo: "Fixos (4): Aluguel, ..."
+function ListaDeCategorias({ grupos, finais }) {
+  return (
+    <ul className="flex flex-col gap-1">
+      {grupos.map((g) => {
+        const nomes = finais
+          .filter((c) => c.classificacao === g.classificacao)
+          .map((c) => c.nome.trim());
+        return nomes.length ? (
+          <li key={g.classificacao}>
+            <span className="font-medium">
+              {g.titulo} ({nomes.length}):
+            </span>{" "}
+            {nomes.join(", ")}
+          </li>
+        ) : null;
+      })}
+    </ul>
   );
 }
 
@@ -945,13 +1069,15 @@ function Item({ rotulo, onEditar, children }) {
         </dt>
         <dd className="text-sm text-grafite">{children}</dd>
       </div>
-      <button
-        type="button"
-        onClick={onEditar}
-        className="shrink-0 text-sm font-medium text-ardosia underline underline-offset-2"
-      >
-        Editar
-      </button>
+      {onEditar && (
+        <button
+          type="button"
+          onClick={onEditar}
+          className="shrink-0 text-sm font-medium text-ardosia underline underline-offset-2"
+        >
+          Editar
+        </button>
+      )}
     </div>
   );
 }
