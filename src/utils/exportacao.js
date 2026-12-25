@@ -87,22 +87,29 @@ export const gerarJSON = (copia) => JSON.stringify(copia, null, 2);
 
 // CSV no formato que o Excel em português abre direto:
 // ";" separa colunas, vírgula decimal, BOM para os acentos.
+const celula = (v) => {
+  const t = String(v ?? "");
+  return /[;"\r\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
+};
+
+// Texto escrito por alguém (descrição, nomes) que começa com = + - @ ou
+// tab/CR o Excel roda como fórmula, mesmo entre aspas: um membro da Família
+// poderia mandar dados da planilha para fora. O ' na frente faz o Excel
+// mostrar como texto. Não vale para Data e Valor, que o app monta.
+export const textoDoCSV = (v) => {
+  const t = String(v ?? "");
+  return /^[=+\-@\t\r]/.test(t) ? `'${t}` : t;
+};
+
+// Linhas (a primeira é o cabeçalho) viram o arquivo, com o BOM
+export const montarCSV = (linhas) =>
+  "\uFEFF" + linhas.map((c) => c.map(celula).join(";")).join("\r\n");
+
 // nomes: { carteiras, cartoes } (para a coluna Conta).
 // espacos ([{ id, nome }], opcional): acrescenta a coluna "Espaço", para a
 // planilha com os lançamentos de todos os espaços
 export function gerarCSV(lista, nomes, { espacos } = {}) {
-  const celula = (v) => {
-    const t = String(v ?? "");
-    return /[;"\r\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
-  };
-  // Texto escrito por alguém (descrição, nomes) que começa com = + - @ ou
-  // tab/CR o Excel roda como fórmula, mesmo entre aspas: um membro da Família
-  // poderia mandar dados da planilha para fora. O ' na frente faz o Excel
-  // mostrar como texto. Não vale para Data e Valor, que o app monta.
-  const texto = (v) => {
-    const t = String(v ?? "");
-    return /^[=+\-@\t\r]/.test(t) ? `'${t}` : t;
-  };
+  const texto = textoDoCSV;
   const espaco = (id) => espacos.find((e) => e.id === id)?.nome ?? "—";
   const cabecalho = [
     ...(espacos ? ["Espaço"] : []),
@@ -126,10 +133,7 @@ export function gerarCSV(lista, nomes, { espacos } = {}) {
     texto(textoParcela(l)),
     paraCampo(sinal(l) * Number(l.valor)),
   ]);
-  return (
-    "\uFEFF" +
-    [cabecalho, ...linhas].map((c) => c.map(celula).join(";")).join("\r\n")
-  );
+  return montarCSV([cabecalho, ...linhas]);
 }
 
 // Faz o navegador baixar um texto como arquivo

@@ -29,6 +29,7 @@ const janelaDaFamilia = await import("../janelaDaFamilia");
 const saldoDaCasa = await import("../saldoDaCasa");
 const primeiroAcesso = await import("../primeiroAcesso");
 const avisos = await import("../avisos");
+const impostoDeRenda = await import("../impostoDeRenda");
 
 const MODULOS = {
   searchData,
@@ -42,6 +43,7 @@ const MODULOS = {
   saldoDaCasa,
   primeiroAcesso,
   avisos,
+  impostoDeRenda,
 };
 
 // Funções exportadas dos serviços, com o módulo de onde vêm. Uma função
@@ -112,6 +114,10 @@ const ARGUMENTOS = {
   buscarLixeira: [],
   buscarAvisos: [],
   souAdministrador: [],
+  // Resumo para o Imposto de Renda
+  buscarTodasAsCarteiras: [],
+  buscarSaidasDoAno: [2026],
+  buscarResumoDoImpostoDeRenda: [2026, "2026-12-13"],
 };
 
 // Argumentos de exemplo das gravações (as que não estão aqui recebem um id)

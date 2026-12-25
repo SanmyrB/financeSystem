@@ -105,7 +105,7 @@ O objetivo dela é listar todos os lançamentos do mês selecionado. Logo abaixo
 
 As compras no crédito aparecem no mês em que a fatura vence, como no Início. Uma compra de um mês anterior que caiu na fatura deste mês vem com a etiqueta "fatura de" e o mês. Embaixo da tabela, um aviso mostra quantas compras no crédito feitas no mês ficaram para a fatura seguinte, com o total e um botão para ver esse mês.
 
-Em seguida, há uma tabela com todos os lançamentos do mês. É possível buscá-los pela descrição, pela categoria ou pela conta, filtrá-los por tipo (entrada ou saída), categoria, forma de pagamento e conta. O botão Exportar baixa a tabela do mês (com os filtros) ou todos os lançamentos em CSV, ou uma cópia de todos os dados da conta em JSON (LGPD: acesso e portabilidade). Os gastos de categorias divididas com a Família ganham a marca "dividido".
+Em seguida, há uma tabela com todos os lançamentos do mês. É possível buscá-los pela descrição, pela categoria ou pela conta, filtrá-los por tipo (entrada ou saída), categoria, forma de pagamento e conta. O botão Exportar baixa a tabela do mês (com os filtros) ou todos os lançamentos em CSV, ou uma cópia de todos os dados da conta em JSON (LGPD: acesso e portabilidade). Também abre o **Resumo para o Imposto de Renda**: os números de um ano para conferir a declaração (contas e investimentos em 31/12, com o texto da Discriminação, proventos e os pagamentos das categorias escolhidas, com a compra parcelada pelo total), com um CSV para baixar. Ele não calcula imposto e aponta o informe de rendimentos como a fonte que vale; as regras estão em `MODELO-DO-IMPOSTO-DE-RENDA.md`. Os gastos de categorias divididas com a Família ganham a marca "dividido".
 
 Ao selecionar um lançamento, é possível editá-lo, alterando a descrição, a data, o valor, o tipo, a categoria, a forma de pagamento e a carteira, ou excluí-lo.
 
@@ -229,7 +229,7 @@ Ideias já discutidas e anotadas, mas ainda não implementadas. A ordem não é 
 
 ### Imposto de Renda
 
-- **Resumo para o Imposto de Renda:** um resumo do ano no Exportar, para ajudar a preencher a declaração, sem calcular imposto. As regras estão em `MODELO-DO-IMPOSTO-DE-RENDA.md`. A ideia é ter a primeira versão antes da entrega de 2027.
+- **Segunda versão do resumo para o Imposto de Renda:** a lista das vendas do ano, com o ganho pelo preço médio, mês a mês e com ações separadas de FII (o formato da ficha Renda variável), sem dizer se há imposto; e as entradas do ano por categoria, para lembrar de rendas como aluguel recebido. Ver `MODELO-DO-IMPOSTO-DE-RENDA.md`.
 
 ### Gamificação
 

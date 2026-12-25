@@ -1,6 +1,8 @@
-import { FileBraces, FileSpreadsheet, Table } from "lucide-react";
+import { useState } from "react";
+import { FileBraces, FileSpreadsheet, ReceiptText, Table } from "lucide-react";
 import FaixaDeErro from "./FaixaDeErro";
 import Janela from "./Janela";
+import JanelaImpostoDeRenda from "./JanelaImpostoDeRenda";
 import useAcao from "../hooks/useAcao";
 import {
   buscarTodosOsDados,
@@ -60,7 +62,7 @@ async function baixarDoBanco(qual) {
 
 // Conteúdo da janela: só existe enquanto ela está aberta, então cada
 // abertura começa sem erro e sem nada em andamento
-function Opcoes({ onFechar, linhas, contas, mes }) {
+function Opcoes({ onFechar, onResumo, linhas, contas, mes }) {
   // ocupado: "lancamentos" | "dados" enquanto prepara o arquivo
   const { ocupado, erro, executar } = useAcao(semArquivo);
 
@@ -89,7 +91,7 @@ function Opcoes({ onFechar, linhas, contas, mes }) {
       <Opcao
         Icone={FileSpreadsheet}
         titulo="Todos os lançamentos (CSV)"
-        texto="Todos os meses, do seu espaço e da Família, numa planilha que abre no Excel."
+        texto="Todos os meses, numa planilha que abre no Excel."
         preparando={ocupado === "lancamentos"}
         disabled={!!ocupado}
         onClick={() => baixar("lancamentos")}
@@ -102,21 +104,43 @@ function Opcoes({ onFechar, linhas, contas, mes }) {
         disabled={!!ocupado}
         onClick={() => baixar("dados")}
       />
+      <Opcao
+        Icone={ReceiptText}
+        titulo="Resumo para o Imposto de Renda"
+        texto="Os números de um ano para conferir a declaração: contas e investimentos em 31/12, proventos e pagamentos do ano."
+        disabled={!!ocupado}
+        onClick={onResumo}
+      />
 
-      <p className="text-sm text-muda">
-        Os arquivos levam o que você vê no app. Lançamentos privados de outras
-        pessoas da Família ficam de fora.
-      </p>
+      <p className="text-sm text-muda">Os arquivos levam o que você vê no app.</p>
     </div>
   );
 }
 
-// Exportar, aberto em Transações. linhas e contas: a tabela como está na
-// tela (o mês "AAAA-MM" e os filtros de agora), para o CSV "Esta tabela".
+// Exportar, aberto em Transações (só no espaço pessoal: na Família a página
+// é outra, sem Exportar). linhas e contas: a tabela como está na tela (o mês
+// "AAAA-MM" e os filtros de agora), para o CSV "Esta tabela". O "Resumo
+// para o Imposto de Renda" fecha o Exportar e abre a janela dele.
 export default function JanelaExportar({ aberto, onFechar, linhas, contas, mes }) {
+  const [vendoResumo, setVendoResumo] = useState(false);
   return (
-    <Janela aberto={aberto} titulo="Exportar" onFechar={onFechar}>
-      <Opcoes onFechar={onFechar} linhas={linhas} contas={contas} mes={mes} />
-    </Janela>
+    <>
+      <Janela aberto={aberto} titulo="Exportar" onFechar={onFechar}>
+        <Opcoes
+          onFechar={onFechar}
+          onResumo={() => {
+            onFechar();
+            setVendoResumo(true);
+          }}
+          linhas={linhas}
+          contas={contas}
+          mes={mes}
+        />
+      </Janela>
+      <JanelaImpostoDeRenda
+        aberto={vendoResumo}
+        onFechar={() => setVendoResumo(false)}
+      />
+    </>
   );
 }
