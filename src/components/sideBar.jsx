@@ -7,6 +7,7 @@ import { ROTAS } from "../utils/rotas";
 import BarraDeAbas from "./BarraDeAbas";
 import SeletorEspaco from "./SeletorEspaco";
 import RelatarProblema from "./RelatarProblema";
+import QuemFaz from "./QuemFaz";
 import Marca from "./Marca";
 import { Capim } from "./Gravuras";
 import { ABAS, CONTA_E_AJUDA } from "./menu";
@@ -53,6 +54,7 @@ function Secao({ rotulo, itens, onNavegar, tour, children }) {
 export default function Sidebar({ espacos }) {
   const [aberto, setAberto] = useState(false);
   const [relatando, setRelatando] = useState(false);
+  const [vendoQuemFaz, setVendoQuemFaz] = useState(false);
   const onFechar = useCallback(() => setAberto(false), []);
   const { pathname } = useLocation();
 
@@ -145,11 +147,11 @@ export default function Sidebar({ espacos }) {
             tela é baixa, para não apertar o menu */}
         <Capim className="pointer-events-none mb-2 hidden h-36 w-36 shrink-0 text-ardosia/80 lg:block [@media(max-height:820px)]:lg:hidden" />
         {/* Sair fica no menu da conta (círculo com a inicial, MenuUsuario) */}
-        <div className="shrink-0">
-          {/* Numa linha só: cabe na largura da barra com letra 11px */}
-          <p className="flex gap-x-1.5 whitespace-nowrap px-1 text-[0.6875rem] text-muda">
-            <span>© A Par 2026</span>
-            <span aria-hidden="true">·</span>
+        {/* Em duas linhas desde o "Quem faz" (prévia 22): com ele, não cabe
+            numa linha só na largura da barra com letra 11px */}
+        <div className="shrink-0 px-1 text-[0.6875rem] leading-relaxed text-muda">
+          <p>© A Par 2026</p>
+          <p className="flex gap-x-1.5 whitespace-nowrap">
             <NavLink
               to={ROTAS.privacidade}
               onClick={onFechar}
@@ -165,6 +167,17 @@ export default function Sidebar({ espacos }) {
             >
               Termos
             </NavLink>
+            <span aria-hidden="true">·</span>
+            <button
+              type="button"
+              onClick={() => {
+                onFechar();
+                setVendoQuemFaz(true);
+              }}
+              className="font-semibold text-grafite hover:text-ardosia hover:underline"
+            >
+              Quem faz
+            </button>
           </p>
         </div>
       </aside>
@@ -172,6 +185,7 @@ export default function Sidebar({ espacos }) {
       {/* Fora da barra: no celular ela é movida com transform, e a janela
           ficaria presa dentro dela */}
       {relatando && <RelatarProblema onFechar={() => setRelatando(false)} />}
+      <QuemFaz aberto={vendoQuemFaz} onFechar={() => setVendoQuemFaz(false)} />
     </>
   );
 }

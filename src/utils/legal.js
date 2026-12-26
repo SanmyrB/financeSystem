@@ -25,6 +25,13 @@ export const CONTROLADOR = {
   email: "sanmyrb@gmail.com",
 };
 
+// O resto do que a janela "Quem faz" (components/QuemFaz.jsx) diz dele
+export const QUEM_FAZ = {
+  cidade: "São Carlos (SP)",
+  porQue:
+    "Fiz o A Par para organizar as contas da casa a dois: quem pagou o quê, quanto cada um deve e quanto sobra no mês, sem planilha.",
+};
+
 // O usuário logado já aceitou a versão atual?
 export const precisaAceitarTermos = (usuario) =>
   !!usuario && usuario.user_metadata?.termos_versao !== VERSAO_TERMOS;

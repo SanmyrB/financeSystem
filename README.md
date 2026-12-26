@@ -104,6 +104,20 @@ As compras no crédito aparecem no mês em que a fatura vence, como no Início. 
 
 Em seguida, há uma tabela com todos os lançamentos do mês. É possível buscá-los pela descrição, pela categoria ou pela conta, filtrá-los por tipo (entrada ou saída), categoria, forma de pagamento e conta. O botão Exportar baixa a tabela do mês (com os filtros) ou todos os lançamentos em CSV, ou uma cópia de todos os dados da conta em JSON (LGPD: acesso e portabilidade). Também abre o **Resumo para o Imposto de Renda**: os números de um ano para conferir a declaração (contas e investimentos em 31/12, com o texto da Discriminação, proventos e os pagamentos das categorias escolhidas, com a compra parcelada pelo total), com um CSV para baixar. Ele não calcula imposto e aponta o informe de rendimentos como a fonte que vale; as regras estão em `MODELO-DO-IMPOSTO-DE-RENDA.md`. Os gastos de categorias divididas com a Família ganham a marca "dividido".
 
+**Importar extrato.** O botão ao lado de Exportar traz os movimentos de uma conta pelo arquivo que o banco exporta, em qualquer mês.
+
+- **Formatos:** o app lê OFX e CSV. PDF e planilha do Excel são recusados, com a orientação de baixar em OFX ou salvar como CSV.
+- **Fatura do cartão:** não entra por aqui, nem em OFX nem em CSV. A janela avisa antes da escolha do arquivo, e a fatura escolhida mesmo assim é recusada com a orientação de lançar as compras do cartão à mão, em Nova transação.
+- **Leitura:** o arquivo é lido no navegador e não é enviado a lugar nenhum. O extrato fica só na memória da janela.
+- **CSV:** o app reconhece as colunas pelo nome (Data, Histórico ou Descrição, Valor ou Débito e Crédito, Saldo). Quando não reconhece, pergunta qual coluna é qual.
+- **Revisão:**
+  - Os movimentos aparecem agrupados por loja ou pessoa, com a categoria sugerida pelo nome.
+  - Cada grupo pode ficar de fora com "Não importar".
+  - O que já está na conta, no mesmo dia e com o mesmo valor, vem desmarcado, para não duplicar.
+  - Ficam de fora as transferências entre contas da pessoa e as aplicações e resgates. O pagamento da fatura também fica de fora para quem tem cartão no app, porque a fatura é paga pela Carteira.
+- **Conferência:** no CSV com coluna de saldo, o app confere o saldo linha a linha. O OFX não traz o saldo do começo, então não dá para conferir a soma.
+- **Gravação:** tudo de uma vez. Se o banco recusar uma parte, o que já entrou é apagado. As regras estão em `src/utils/importarExtrato.js`.
+
 Ao selecionar um lançamento, é possível editá-lo, alterando a descrição, a data, o valor, o tipo, a categoria, a forma de pagamento e a carteira, ou excluí-lo.
 
 Também é possível selecionar vários lançamentos de uma vez para excluí-los ou mudar a categoria de todos. A troca de categoria só fica disponível quando a seleção tem apenas entradas ou apenas saídas.
@@ -187,11 +201,13 @@ Em Meu perfil, no menu da conta, o usuário pode alterar o próprio perfil: nome
 
 Os Termos de Uso (`/termos`) e a Política de Privacidade (`/privacidade`) ficam abertos a qualquer pessoa, com links na tela de login e no menu. Quem cria a conta aceita os dois no cadastro; quem já tinha conta vê uma tela de aceite no próximo acesso, e a tela volta sempre que os textos mudam de versão (`VERSAO_TERMOS`, em `src/utils/legal.js`). Um convite para a Família também passa pela tela de aceite, se faltar aceitar a versão atual.
 
+**Quem faz.** O link "Quem faz", ao lado de Privacidade e Termos no rodapé do menu e no pé da tela de login, abre uma janela (sem endereço próprio) com quem mantém o A Par, a cidade e por que ele existe, o contato pelo e-mail do A Par, como um app grátis se mantém, onde ficam os dados, o que protege a conta e como levar tudo ou apagar a conta. O nome vem do controlador e a cidade e a frase de `QUEM_FAZ` (`src/utils/legal.js`); o e-mail, de `src/utils/suporte.js`. Onde ficam os dados e o que protege a conta repetem a Política de Privacidade: ao mudar um texto, confira o outro.
+
 Em Meu perfil, a pessoa pode apagar a própria conta, confirmando a senha. O espaço pessoal e tudo dele são apagados; na Família, o saldo do momento fica como registro fixo, "Quem saiu da Família". Lançamentos excluídos ficam 30 dias na Lixeira e depois são apagados de vez (veja Transações).
 
 ## Testes
 
-Os cálculos do sistema (saldos, cartão, orçamento, metas, investimentos, Família, leitura do extrato e importação) e as principais telas têm testes automáticos, que rodam com `npm test`. Os testes ficam numa pasta `testes/` dentro da pasta do código que eles testam (por exemplo, `src/utils/testes/datas.test.js`).
+Os cálculos do sistema (saldos, cartão, orçamento, metas, investimentos, Família e as regras da importação do extrato) e as principais telas têm testes automáticos, que rodam com `npm test`. Os testes ficam numa pasta `testes/` dentro da pasta do código que eles testam (por exemplo, `src/utils/testes/datas.test.js`).
 
 Eles também rodam sozinhos no GitHub a cada push, em qualquer branch, junto com o ESLint e o build (`.github/workflows/testes.yml`). Se algo quebrar, o commit ganha um X vermelho na lista de commits e na aba Actions. Lá eles rodam no fuso UTC, diferente do computador, o que ajuda a pegar conta de data que dependa do fuso.
 
