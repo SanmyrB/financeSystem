@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
+import { ArrowRight, CircleAlert } from "lucide-react";
 import Button from "./button";
 import Esqueleto from "./Esqueleto";
 import FaixaDeErro from "./FaixaDeErro";
 import useAcao from "../hooks/useAcao";
 import useMembros from "../hooks/useMembros";
 import useMoeda from "../hooks/useMoeda";
+import { escolherEspaco, espacoIndividual } from "../services/espacoAtivo";
 import { mensagemFamilia } from "../services/familia";
 import {
   apagarAcerto,
@@ -15,6 +17,8 @@ import {
 import {
   ZERADO,
   fraseDoSaldo,
+  primeiroAcerto,
+  quemNaoLancou,
   saldoPorPar,
   sugestaoDeAcerto,
   textoDoAcerto,
@@ -26,6 +30,80 @@ import { ROTAS } from "../utils/rotas";
 
 // A faixa de erro deste quadro é mais compacta que a padrão
 const ERRO_COMPACTO = "!rounded-lg !px-3 !py-2";
+
+// A casa com a divisão combinada e nada no saldo ainda (prévia 23): o
+// caminho para o primeiro acerto, em vez de "Você está em dia com a casa".
+// O botão troca para "Eu" e abre Transações, onde fica o Importar extrato.
+// inicio: utils/divisao.js, primeiroAcerto
+function PrimeiroAcerto({ inicio }) {
+  const navigate = useNavigate();
+  const [indo, setIndo] = useState(false);
+
+  async function irParaTransacoes() {
+    setIndo(true);
+    try {
+      await escolherEspaco(await espacoIndividual());
+      navigate(ROTAS.transacoes);
+    } catch (err) {
+      console.error(err);
+      setIndo(false);
+    }
+  }
+
+  const passos = [
+    [
+      "Em “Eu”, abra Transações e clique em Importar extrato.",
+      `Escolha o OFX ou o CSV do banco, desde ${inicio.desde}.`,
+    ],
+    [
+      "Na revisão, ponha os gastos da casa nas categorias que vocês dividem.",
+      "Eles aparecem aqui sozinhos, sem a descrição.",
+    ],
+    [
+      "As compras no cartão de crédito vão à mão,",
+      "em Nova transação: a fatura do cartão não se importa.",
+    ],
+  ];
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div>
+        <p className="text-2xl font-semibold text-grafite">{inicio.frase}</p>
+        <p className="mt-1 max-w-prose text-sm text-muda">{inicio.linha}</p>
+      </div>
+      {inicio.passos && (
+        <>
+          <ol className="flex max-w-3xl flex-col gap-2.5">
+            {passos.map(([forte, resto], i) => (
+              <li key={forte} className="flex items-start gap-2.5">
+                <span
+                  aria-hidden
+                  className="grid size-6 shrink-0 place-items-center rounded-full border border-borda text-xs font-semibold text-muda"
+                >
+                  {i + 1}
+                </span>
+                <span>
+                  <strong className="font-semibold text-grafite">{forte}</strong>{" "}
+                  {resto}
+                </span>
+              </li>
+            ))}
+          </ol>
+          {inicio.fora && <p className="text-sm text-muda">{inicio.fora}</p>}
+          <Button
+            type="button"
+            className="!w-auto self-start"
+            carregando={indo}
+            onClick={irParaTransacoes}
+          >
+            Ir para as minhas Transações
+            <ArrowRight size={17} aria-hidden />
+          </Button>
+        </>
+      )}
+    </div>
+  );
+}
 
 // Saldo da casa no Início da Família: quem deve a quem entre você e cada
 // pessoa, a conta e os acertos (utils/divisao.js, saldoPorPar). Os gastos
@@ -64,6 +142,11 @@ export default function SaldoDaCasa({ familia, versao = 0 }) {
     [dados, membros],
   );
   const hoje = hojeISO();
+  // Quem passou o mês anterior sem lançar gasto da casa (prévia 24)
+  const faltas = useMemo(
+    () => (dados ? quemNaoLancou(dados, membros, hoje) : []),
+    [dados, membros, hoje],
+  );
 
   // Deu certo: lê o saldo de novo
   async function gravar(qual, acao, aviso) {
@@ -122,6 +205,11 @@ export default function SaldoDaCasa({ familia, versao = 0 }) {
       </p>
     );
 
+  // Nada no saldo ainda: o caminho para o primeiro acerto, sem "Registrar
+  // acerto" nem a conta (que estaria toda em zero)
+  const inicio = primeiroAcerto(saldo, hoje.slice(0, 7));
+  if (inicio) return <PrimeiroAcerto inicio={inicio} />;
+
   return (
     <div className="flex flex-col gap-4">
       <div>
@@ -133,6 +221,16 @@ export default function SaldoDaCasa({ familia, versao = 0 }) {
           cada mês e os acertos já registrados.
         </p>
       </div>
+
+      {faltas.map((f) => (
+        <p key={f.id} className="flex max-w-3xl items-start gap-2.5 text-sm text-muda">
+          <CircleAlert size={18} className="mt-0.5 shrink-0 text-ardosia" aria-hidden />
+          <span>
+            <strong className="font-semibold text-grafite">{f.titulo}</strong>{" "}
+            {f.detalhe}
+          </span>
+        </p>
+      ))}
 
       <FaixaDeErro className={ERRO_COMPACTO}>{erro}</FaixaDeErro>
 

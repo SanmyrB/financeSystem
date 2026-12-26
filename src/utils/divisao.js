@@ -13,7 +13,13 @@
 // membros: [{ id, nome, eu }] (services/familia.js, buscarFamilia)
 // ---------------------------------------------------------------------
 import { AUTOR_SAIU, nomesDosMembros } from "./membros";
-import { diaEmBrasilia } from "./datas";
+import {
+  diaEmBrasilia,
+  diaMes,
+  mesPorExtenso,
+  nomeDoMes,
+  somarMeses,
+} from "./datas";
 import { MEIO_CENTAVO } from "./numero";
 
 // Partes iguais, inteiras, somando 100 (3 pessoas: 34, 33, 33). O que
@@ -217,6 +223,9 @@ export function saldoPorPar({ gastos, saidas = [], divisoes, acertos }, membros)
     return pares.get(k);
   };
   const fora = { quantidade: 0, centavos: 0 };
+  // Quantos gastos e acertos entraram na conta (zero: a casa ainda não tem
+  // nada no saldo, e a tela mostra o caminho para o primeiro acerto)
+  let entraram = 0;
   // Conta no gasto: quem está na Família e quem saiu, até o dia da saída
   const conta = (id, data) =>
     atuais.has(id) || (saiuEm.has(id) && (!data || data <= saiuEm.get(id)));
@@ -236,6 +245,7 @@ export function saldoPorPar({ gastos, saidas = [], divisoes, acertos }, membros)
       return;
     }
     if (total <= 0) return;
+    entraram += quantidade;
     const de = (id) => (c * 100 * parte(id)) / total;
     if (dono === eu) {
       for (const id of pessoas) if (id !== eu) par(chave(id)).aReceber += de(id);
@@ -250,8 +260,13 @@ export function saldoPorPar({ gastos, saidas = [], divisoes, acertos }, membros)
       somar({ ...g, dono: s.user_id, data: null, quantidade: Number(g.quantidade) || 1 });
   for (const a of acertos) {
     const v = Math.round(Number(a.valor) * 100) * 100;
-    if (a.de === eu && a.para !== eu) par(chave(a.para)).acertos += v;
-    else if (a.para === eu && a.de !== eu) par(chave(a.de)).acertos -= v;
+    if (a.de === eu && a.para !== eu) {
+      par(chave(a.para)).acertos += v;
+      entraram += 1;
+    } else if (a.para === eu && a.de !== eu) {
+      par(chave(a.de)).acertos -= v;
+      entraram += 1;
+    }
   }
 
   // centésimos de centavo -> reais, sem "-0"
@@ -285,8 +300,96 @@ export function saldoPorPar({ gastos, saidas = [], divisoes, acertos }, membros)
       return !m || mes < m ? mes : m;
     }, null),
     fora: { quantidade: fora.quantidade, valor: fora.centavos / 100 },
+    entraram,
     pares: lista,
   };
+}
+
+// A casa com a divisão combinada e nada no saldo ainda (nenhum gasto nem
+// acerto entrou): o que fazer para ver o primeiro acerto (prévia 23 do
+// plano de ação). A divisão não vale para meses passados, por isso o
+// caminho é importar o extrato desde o mês em que ela começa.
+// saldo: saldoPorPar; mesAtual: "AAAA-MM". null quando já há conta.
+// { frase, linha, passos, desde: "01/12", fora: "" ou a frase dos gastos de antes }
+export function primeiroAcerto(saldo, mesAtual) {
+  if (!saldo?.temDivisao || saldo.entraram > 0) return null;
+  const mes = mesPorExtenso(saldo.desde);
+  const desde = diaMes(`${saldo.desde}-01`);
+  if (saldo.desde > mesAtual)
+    return {
+      frase: `O acerto começa em ${mes}, quando a divisão combinada passa a valer.`,
+      linha: `Os gastos da casa a partir de ${desde} aparecem aqui sozinhos.`,
+      passos: false,
+      desde,
+      fora: "",
+    };
+  const extrato =
+    saldo.desde === mesAtual ? "o extrato deste mês" : `o extrato desde ${mes}`;
+  const n = saldo.fora.quantidade;
+  let fora = "";
+  if (n === 1)
+    fora = `O gasto de antes de ${mes} não entra: ainda não havia divisão combinada.`;
+  else if (n > 1)
+    fora = `Os ${n} gastos de antes de ${mes} não entram: ainda não havia divisão combinada.`;
+  return {
+    frase: "O primeiro acerto aparece quando entrar o primeiro gasto da casa.",
+    linha: `A divisão combinada vale desde ${mes}. Para ver ainda hoje quem passa quanto para quem, cada um importa ${extrato} no próprio espaço:`,
+    passos: true,
+    desde,
+    fora,
+  };
+}
+
+// Quem da casa passou o mês anterior sem lançar nenhum gasto dividido
+// (prévia 24, item 5.7 do plano de ação): uma linha por pessoa no quadro do
+// acerto, durante todo o mês seguinte. Conta pela data da compra. Só entra
+// quem está na Família e tinha parte na divisão daquele mês. Com mais de
+// duas pessoas, cada uma só recebe os gastos de que participa: a frase
+// diz "com você". Sem pronome (ele/ela): o app não sabe.
+// gastos: [{ dono, data }] (gastoDaJanela); hoje: "AAAA-MM-DD".
+// [{ id, titulo, detalhe }]
+export function quemNaoLancou({ gastos, divisoes }, membros, hoje) {
+  const mes = somarMeses(hoje.slice(0, 7), -1);
+  const divisao = divisaoDoMes(divisoes, mes);
+  if (!divisao) return [];
+  const eu = membros.find((m) => m.eu)?.id;
+  const pessoas = membros.filter((m) => m.id in divisao.partes);
+  if (pessoas.length < 2 || !pessoas.some((m) => m.id === eu)) return [];
+  const lancaram = new Set(
+    gastos
+      .filter((g) => String(g.data ?? "").slice(0, 7) === mes)
+      .map((g) => g.dono),
+  );
+  const faltam = pessoas.filter((m) => !lancaram.has(m.id));
+  if (!faltam.length) return [];
+  const noMes = nomeDoMes(mes);
+  if (faltam.length === pessoas.length)
+    return [
+      {
+        id: "ninguem",
+        titulo: `Ninguém lançou gasto da casa em ${noMes}.`,
+        detalhe: "Se alguém pagou uma conta da casa no mês, ela ainda não está no acerto.",
+      },
+    ];
+  const nomes = nomesDosMembros(membros);
+  const comVoce = pessoas.length > 2 ? " com você" : "";
+  // As outras pessoas primeiro; você por último
+  return faltam
+    .sort((a, b) => Number(a.id === eu) - Number(b.id === eu))
+    .map((m) =>
+      m.id === eu
+        ? {
+            id: m.id,
+            titulo: `Você não lançou nenhum gasto da casa em ${noMes}.`,
+            detalhe:
+              "Se pagou alguma conta da casa no mês, importe o extrato em “Eu”, em Transações.",
+          }
+        : {
+            id: m.id,
+            titulo: `${nomes.get(m.id).nome} não lançou nenhum gasto da casa${comVoce} em ${noMes}.`,
+            detalhe: "Se pagou alguma conta da casa no mês, ela ainda não está no acerto.",
+          },
+    );
 }
 
 // Os pares com conta em aberto

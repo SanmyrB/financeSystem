@@ -12,7 +12,9 @@ import {
   lerPartes,
   partesIguais,
   partesPelaRenda,
+  primeiroAcerto,
   propostasEmAberto,
+  quemNaoLancou,
   situacaoDaProposta,
   textoDasPartes,
   validarProposta,
@@ -386,5 +388,142 @@ describe("registrar acerto", () => {
     expect(t({ de: "ana", para: "eu" })).toBe("Ana pagou R$ 800,00 a você");
     expect(t({ de: "x", para: "eu" })).toBe("Quem saiu da Família pagou R$ 800,00 a você");
     expect(t({ de: "eu", para: null })).toBe("Você pagou R$ 800,00 a alguém que apagou a conta");
+  });
+});
+
+// Prévia 23 do plano de ação: a casa sem nada no saldo
+describe("primeiro acerto", () => {
+  const vazio = (divisoes, gastos = [], acertos = []) =>
+    saldoPorPar({ gastos, divisoes, acertos }, membros);
+
+  it("conta quantos gastos e acertos entraram no saldo", () => {
+    expect(vazio([dez]).entraram).toBe(0);
+    expect(vazio([dez], [gasto(100, "ana"), gasto(50, "eu")]).entraram).toBe(2);
+    // gasto de antes da divisão fica de fora e não conta
+    expect(vazio([dez], [gasto(100, "ana", undefined, "2026-11-10")]).entraram).toBe(0);
+    // um acerto sozinho já conta
+    expect(vazio([dez], [], [{ id: 1, de: "eu", para: "ana", valor: 10, data: "2026-12-02" }]).entraram).toBe(1);
+  });
+
+  it("com a divisão valendo e nada no saldo: o caminho pelo extrato deste mês", () => {
+    const p = primeiroAcerto(vazio([dez]), "2026-12");
+    expect(p).toEqual({
+      frase: "O primeiro acerto aparece quando entrar o primeiro gasto da casa.",
+      linha:
+        "A divisão combinada vale desde dezembro de 2026. Para ver ainda hoje quem passa quanto para quem, cada um importa o extrato deste mês no próprio espaço:",
+      passos: true,
+      desde: "01/12",
+      fora: "",
+    });
+  });
+
+  it("divisão de um mês que já passou: o extrato desde aquele mês", () => {
+    expect(primeiroAcerto(vazio([dez]), "2027-02").linha).toContain(
+      "cada um importa o extrato desde dezembro de 2026 no próprio espaço:",
+    );
+  });
+
+  it("diz quantos gastos de antes da divisão não entram", () => {
+    const um = vazio([dez], [gasto(100, "ana", undefined, "2026-11-10")]);
+    expect(primeiroAcerto(um, "2026-12").fora).toBe(
+      "O gasto de antes de dezembro de 2026 não entra: ainda não havia divisão combinada.",
+    );
+    const dois = vazio([dez], [gasto(100, "ana", undefined, "2026-11-10"), gasto(5, "eu", undefined, "2026-10-01")]);
+    expect(primeiroAcerto(dois, "2026-12").fora).toBe(
+      "Os 2 gastos de antes de dezembro de 2026 não entram: ainda não havia divisão combinada.",
+    );
+  });
+
+  it("divisão que só começa no mês que vem: sem passos", () => {
+    const jan = { id: 3, valido_desde: "2027-01-01", partes: { eu: 50, ana: 50 }, combinada_em: "2026-12-20T10:00:00Z" };
+    expect(primeiroAcerto(vazio([jan]), "2026-12")).toEqual({
+      frase: "O acerto começa em janeiro de 2027, quando a divisão combinada passa a valer.",
+      linha: "Os gastos da casa a partir de 01/01 aparecem aqui sozinhos.",
+      passos: false,
+      desde: "01/01",
+      fora: "",
+    });
+  });
+
+  it("some com o primeiro gasto ou acerto, e não vale sem divisão", () => {
+    expect(primeiroAcerto(vazio([dez], [gasto(100, "ana")]), "2026-12")).toBeNull();
+    expect(primeiroAcerto(vazio([dez], [], [{ id: 1, de: "ana", para: "eu", valor: 10, data: "2026-12-02" }]), "2026-12")).toBeNull();
+    const proposta = { ...dez, combinada_em: null };
+    expect(primeiroAcerto(vazio([proposta]), "2026-12")).toBeNull();
+  });
+});
+
+// Prévia 24 (item 5.7): quem passou o mês anterior sem lançar gasto da casa
+describe("quem não lançou no mês anterior", () => {
+  const nov = { id: 7, valido_desde: "2026-11-01", partes: { eu: 60, ana: 40 }, combinada_em: "2026-10-20T10:00:00Z" };
+  const deNov = (dono, dia = "2026-11-12") => gasto(100, dono, undefined, dia);
+  const linhas = (gastos, divisoes = [nov], quem = membros, hoje = "2026-12-26") =>
+    quemNaoLancou({ gastos, divisoes }, quem, hoje);
+
+  it("a outra pessoa sem gasto no mês anterior", () => {
+    expect(linhas([deNov("eu")])).toEqual([
+      {
+        id: "ana",
+        titulo: "Ana não lançou nenhum gasto da casa em novembro.",
+        detalhe: "Se pagou alguma conta da casa no mês, ela ainda não está no acerto.",
+      },
+    ]);
+  });
+
+  it("você sem gasto no mês anterior", () => {
+    expect(linhas([deNov("ana")])).toEqual([
+      {
+        id: "eu",
+        titulo: "Você não lançou nenhum gasto da casa em novembro.",
+        detalhe: "Se pagou alguma conta da casa no mês, importe o extrato em “Eu”, em Transações.",
+      },
+    ]);
+  });
+
+  it("ninguém lançou: uma linha só", () => {
+    expect(linhas([gasto(100, "ana", undefined, "2026-10-05")])).toEqual([
+      {
+        id: "ninguem",
+        titulo: "Ninguém lançou gasto da casa em novembro.",
+        detalhe: "Se alguém pagou uma conta da casa no mês, ela ainda não está no acerto.",
+      },
+    ]);
+  });
+
+  it("os dois lançaram: nada", () => {
+    expect(linhas([deNov("ana"), deNov("eu", "2026-11-30")])).toEqual([]);
+  });
+
+  it("conta pela data da compra, não pelo mês da fatura", () => {
+    // compra de novembro que conta na fatura de dezembro: a Ana lançou
+    const naFatura = gasto(100, "ana", undefined, "2026-11-28", "2026-12");
+    expect(linhas([naFatura, deNov("eu")])).toEqual([]);
+    // compra de dezembro não vale para novembro
+    expect(linhas([deNov("eu"), gasto(100, "ana")]).map((l) => l.id)).toEqual(["ana"]);
+  });
+
+  it("sem divisão no mês anterior, nada (o mês não entra no saldo)", () => {
+    expect(linhas([], [dez])).toEqual([]);
+    expect(linhas([], [])).toEqual([]);
+  });
+
+  it("em janeiro, olha dezembro", () => {
+    expect(linhas([gasto(100, "eu", undefined, "2026-12-03")], [nov], membros, "2027-01-04").map((l) => l.titulo)).toEqual([
+      "Ana não lançou nenhum gasto da casa em dezembro.",
+    ]);
+  });
+
+  it("com três pessoas, cada uma só vê os gastos de que participa", () => {
+    const nov3 = { ...nov, partes: { eu: 50, ana: 30, bia: 20 } };
+    const l = linhas([gasto(100, "eu", ["ana", "bia", "eu"], "2026-11-02")], [nov3], tres);
+    expect(l.map((x) => x.titulo)).toEqual([
+      "Ana não lançou nenhum gasto da casa com você em novembro.",
+      "Bia não lançou nenhum gasto da casa com você em novembro.",
+    ]);
+  });
+
+  it("quem entrou depois da divisão do mês não conta", () => {
+    // Bia não tinha parte em novembro: só Ana e você contam
+    expect(linhas([deNov("eu"), deNov("ana")], [nov], tres)).toEqual([]);
   });
 });
