@@ -27,11 +27,13 @@ describe("restaurar", () => {
   });
 
   it("mantém o passo dentro dos limites e completa o que faltar", () => {
-    expect(restaurar({ passo: 99 }).passo).toBe(5);
+    expect(restaurar({ passo: 99 }).passo).toBe(4);
     expect(restaurar({ passo: -3 }).passo).toBe(0);
-    const r = restaurar({ conta: { nome: "Minha conta" }, extrato: { sem: "movimentos" } });
+    // o extrato em PDF guardado por uma versão antiga fica de fora
+    const r = restaurar({ conta: { nome: "Minha conta" }, extrato: { movimentos: [] }, escolhas: {} });
     expect(r.conta).toEqual({ nome: "Minha conta", saldo: "" });
-    expect(r.extrato).toBeNull();
+    expect(r).not.toHaveProperty("extrato");
+    expect(r).not.toHaveProperty("escolhas");
     expect(r.categorias).toHaveLength(estadoInicial().categorias.length);
   });
 
@@ -47,7 +49,7 @@ describe("caminho Só as contas da casa", () => {
 
   it("tem 3 passos e não mostra o grupo Entradas", () => {
     expect(passosDe("casa")).toEqual(["Perfil", "Categorias da casa", "Revisão"]);
-    expect(passosDe("individual")).toHaveLength(6);
+    expect(passosDe("individual")).toEqual(["Perfil", "Renda", "Categorias", "Conta", "Revisão"]);
     expect(gruposDe(casa()).map((g) => g.classificacao)).not.toContain("entrada");
     expect(gruposDe(com())).toHaveLength(4);
   });
@@ -85,8 +87,6 @@ describe("caminho Só as contas da casa", () => {
     expect(p.categorias.map((c) => c.chave)).toEqual(["aluguel", "condominio", "luz_agua", "celular", "mercado"]);
     expect(p.categorias.every((c) => c.valor_orcado === null)).toBe(true);
     expect(p.beneficios).toEqual([]);
-    expect(p.aplicacoes).toEqual([]);
-    expect(p.lancamentos).toEqual([]);
   });
 });
 
@@ -115,10 +115,10 @@ describe("validarPasso", () => {
 
   it("conta: precisa de nome diferente dos benefícios e de saldo válido", () => {
     const d = comBeneficio("600,00");
-    expect(validarPasso(4, { ...d, conta: { nome: "", saldo: "" } })).toMatch(/nome para a conta/);
-    expect(validarPasso(4, { ...d, conta: { nome: "Vale-alimentação", saldo: "" } })).toMatch(/diferente dos benefícios/);
-    expect(validarPasso(4, { ...d, conta: { nome: "Conta", saldo: "abc" } })).toMatch(/Informe o saldo/);
-    expect(validarPasso(4, { ...d, conta: { nome: "Conta", saldo: "1.250,00" } })).toBe("");
+    expect(validarPasso(3, { ...d, conta: { nome: "", saldo: "" } })).toMatch(/nome para a conta/);
+    expect(validarPasso(3, { ...d, conta: { nome: "Vale-alimentação", saldo: "" } })).toMatch(/diferente dos benefícios/);
+    expect(validarPasso(3, { ...d, conta: { nome: "Conta", saldo: "abc" } })).toMatch(/Informe o saldo/);
+    expect(validarPasso(3, { ...d, conta: { nome: "Conta", saldo: "1.250,00" } })).toBe("");
   });
 });
 
@@ -136,7 +136,9 @@ describe("montarPayload", () => {
     expect(p.beneficios).toEqual([
       { nome: "Vale-alimentação", credito_mensal: 600, paga: ["mercado"], entrada: "beneficios" },
     ]);
-    expect(p.lancamentos).toEqual([]);
+    // sem o extrato, a configuração não grava lançamentos nem aplicações
+    expect(p).not.toHaveProperty("lancamentos");
+    expect(p).not.toHaveProperty("aplicacoes");
   });
 
   it("benefício não liga a categoria que foi desmarcada", () => {

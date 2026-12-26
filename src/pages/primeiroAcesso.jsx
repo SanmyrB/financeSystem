@@ -1,8 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Building2,
-  CircleCheck,
-  FileUp,
   LogOut,
   MailOpen,
   Plus,
@@ -18,7 +16,6 @@ import {
   concluirConfiguracao,
 } from "../services/primeiroAcesso";
 import { lerConvitePendente } from "../services/convite";
-import { lerExtratoPdf } from "../services/lerPdf";
 import { sair } from "../services/perfil";
 import {
   CHAVES,
@@ -26,13 +23,11 @@ import {
   gravarLocal,
   lerLocal,
 } from "../utils/armazenamento";
-import { dataBR } from "../utils/datas";
 import { mensagemDoErro } from "../utils/erros";
 import { brl } from "../utils/moeda";
 import { paraNumero } from "../utils/numero";
 import { ROTAS } from "../utils/rotas";
-import { nomeDaSessao, plural, primeiroNome } from "../utils/texto";
-import { agrupar, categoriaDoGrupo } from "../utils/importacao";
+import { nomeDaSessao, primeiroNome } from "../utils/texto";
 import {
   BENEFICIOS,
   CATEGORIA_BENEFICIOS,
@@ -41,7 +36,6 @@ import {
   beneficiosAtivos,
   campoDasCategorias,
   categoriasFinais,
-  chavesEmUso,
   ehCasa,
   gruposDe,
   montarPayload,
@@ -89,7 +83,6 @@ const TELAS = [
   PassoPerfil,
   PassoRenda,
   PassoCategorias,
-  PassoExtrato,
   PassoConta,
   PassoRevisao,
 ];
@@ -635,268 +628,7 @@ function PassoCategorias({ dados, mudar }) {
 }
 
 // ---------------------------------------------------------------------
-// Passo 4: extrato em PDF (opcional)
-// ---------------------------------------------------------------------
-// O extrato lido (utils/extrato.js) traz os valores em centavos
-const reais = (centavos) => brl(centavos / 100);
-
-// Linha da revisão: "134 lançamentos de 08/09/2026 a 06/12/2026 · ..."
-function resumoExtrato(dados) {
-  const ex = dados.extrato;
-  if (!ex) return "Não enviado";
-  const chaves = chavesEmUso(dados);
-  const semCategoria = agrupar(ex)
-    .filter(
-      (g) => !g.automatico && !categoriaDoGrupo(g, dados.escolhas, chaves),
-    )
-    .reduce((s, g) => s + g.qtd, 0);
-  const periodo = ex.periodo
-    ? ` de ${dataBR(ex.periodo.inicio)} a ${dataBR(ex.periodo.fim)}`
-    : "";
-  return `${ex.movimentos.length} movimentos${periodo}${
-    semCategoria ? ` · ${semCategoria} sem categoria` : ""
-  }`;
-}
-
-function EscolherArquivo({ lendo, onArquivo, children, discreto = false }) {
-  return (
-    <label
-      className={`inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold transition focus-within:ring-4 focus-within:ring-celeste/60 ${
-        discreto
-          ? "text-ardosia underline underline-offset-2"
-          : "bg-ardosia text-cartao hover:bg-ardosia-forte"
-      } ${lendo ? "pointer-events-none opacity-60" : ""}`}
-    >
-      {!discreto && <FileUp size={18} />}
-      {lendo ? "Lendo o extrato…" : children}
-      <input
-        type="file"
-        accept="application/pdf,.pdf"
-        className="sr-only"
-        disabled={lendo}
-        onChange={(e) => {
-          const arquivo = e.target.files?.[0];
-          e.target.value = "";
-          if (arquivo) onArquivo(arquivo);
-        }}
-      />
-    </label>
-  );
-}
-
-function PassoExtrato({ dados, mudar }) {
-  const [lendo, setLendo] = useState(false);
-  const [falha, setFalha] = useState("");
-  const ex = dados.extrato;
-  const grupos = useMemo(() => (ex ? agrupar(ex) : []), [ex]);
-
-  async function ler(arquivo) {
-    setLendo(true);
-    setFalha("");
-    try {
-      const lido = await lerExtratoPdf(arquivo);
-      // O nome sugerido da conta vira o do banco
-      const conta =
-        dados.conta.nome.trim() === NOME_DA_CONTA
-          ? { ...dados.conta, nome: "Santander" }
-          : dados.conta;
-      mudar({ extrato: lido, escolhas: {}, conta });
-    } catch (err) {
-      console.error(err);
-      setFalha(err?.message || "Não foi possível ler o extrato.");
-    } finally {
-      setLendo(false);
-    }
-  }
-
-  const aviso = falha && (
-    <p role="alert" className="rounded-lg bg-erro-fundo px-3 py-2 text-sm text-erro">
-      {falha}
-    </p>
-  );
-
-  if (!ex)
-    return (
-      <>
-        <Titulo
-          titulo="Quer trazer o seu histórico?"
-          texto="Envie o extrato da conta em PDF e o app já começa com os lançamentos dos últimos meses. É opcional: se preferir, continue sem ele."
-        />
-        <div className="flex flex-col items-start gap-3 rounded-xl border border-dashed border-borda p-5">
-          <EscolherArquivo lendo={lendo} onArquivo={ler}>
-            Escolher o PDF do extrato
-          </EscolherArquivo>
-          <ul className="list-disc space-y-1 pl-5 text-sm text-muda">
-            <li>Por enquanto lemos o extrato em PDF do app do Santander.</li>
-            <li>
-              O arquivo é lido aqui no seu navegador e não é enviado para lugar
-              nenhum. Só os lançamentos são gravados quando você concluir.
-            </li>
-            <li>
-              Conferimos a leitura com o resumo do próprio extrato: se algo não
-              bater, nada é importado.
-            </li>
-          </ul>
-        </div>
-        {aviso}
-      </>
-    );
-
-  const chaves = chavesEmUso(dados);
-  const categorias = categoriasFinais(dados).filter((c) => !c.fixa);
-  const escolher = (grupo, chave) =>
-    mudar({ escolhas: { ...dados.escolhas, [grupo]: chave || null } });
-
-  // Separados pela sugestão (e não pela escolha), para o grupo não mudar
-  // de lugar enquanto a pessoa escolhe a categoria
-  const automaticos = grupos.filter((g) => g.automatico);
-  const sugerido = (g) => !!g.sugestao && chaves.has(g.sugestao);
-  const pendentes = grupos.filter((g) => !g.automatico && !sugerido(g));
-  const prontos = grupos.filter((g) => !g.automatico && sugerido(g));
-
-  return (
-    <>
-      <Titulo
-        titulo="Confira o seu extrato"
-        texto="Agrupamos os movimentos por estabelecimento ou pessoa. Escolha a categoria de cada grupo; o que ficar sem categoria entra como supérfluo e pode ser ajustado depois em Transações."
-      />
-
-      <div className="flex flex-col gap-3 rounded-xl bg-nevoa p-4 text-sm sm:flex-row sm:items-start sm:justify-between">
-        <div className="min-w-0">
-          <p className="truncate font-medium text-grafite">{ex.arquivo}</p>
-          <p className="text-muda">
-            {ex.movimentos.length} movimentos
-            {ex.periodo &&
-              ` de ${dataBR(ex.periodo.inicio)} a ${dataBR(ex.periodo.fim)}`}{" "}
-            · saldo de {reais(ex.resumo.saldoInicial)} para{" "}
-            {reais(ex.resumo.saldoFinal)}
-          </p>
-          <p className="mt-1 flex items-center gap-1.5 text-ardosia">
-            <CircleCheck size={16} aria-hidden /> As somas batem com o resumo
-            do banco.
-          </p>
-        </div>
-        <div className="flex shrink-0 items-center gap-3">
-          <EscolherArquivo lendo={lendo} onArquivo={ler} discreto>
-            Trocar arquivo
-          </EscolherArquivo>
-          <button
-            type="button"
-            onClick={() => mudar({ extrato: null, escolhas: {} })}
-            className="text-sm text-muda underline underline-offset-2 hover:text-erro"
-          >
-            Remover
-          </button>
-        </div>
-      </div>
-      {aviso}
-
-      <SecaoGrupos
-        titulo={`Escolha a categoria (${pendentes.length})`}
-        texto="Não encontramos uma categoria para estes."
-        grupos={pendentes}
-        dados={dados}
-        chaves={chaves}
-        categorias={categorias}
-        escolher={escolher}
-      />
-      <SecaoGrupos
-        titulo={`Já sugerimos (${prontos.length})`}
-        texto="Confira e troque se precisar."
-        grupos={prontos}
-        dados={dados}
-        chaves={chaves}
-        categorias={categorias}
-        escolher={escolher}
-      />
-      {automaticos.length > 0 && (
-        <section className="flex flex-col gap-2">
-          <h3 className="text-sm font-semibold text-grafite">
-            Tratados automaticamente
-          </h3>
-          {automaticos.map((g) => (
-            <div key={g.chave} className="rounded-lg border border-borda/60 p-3 text-sm">
-              <p className="font-medium text-grafite">
-                {g.rotulo}{" "}
-                <span className="font-normal text-muda">
-                  · {plural(g.qtd, "vez", "vezes")} · {reais(g.total)}
-                </span>
-              </p>
-              <p className="text-muda">{g.motivo}</p>
-            </div>
-          ))}
-        </section>
-      )}
-    </>
-  );
-}
-
-function SecaoGrupos({ titulo, texto, grupos, dados, chaves, categorias, escolher }) {
-  if (!grupos.length) return null;
-  return (
-    <section className="flex flex-col gap-2">
-      <div>
-        <h3 className="text-sm font-semibold text-grafite">
-          {titulo}
-        </h3>
-        <p className="text-sm text-muda">{texto}</p>
-      </div>
-      <ul className="flex flex-col divide-y divide-borda/40">
-        {grupos.map((g) => {
-          const opcoes = categorias.filter((c) =>
-            g.tipo === "entrada"
-              ? c.classificacao === "entrada"
-              : c.classificacao !== "entrada",
-          );
-          return (
-            <li
-              key={g.chave}
-              className="flex flex-col gap-2 py-2.5 sm:flex-row sm:items-center sm:justify-between"
-            >
-              <details className="min-w-0 flex-1">
-                <summary className="cursor-pointer list-none">
-                  <span className="block truncate font-medium text-grafite">
-                    {g.rotulo}
-                  </span>
-                  <span className="text-xs text-muda">
-                    {g.tipo === "entrada" ? "Entrada" : "Saída"} ·{" "}
-                    {plural(g.qtd, "vez", "vezes")} · {reais(g.total)} ·{" "}
-                    <span className="underline underline-offset-2">
-                      ver datas
-                    </span>
-                  </span>
-                </summary>
-                <ul className="mt-1 text-xs text-muda">
-                  {g.linhas.map((l) => (
-                    <li key={l.ordem}>
-                      {dataBR(l.data)} · {l.tipo} · {reais(Math.abs(l.valor))}
-                    </li>
-                  ))}
-                </ul>
-              </details>
-              <select
-                value={categoriaDoGrupo(g, dados.escolhas, chaves) ?? ""}
-                onChange={(e) => escolher(g.chave, e.target.value)}
-                aria-label={`Categoria de ${g.rotulo}`}
-                className={`${CAMPO} sm:w-56`}
-              >
-                <option value="">Sem categoria</option>
-                {opcoes.map((c) => (
-                  <option key={c.chave} value={c.chave}>
-                    {c.nome.trim() || "(sem nome)"}
-                  </option>
-                ))}
-              </select>
-            </li>
-          );
-        })}
-      </ul>
-    </section>
-  );
-}
-
-// ---------------------------------------------------------------------
-// Passo 5: conta principal
+// Passo 4: conta principal
 // ---------------------------------------------------------------------
 function PassoConta({ dados, mudar }) {
   const mudarConta = (campos) => mudar({ conta: { ...dados.conta, ...campos } });
@@ -913,33 +645,20 @@ function PassoConta({ dados, mudar }) {
         placeholder="Ex.: Santander, Nubank"
         ajuda="Pode ser o nome do banco."
       />
-      {dados.extrato ? (
-        <div className="rounded-xl bg-nevoa p-4 text-sm">
-          <p className="text-muda">Saldo (vem do extrato)</p>
-          <p className="mt-0.5 text-lg font-semibold text-grafite">
-            {reais(dados.extrato.resumo.saldoFinal)}
-          </p>
-          <p className="text-muda">
-            Saldo em {dataBR(dados.extrato.periodo?.fim)}. O que entrar ou sair
-            depois disso, você lança no app.
-          </p>
-        </div>
-      ) : (
-        <Input
-          label="Saldo de hoje (R$)"
-          inputMode="decimal"
-          placeholder="0,00"
-          value={dados.conta.saldo}
-          onChange={(e) => mudarConta({ saldo: e.target.value })}
-          ajuda="O saldo que o app do banco mostra agora. Os próximos lançamentos partem dele."
-        />
-      )}
+      <Input
+        label="Saldo de hoje (R$)"
+        inputMode="decimal"
+        placeholder="0,00"
+        value={dados.conta.saldo}
+        onChange={(e) => mudarConta({ saldo: e.target.value })}
+        ajuda="O saldo que o app do banco mostra agora. Os próximos lançamentos partem dele."
+      />
     </>
   );
 }
 
 // ---------------------------------------------------------------------
-// Passo 6: revisão
+// Passo 5: revisão
 // ---------------------------------------------------------------------
 function PassoRevisao({ dados, irPara }) {
   const editar = (tela) => () => irPara(TELAS.indexOf(tela));
@@ -973,14 +692,9 @@ function PassoRevisao({ dados, irPara }) {
         <Item rotulo="Benefícios" onEditar={editar(PassoRenda)}>
           {beneficios}
         </Item>
-        <Item rotulo="Extrato" onEditar={editar(PassoExtrato)}>
-          {resumoExtrato(dados)}
-        </Item>
         <Item rotulo="Conta" onEditar={editar(PassoConta)}>
           {dados.conta.nome.trim()} · saldo de{" "}
-          {dados.extrato
-            ? reais(dados.extrato.resumo.saldoFinal)
-            : brl(paraNumero(dados.conta.saldo) ?? 0)}
+          {brl(paraNumero(dados.conta.saldo) ?? 0)}
         </Item>
         <Item rotulo="Categorias" onEditar={editar(PassoCategorias)}>
           <ListaDeCategorias grupos={GRUPOS} finais={finais} />
@@ -990,7 +704,7 @@ function PassoRevisao({ dados, irPara }) {
   );
 }
 
-// Revisão do caminho "Só as contas da casa": sem renda, extrato e conta (ela
+// Revisão do caminho "Só as contas da casa": sem renda e conta (ela
 // nasce com o nome padrão e saldo zero) e com o que vem depois de concluir
 function PassoRevisaoDaCasa({ dados, irPara, convite }) {
   const finais = categoriasFinais(dados);

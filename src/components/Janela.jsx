@@ -8,13 +8,15 @@ const abertas = [];
 // Moldura de todas as janelas: fundo escurecido, título, botão de fechar e
 // Esc fecha. Clicar fora NÃO fecha (em nenhuma janela do app): um clique sem
 // querer fazia perder o que foi digitado. largura: classe max-w-* (padrão
-// max-w-lg). subtitulo (opcional): linha embaixo do título. O conteúdo só
+// max-w-lg). subtitulo (opcional): linha embaixo do título. icone
+// (opcional): desenho antes do título. O conteúdo só
 // existe com a janela aberta: o formulário começa do zero a cada vez que ela
 // abre.
 export default function Janela({
   aberto,
   titulo,
   subtitulo,
+  icone,
   onFechar,
   largura = "max-w-lg",
   children,
@@ -48,7 +50,10 @@ export default function Janela({
       >
         <div className="mb-5 flex items-center justify-between">
           <div>
-            <h2 className="text-xl font-medium text-ardosia">{titulo}</h2>
+            <h2 className="flex items-center gap-2.5 text-xl font-medium text-ardosia">
+              {icone}
+              {titulo}
+            </h2>
             {subtitulo}
           </div>
           <button

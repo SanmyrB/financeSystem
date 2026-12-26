@@ -1,7 +1,8 @@
 // ---------------------------------------------------------------------
-// Importação do extrato no primeiro acesso (sem acesso ao banco)
-// Recebe os movimentos lidos por utils/extrato.js e decide o que cada um
-// vira no app. Valores em centavos, como no extrato.
+// Regras da importação do extrato (sem acesso ao banco)
+// Recebe os movimentos de um extrato e decide o que cada um vira no app.
+// Valores em centavos. Sem uso no app desde 25/12/2026, quando o leitor do
+// PDF do Santander saiu: fica para a importação em OFX e CSV.
 //
 // Regras (decididas com o dono do sistema):
 //  * pagamento da fatura do cartão -> saída na categoria "Fatura do cartão";
@@ -26,8 +27,8 @@ export const CATEGORIA_FATURA = {
   fixa: true,
 };
 
-// Aplicação criada para os aportes em CDB/RDB do extrato (só o Santander
-// é lido, utils/extrato.js)
+// Aplicação criada para os aportes em CDB/RDB do extrato (as regras foram
+// feitas sobre o extrato do Santander)
 const APLICACAO_DO_EXTRATO = {
   chave: "cdb_extrato",
   nome: "CDB Santander",
@@ -91,7 +92,7 @@ export function ehOTitular(contraparte, titular) {
   return true;
 }
 
-const ehTransferencia = (tipo) => /^(pix|ted|doc|transferencia)/.test(tipo);
+export const ehTransferencia = (tipo) => /^(pix|ted|doc|transferencia)/.test(tipo);
 
 // O que um movimento vira:
 // { acao: "lancamento" | "aporte" | "resgate" | "saldo",

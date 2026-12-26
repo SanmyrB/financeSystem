@@ -6,15 +6,13 @@
 // ---------------------------------------------------------------------
 import { CLASSIFICACOES, camposDaClassificacao } from "./categorias";
 import { paraNumero } from "./numero";
-import { CATEGORIA_FATURA, montarImportacao, temFatura } from "./importacao";
 
 // Os passos de cada caminho. "Só as contas da casa" (plano de ação 5.2) pula
-// Renda, Extrato e Conta: a conta nasce sozinha, com saldo zero.
+// Renda e Conta: a conta nasce sozinha, com saldo zero.
 export const PASSOS = [
   "Perfil",
   "Renda",
   "Categorias",
-  "Extrato",
   "Conta",
   "Revisão",
 ];
@@ -131,7 +129,7 @@ export const CATEGORIA_BENEFICIOS = {
   fixa: true,
 };
 
-// Nome da conta que a configuração sugere; com o extrato vira "Santander"
+// Nome da conta que a configuração sugere
 export const NOME_DA_CONTA = "Conta corrente";
 
 export const estadoInicial = () => ({
@@ -148,10 +146,6 @@ export const estadoInicial = () => ({
     marcada: DA_CASA[c.chave],
   })),
   conta: { nome: NOME_DA_CONTA, saldo: "" },
-  // Extrato em PDF (opcional): o que utils/extrato.js leu + o nome do
-  // arquivo; escolhas = categoria de cada grupo { grupo: chave | null }
-  extrato: null,
-  escolhas: {},
 });
 
 // Respostas salvas no navegador (aba fechada no meio): completa com o
@@ -159,6 +153,10 @@ export const estadoInicial = () => ({
 export function restaurar(salvo) {
   const base = estadoInicial();
   if (!salvo || typeof salvo !== "object") return base;
+  // O extrato em PDF saiu do app: o que outra versão guardou fica de fora
+  const resto = { ...salvo };
+  delete resto.extrato;
+  delete resto.escolhas;
   // Perfil que não dá mais para escolher (de outra versão): volta ao padrão
   const perfil = PERFIS.some((p) => p.disponivel && p.valor === salvo.perfil)
     ? salvo.perfil
@@ -166,13 +164,11 @@ export function restaurar(salvo) {
   const ultimo = passosDe(perfil).length - 1;
   return {
     ...base,
-    ...salvo,
+    ...resto,
     perfil,
     passo: Math.min(Math.max(Number(salvo.passo) || 0, 0), ultimo),
     beneficios: { ...base.beneficios, ...salvo.beneficios },
     conta: { ...base.conta, ...salvo.conta },
-    extrato: salvo.extrato?.movimentos ? salvo.extrato : null,
-    escolhas: { ...salvo.escolhas },
     categorias: Array.isArray(salvo.categorias)
       ? salvo.categorias
       : base.categorias,
@@ -196,15 +192,14 @@ export const gruposDe = (dados) =>
   ehCasa(dados) ? GRUPOS.filter((g) => g.classificacao !== "entrada") : GRUPOS;
 
 // Categorias que vão para o banco: as marcadas + "Benefícios" (se houver
-// benefício) + "Fatura do cartão" (se o extrato tiver pagamento de fatura).
-// No caminho da casa, só as marcadas: ele não tem renda, benefício nem extrato.
+// benefício). No caminho da casa, só as marcadas: ele não tem renda nem
+// benefício.
 export function categoriasFinais(dados) {
   if (ehCasa(dados)) return dados.categoriasDaCasa.filter((c) => c.marcada);
   const marcadas = dados.categorias.filter((c) => c.marcada);
   return [
     ...marcadas,
     ...(beneficiosAtivos(dados).length ? [CATEGORIA_BENEFICIOS] : []),
-    ...(temFatura(dados.extrato) ? [CATEGORIA_FATURA] : []),
   ];
 }
 
@@ -264,8 +259,7 @@ export function validarPasso(passo, dados) {
       )
     )
       return "A conta precisa de um nome diferente dos benefícios.";
-    // Com extrato, o saldo vem dele
-    if (!dados.extrato && invalido(dados.conta.saldo))
+    if (invalido(dados.conta.saldo))
       return "Informe o saldo em reais, por exemplo 1.250,00.";
     return "";
   }
@@ -275,24 +269,18 @@ export function validarPasso(passo, dados) {
 
 // O que a função concluir_configuracao recebe. No caminho da casa: só as
 // categorias e a conta com o nome padrão e saldo zero; o que a pessoa tenha
-// respondido no outro caminho (renda, benefícios, extrato) fica de fora.
+// respondido no outro caminho (renda, benefícios) fica de fora.
 export function montarPayload(dados) {
   const casa = ehCasa(dados);
   const renda = casa ? null : paraNumero(dados.renda);
   const finais = categoriasFinais(dados);
   const chaves = new Set(finais.map((c) => c.chave));
-  const importacao =
-    !casa && dados.extrato
-      ? montarImportacao(dados.extrato, dados.escolhas, chaves)
-      : null;
   return {
     conta: casa
       ? { nome: NOME_DA_CONTA, saldo_inicial: 0 }
       : {
           nome: dados.conta.nome.trim(),
-          saldo_inicial: importacao
-            ? importacao.saldoInicial
-            : (paraNumero(dados.conta.saldo) ?? 0),
+          saldo_inicial: paraNumero(dados.conta.saldo) ?? 0,
         },
     categorias: finais.map((c) => ({
       chave: c.chave,
@@ -306,8 +294,6 @@ export function montarPayload(dados) {
       paga: chaves.has(b.paga) ? [b.paga] : [],
       entrada: CATEGORIA_BENEFICIOS.chave,
     })),
-    aplicacoes: importacao?.aplicacoes ?? [],
-    lancamentos: importacao?.lancamentos ?? [],
   };
 }
 
@@ -324,7 +310,6 @@ const REPETIDOS = [
   { tabela: "carteira_categoria", oQue: null }, // ligação interna, sem nome
   { tabela: "carteira", oQue: "uma carteira", onde: "Conta" },
   { tabela: "categoria", oQue: "uma categoria", onde: "Categorias" },
-  { tabela: "aplica", oQue: "uma aplicação", onde: "Extrato" },
 ];
 
 export function nomeRepetido(err) {

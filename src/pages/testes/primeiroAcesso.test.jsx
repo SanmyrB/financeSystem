@@ -14,7 +14,6 @@ vi.mock("../../services/primeiroAcesso", () => ({
   abrirDepoisDeConcluir: vi.fn(),
   concluirConfiguracao: vi.fn(),
 }));
-vi.mock("../../services/lerPdf", () => ({ lerExtratoPdf: vi.fn() }));
 vi.mock("../../services/perfil", () => ({ sair: vi.fn() }));
 vi.mock("../../services/convite", () => ({
   lerConvitePendente: () => convite.codigo,
@@ -47,9 +46,9 @@ describe("primeiro acesso", () => {
     const html = desenhar();
     expect(html).toContain("As minhas finanças");
     expect(html).toContain("Só as contas da casa");
-    expect(html).toContain("6 passos");
+    expect(html).toContain("5 passos");
     expect(html).toContain("3 passos");
-    expect(html).toContain("Passo 1 de 6");
+    expect(html).toContain("Passo 1 de 5");
     expect(html).not.toContain("Você abriu um convite");
   });
 
@@ -63,7 +62,7 @@ describe("primeiro acesso", () => {
   it("com respostas salvas, o convite não troca o caminho escolhido", () => {
     convite.codigo = "a".repeat(64);
     salvar({ perfil: "individual", passo: 0 });
-    expect(desenhar()).toContain("Passo 1 de 6");
+    expect(desenhar()).toContain("Passo 1 de 5");
   });
 
   it("categorias da casa: sem o grupo Entradas", () => {

@@ -63,8 +63,7 @@ describe("uma função só", () => {
 
   it("nenhuma tela formata reais por conta própria", () => {
     // Toda tela passa por utils/moeda.js (via useMoeda), para o olho valer
-    // em todo lugar. Só moeda.js e o leitor de extrato (que trabalha em
-    // centavos, na configuração inicial) chamam o formatador de moeda.
+    // em todo lugar. Só moeda.js chama o formatador de moeda.
     const arquivos = import.meta.glob(["../../**/*.{js,jsx}", "!../../**/*.test.*"], {
       query: "?raw",
       import: "default",
@@ -72,7 +71,7 @@ describe("uma função só", () => {
     });
     // (comparados pelo caminho inteiro: o Vite escreve a chave a partir
     // desta pasta de testes)
-    const permitidos = ["/src/utils/moeda.js", "/src/utils/extrato.js"];
+    const permitidos = ["/src/utils/moeda.js"];
     // Olha o src inteiro (páginas, componentes, serviços), não só utils
     expect(Object.keys(arquivos).length).toBeGreaterThan(100);
     const ehPermitido = (caminho) =>

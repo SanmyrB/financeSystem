@@ -8,6 +8,7 @@ import {
   ArrowDown,
   ChevronsUpDown,
   Download,
+  Upload,
   X,
   CalendarClock,
   Users,
@@ -19,6 +20,7 @@ import FaixaDeErro from "../components/FaixaDeErro";
 import SeletorMes from "../components/selectMonth";
 import ModalTransacao from "../components/ModalTransacao";
 import JanelaExportar from "../components/JanelaExportar";
+import JanelaImportar from "../components/JanelaImportar";
 import JanelaLixeira from "../components/JanelaLixeira";
 import { Capim } from "../components/Gravuras";
 import Button from "../components/button";
@@ -78,7 +80,7 @@ import {
 } from "../utils/transacoesDoMes";
 import { DIAS_NA_LIXEIRA } from "../utils/lixeira";
 import { nomesDosMembros } from "../utils/membros";
-import { juntarNomes, plural } from "../utils/texto";
+import { juntarNomes, nomeDaSessao, plural } from "../utils/texto";
 import { mensagemDoErro } from "../utils/erros";
 import { avisar } from "../utils/avisos";
 import { avisarComDesfazer } from "../utils/desfazer";
@@ -241,6 +243,7 @@ const Transactions = ({ session, familia }) => {
   const [salvando, setSalvando] = useState(false);
   const [confirmarExclusao, setConfirmarExclusao] = useState(false);
   const [exportando, setExportando] = useState(false);
+  const [importando, setImportando] = useState(false);
   const [vendoLixeira, setVendoLixeira] = useState(false);
 
   const categorias = useMemo(() => categoriasDoMes(lista), [lista]);
@@ -870,6 +873,17 @@ const Transactions = ({ session, familia }) => {
           <Button
             type="button"
             variante="fantasma"
+            onClick={() => setImportando(true)}
+            icon={<Upload size={16} />}
+            title="Trazer os movimentos da conta pelo arquivo OFX ou CSV do banco"
+            aria-label="Importar extrato"
+            className="!w-auto shrink-0 ring-1 ring-borda"
+          >
+            <span className="hidden sm:inline">Importar extrato</span>
+          </Button>
+          <Button
+            type="button"
+            variante="fantasma"
             onClick={() => setExportando(true)}
             icon={<Download size={16} />}
             title="Baixar esta tabela, todos os lançamentos ou todos os seus dados"
@@ -1161,6 +1175,16 @@ const Transactions = ({ session, familia }) => {
         linhas={visiveis}
         contas={contas}
         mes={mesAberto}
+      />
+
+      <JanelaImportar
+        aberto={importando}
+        onFechar={() => setImportando(false)}
+        onImportado={recarregar}
+        carteiras={contas.carteiras.filter((c) => c.ativa)}
+        temCartao={contas.cartoes.some((c) => c.ativo)}
+        categorias={categoriasAtivas}
+        titular={nomeDaSessao(session)}
       />
 
       <JanelaLixeira

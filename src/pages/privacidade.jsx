@@ -43,9 +43,10 @@ export default function Privacidade() {
             número do cartão), orçamento, metas e investimentos.
           </li>
           <li>
-            <strong>Extrato bancário (opcional):</strong> no primeiro acesso,
-            o PDF do extrato é lido no seu próprio navegador e não é enviado
-            para nós. Só os movimentos que você confirmar são gravados.
+            <strong>Extrato bancário (opcional):</strong> em Transações, o
+            arquivo OFX ou CSV do extrato é lido no seu próprio navegador e não
+            é enviado para nós. Só os movimentos que você confirmar são
+            gravados.
           </li>
           <li>
             <strong>Família:</strong> de quais espaços você participa, o seu

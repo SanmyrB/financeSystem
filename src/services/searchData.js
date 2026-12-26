@@ -2,7 +2,7 @@ import { supabase } from "../services/connectionLogin";
 import { saldosDasCarteiras } from "../utils/carteira";
 import { parcelasDaCompra } from "../utils/cartao";
 import { hojeISO, somarDias } from "../utils/datas";
-import { espacoAtivo } from "./espacoAtivo";
+import { espacoAtivo, espacoIndividual } from "./espacoAtivo";
 import { lerEmPaginas } from "../utils/paginacao";
 import { comCache, gravacao } from "./cache";
 import { buscarCarteiras, buscarMovimentosDasCarteiras } from "./searchCards";
@@ -71,6 +71,38 @@ export const criarLancamento = gravacao(
       .single();
     if (error) throw error;
     return data;
+  },
+);
+
+// Lançamentos do extrato importado (utils/importarExtrato.js,
+// montarLancamentos), sempre no espaço pessoal: a Família não recebe
+// lançamentos. Gravados em blocos; se um bloco falhar, apaga os que já
+// entraram, para não deixar a importação pela metade.
+const BLOCO_DA_IMPORTACAO = 500;
+export const criarLancamentosImportados = gravacao(
+  ["lancamentos"],
+  async (linhas) => {
+    const espaco_id = await espacoIndividual();
+    const gravados = [];
+    try {
+      for (let i = 0; i < linhas.length; i += BLOCO_DA_IMPORTACAO) {
+        const { data, error } = await supabase
+          .from("lancamentos")
+          .insert(
+            linhas
+              .slice(i, i + BLOCO_DA_IMPORTACAO)
+              .map((l) => ({ ...l, espaco_id })),
+          )
+          .select("id");
+        if (error) throw error;
+        gravados.push(...(data ?? []).map((l) => l.id));
+      }
+    } catch (err) {
+      if (gravados.length)
+        await supabase.from("lancamentos").delete().in("id", gravados);
+      throw err;
+    }
+    return gravados.length;
   },
 );
 
