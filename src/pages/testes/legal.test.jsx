@@ -4,7 +4,7 @@ import { MemoryRouter } from "react-router-dom";
 import Privacidade from "../privacidade";
 import Termos from "../termos";
 import CaixaAceite from "../../components/CaixaAceite";
-import { CONTROLADOR, dataDaVersao } from "../../utils/legal";
+import { CONTROLADOR, DIAS_DE_AVISO_DO_FIM, dataDaVersao } from "../../utils/legal";
 import { DIAS_DO_CONVITE, LIMITE_DA_FAMILIA } from "../../utils/familia";
 
 const html = (elemento) => renderToString(<MemoryRouter>{elemento}</MemoryRouter>);
@@ -34,6 +34,14 @@ describe("páginas de Termos e Privacidade", () => {
     const pagina = html(<Termos />).replace(/<!-- -->/g, "");
     expect(pagina).toContain(`A Família tem até ${LIMITE_DA_FAMILIA} pessoas`);
     expect(pagina).toContain(`cada convite vale ${DIAS_DO_CONVITE} dias`);
+  });
+
+  it("os termos prometem o aviso antes de encerrar, com o mesmo prazo do Quem faz", () => {
+    const pagina = html(<Termos />).replace(/<!-- -->/g, "").replace(/\s+/g, " ");
+    expect(pagina).toContain(
+      `avisaremos com pelo menos ${DIAS_DE_AVISO_DO_FIM} dias de antecedência, por uma mensagem no sino do app`,
+    );
+    expect(pagina).not.toContain("antecedência razoável");
   });
 
   it("a caixa de aceite é obrigatória e abre os textos em outra aba", () => {

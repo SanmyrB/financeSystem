@@ -14,7 +14,13 @@ import { dataBR } from "./datas";
 // 2026-12-17: e-mails do login enviados pelo Gmail do A Par (Google)
 // 2026-12-19: Família como janela das contas pessoais (categorias divididas)
 // 2026-12-22: Política cita a aba aberta em Metas e investimentos
-export const VERSAO_TERMOS = "2026-12-22";
+// 2026-12-26: Termos prometem pelo menos 60 dias de aviso se o A Par fechar
+export const VERSAO_TERMOS = "2026-12-26";
+
+// Se o A Par for encerrado, quantos dias antes todo mundo fica sabendo (pelo
+// sino) e o Exportar continua funcionando. Os Termos (seção 7) e a janela
+// "Quem faz" usam este número: mudá-lo pede uma VERSAO_TERMOS nova.
+export const DIAS_DE_AVISO_DO_FIM = 60;
 
 // "2026-12-11" -> "11/12/2026"
 export const dataDaVersao = (versao = VERSAO_TERMOS) => dataBR(versao);

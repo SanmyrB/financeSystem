@@ -5,7 +5,7 @@ import { renderToString } from "react-dom/server";
 import { MemoryRouter } from "react-router-dom";
 import QuemFaz from "../QuemFaz";
 import LinksLegais from "../LinksLegais";
-import { CONTROLADOR, QUEM_FAZ } from "../../utils/legal";
+import { CONTROLADOR, DIAS_DE_AVISO_DO_FIM, QUEM_FAZ } from "../../utils/legal";
 import { ROTAS } from "../../utils/rotas";
 import { SUPORTE } from "../../utils/suporte";
 
@@ -40,6 +40,10 @@ describe("Quem faz o A Par", () => {
     expect(t).toContain("Se um dia o A Par passar a cobrar, você fica sabendo antes e pode levar tudo.");
     expect(t).toContain("Verificação em duas etapas");
     expect(t).toContain("somem sozinhas em até 90 dias");
+    // O mesmo prazo dos Termos, seção 7 (prévia 25)
+    expect(t).toContain(
+      `Se o A Par um dia fechar, você fica sabendo com pelo menos ${DIAS_DE_AVISO_DO_FIM} dias de antecedência, e o Exportar funciona até o fim.`,
+    );
     expect(html).toContain(`href="${ROTAS.privacidade}"`);
     expect(html).toContain(`href="${ROTAS.termos}"`);
     expect(t).toContain("Fechar");

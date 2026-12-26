@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import DocumentoLegal, { Lista, Secao } from "../components/DocumentoLegal";
-import { CONTROLADOR } from "../utils/legal";
+import { CONTROLADOR, DIAS_DE_AVISO_DO_FIM } from "../utils/legal";
 import { ROTAS } from "../utils/rotas";
 
 // Termos de Uso. Ao mudar algo importante, troque VERSAO_TERMOS em
@@ -88,10 +88,12 @@ export default function Termos() {
       <Secao titulo="7. Disponibilidade">
         <p>
           O A Par é gratuito e oferecido como está. Ele pode ficar fora do ar,
-          mudar ou ser encerrado; se for encerrado, avisaremos com
-          antecedência razoável para você baixar os seus dados. Guarde uma
-          cópia do que for importante (o botão Exportar da página Transações
-          baixa todos os seus dados).
+          mudar ou ser encerrado. Se for encerrado, avisaremos com pelo menos{" "}
+          {DIAS_DE_AVISO_DO_FIM} dias de antecedência, por uma mensagem no sino
+          do app, e o Exportar continua funcionando até o último dia, para
+          você baixar todos os seus lançamentos e a cópia da conta inteira.
+          Guarde uma cópia do que for importante (o botão Exportar da página
+          Transações baixa todos os seus dados).
         </p>
       </Secao>
 
